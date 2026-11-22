@@ -333,6 +333,45 @@ const SCAN = () => {
       await page2.close();
     }
 
+    /* 2026-11-22：高い機体（生産中）に、値段に見合う中身があるか */
+    const fleet = await page.evaluate(() => {
+      const names = Object.keys(airports);
+      resetGame();
+      state.selectedBase = names.find(x => x.includes('福岡')); startGame(); state.cash = 9e12;
+      const q = t => cabinConfig({ type: t, density: 'std', service: 'std' }).quality;
+      /* 客室の出来が機種ごとに違うか（以前は全部46で、E175の説明文が嘘になっていた） */
+      const cabin = { E175: q('E175'), E170: q('E170'), CRJ7: q('CRJ7'), B787: q('B787'), BN2: q('BN2') };
+      /* 整備費：生産中は安く、機齢で差が開くか */
+      const maint = (t, yrs) => {
+        const id = '__chk__';
+        state.planes.push({ id, type: t, density: 'std', service: 'std', equip: [],
+                            assigned: null, boughtWeek: state.week - Math.round(yrs * 52) });
+        const r = { id: '__r__', from: '福岡', to: '那覇', stops: ['那覇'], park: '福岡', frequency: 7,
+                    fare: round100(standardFare(distanceKm('福岡', '那覇'))), timeBand: 2, season: 'all',
+                    days: [0,1,2,3,4,5,6], trips: 1, aircraftId: id, matWeeks: 52 };
+        const e = estimateOperation(r); state.planes.pop(); return e.maint;
+      };
+      /* リース機に導入週が入るか（無いと借りた瞬間から古い機体として整備費がかさむ） */
+      state.planes.length = 0; leasePlaneById('E175');
+      const leasedWeek = state.planes[0] && state.planes[0].boughtWeek;
+      return { cabin,
+        new0: maint('E175', 0), old0: maint('E170', 0),
+        new20: maint('E175', 20), old20: maint('E170', 20),
+        leasedWeek, week: state.week };
+    });
+    check('機体　客室の出来が機種ごとに違う',
+      fleet.cabin.E175 > fleet.cabin.E170 && fleet.cabin.E170 > fleet.cabin.CRJ7 && fleet.cabin.B787 > fleet.cabin.E175,
+      'E175 ' + fleet.cabin.E175 + ' > E170 ' + fleet.cabin.E170 + ' > CRJ700 ' + fleet.cabin.CRJ7
+      + '／787 ' + fleet.cabin.B787 + '・BN-2 ' + fleet.cabin.BN2);
+    check('機体　生産中のほうが整備費が安い', fleet.new0 < fleet.old0,
+      '新 ' + Math.round(fleet.new0 / 1000) + '千 / 旧 ' + Math.round(fleet.old0 / 1000) + '千');
+    check('機体　機齢がいくほど差が開く（生産終了は上がり方が速い）',
+      (fleet.old20 / fleet.new20) > (fleet.old0 / fleet.new0),
+      '0年 +' + Math.round((fleet.old0 / fleet.new0 - 1) * 100) + '% → 20年 +'
+      + Math.round((fleet.old20 / fleet.new20 - 1) * 100) + '%');
+    check('機体　リース機にも導入週が入る', fleet.leasedWeek === fleet.week,
+      '導入週 ' + fleet.leasedWeek + '／いま ' + fleet.week);
+
     /* 買い物：運転資金が残らない買い方に警告が出るか */
     const warn = await page.evaluate(() => {
       const names = Object.keys(airports);

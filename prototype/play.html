@@ -525,6 +525,9 @@
     .specbars.sb-2col .sb{gap:5px}
     .sb-extra{grid-column:1/-1;margin-top:3px;font-size:14px;color:#547482}
     .sb-extra b{color:#8a6a1a;font-weight:500}
+    /* 生産中か生産終了か。値段の差はほぼこれで決まるので、色を分けて目に入れる */
+    .sb-extra b.line-new{color:#1f7a46}
+    .sb-extra b.line-old{color:#9a3326}
     .sb-warn .sb-l,.sb-warn .sb-v{color:#c0392b}
     .sb-warn .sb-t{background:#ffe4da}
     /* 解説・使いどころ・相場・寸法を1ブロックに。たたまない */
@@ -2598,6 +2601,48 @@
     }
     /* いまも生産ラインが動いている機体。中古しか出回らない機体と値段のでき方が違う */
     const REAL_NEW=new Set(['BN2','DHC6','DO228','ATR42','ATR72','E175','B738M','A320','A321','B787','B789','A350']);
+    /* ── 2026-11-22：客室の出来を機種ごとにした ──
+       それまで品質は sizeClass（コミューター/プロペラ/リージョナル/小型/大型）だけで決まり、
+       E170 も E175 も CRJ700 も ATR72 も一律46だった。
+       ところが E175 の説明文は「客室にゆとりがあり、乗り心地の評判が上がりやすい」、
+       使いどころは「品質で勝負する路線向き」と書いてある。**説明が嘘になっていた。**
+       クラスごとの値（コミューター/プロペラ/リージョナル2・小型5・大型8）を土台に、
+       実機の客室の評判で上下させる。品質＝34＋サービス点×0.62＋座席配置＋この値。 */
+    const CABIN={
+      BN2:0,                       /* 9席。化粧室も通路も無い、ほぼ箱 */
+      DHC6:1, DO228:1,             /* 19席。頑丈だが客室は簡素 */
+      SF340:1,                     /* 天井が低く、古さが出る */
+      ATR42:3, ATR72:3,            /* 新しいターボプロップ。静かになった */
+      Q400:2,                      /* 速いかわりに音と振動がある */
+      CRJ7:1,                      /* 胴体が細く天井が低い。客室の評判はよくない */
+      E170:5, E175:6, E190:5,      /* 2+2で中席が無い。リージョナルでは別格 */
+      B737:5, B738M:7,             /* MAXは新しい客室（間接照明・大きい物入れ） */
+      A320C:5, A320:7, A321C:5, A321:7,
+      B767:8,
+      B787:12, B789:12, A350:12,   /* 与圧が低く湿度が高い。窓も大きい */
+      B777:9, B773:10
+    };
+    /* 点のままだと「客室 0」が何なのか分からない。言葉で出す */
+    function cabinLabel(type){const v=cabinPointOf(type);
+      return v<=1?'簡素':v<=3?'ふつう':v<=6?'ゆとり':v<=9?'上等':'別格';}
+    function cabinPointOf(type){
+      const m=aircraftCatalog[type];
+      if(CABIN[type]!=null)return CABIN[type];
+      return m&&m.sizeClass==='wide'?8:m&&m.sizeClass==='narrow'?5:2;   /* 表に無い機種はクラスの値 */
+    }
+    /* ── 2026-11-22：整備費を機種と機齢で変える ──
+       それまで整備費は席数と飛行時間だけで決まり、E175 と E170 で完全に同額だった。
+       生産中の機体は部品が出回っていて点検周期も長い。生産終了機は部品待ちと
+       特別点検がかさみ、歳をとるほど重くなる。「故障」を別のできごとにせず、
+       整備費の重さとして出す。 */
+    const MAINT_NEW=0.85, MAINT_OLD=1.10;        /* 入り口の差 */
+    const MAINT_AGE_NEW=0.010, MAINT_AGE_OLD=0.030;   /* 1年ごとに増える割合 */
+    function maintFactorOf(plane){
+      if(!plane)return 1;
+      const fresh=REAL_NEW.has(plane.type);
+      const base=fresh?MAINT_NEW:MAINT_OLD, slope=fresh?MAINT_AGE_NEW:MAINT_AGE_OLD;
+      return base*(1+slope*planeAge(plane));
+    }
     function reqRunway(type){const m=aircraftCatalog[type];return m.runwayReq||minRunway[m.sizeClass]||2000;}
     const sizeClassLabel={commuter:'コミューター機',prop:'プロペラ機',regional:'リージョナルジェット',narrow:'小型ジェット',wide:'大型ジェット'};
     const minRunway={commuter:500,prop:1500,regional:1800,narrow:2000,wide:2500};
@@ -3083,7 +3128,7 @@
     }
     function cabinConfig(plane){const m=aircraftCatalog[plane?.type]||aircraftCatalog.E175,d=densityPresets[plane?.density||'std'];
       const effSeats=Math.max(4,Math.min(maxSeatsOf(plane?.type&&aircraftCatalog[plane.type]?plane.type:'E175'),Math.round(m.seats*d.seatMult)));
-      const sizeBonus=m.sizeClass==='wide'?8:m.sizeClass==='narrow'?5:2;
+      const sizeBonus=cabinPointOf(plane?.type&&aircraftCatalog[plane.type]?plane.type:'E175');   /* 2026-11-22：機種ごと */
       const svcPt=cabinServicePoints(plane);
       const quality=Math.max(5,Math.min(100,Math.round(34+svcPt*0.62+d.comfort+sizeBonus)));
       /* 実際に配れたものだけ課金する */
@@ -5262,7 +5307,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
            路線ごとの数字だけで「この便は人件費に見合うか」が読める。 */
         const crew=Math.round((9000+seats*260+bh*(9000+seats*150))*CREW_COST_K*mods.opCostMult);
         /* 整備は離着陸1回ぶん＋飛行時間ぶん＋距離に比例する消耗 */
-        const maintenance=Math.round((6000+seats*180+bh*(4000+seats*90)+legKm*seats*varSeatKmOf(ptype)*0.42)*mods.maintMult);
+        const maintenance=Math.round((6000+seats*180+bh*(4000+seats*90)+legKm*seats*varSeatKmOf(ptype)*0.42)*mods.maintMult*maintFactorOf(plane));
         /* 航行援助施設利用料など、距離と規模に比例してかかるもの */
         const nav=Math.round(legKm*seats*varSeatKmOf(ptype)*0.58*mods.opCostMult);
         /* 2026-10-27：製菓会社の優待（svcCostMult）はここに効く */
@@ -7311,6 +7356,14 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         +`<div class="sb-extra">`
           +(()=>{const rp=realPriceOf(id);if(!rp)return '';
             return `🌍 実機の相場 <b>約${rp>=100?Math.round(rp):rp.toFixed(1)}億円</b>　`;})()
+          /* 2026-11-22：値段が席数で決まっていないので、理由を札に出す。
+             76席のE170が16億でE175が48億、というのが「なぜ」か分からないままだった */
+          +(()=>{const fresh=REAL_NEW.has(id);
+            const mf=Math.round((fresh?MAINT_NEW:MAINT_OLD)*100)-100;
+            return `<b class="${fresh?'line-new':'line-old'}">${fresh?'🏭 生産中':'🏭 生産終了（中古相場）'}</b>`
+              +`　🛠 整備費 ${mf>=0?'+':''}${mf}%${fresh?'':'（機齢でさらに増えます）'}`
+              +`　🛋 客室 ${cabinLabel(id)}`
+              +`　📉 価値の下落 年${Math.round(deprRate(id)*100)}%　`;})()
           +`全長${m.lengthM}m／全幅${m.wingspanM}m／${m.mtow}t</div>`
       +`</div>`
       /* 2026-10-21：横1行の並びになったので、注意書きは支払い欄のあとに置く。
@@ -7423,7 +7476,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function payPlaneBack(cost,label){const back=planeCashback(cost);if(back>0){state.cash+=back;
       notice(`✈ 桜重工の株主優待：${label} の代金から ${yen(back)} が戻りました。`);}return back;}
     function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
-    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit});notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     /* 保証金は返却時に戻る（＝リースの利点は「初期費用が軽い」こと）。
        古いセーブには deposit が無いので、そのときは定価の5%で計算し直す。 */
     function leaseDeposit(p){return p.deposit!=null?p.deposit:leaseDepositOf(p.type);}
@@ -9457,7 +9510,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         months,routes
       };
     }
-    function settleWeek(){syncAssign();const assigned=state.routes.filter(r=>flying(r));let revenue=0,opcost=0,passengers=0,cancelled=0,fcNetTotal=0;const rows=[];
+    function settleWeek(){syncAssign();const assigned=state.routes.filter(r=>flying(r));let revenue=0,opcost=0,passengers=0,cancelled=0,fcNetTotal=0,paxNew=0;const rows=[];
       /* その週全体の出足。良い週・悪い週があり、全路線が同じ方向に少しだけ引っ張られる */
       const weekMood=Math.max(0.88,Math.min(1.12,1+gauss()*0.045));
       assigned.forEach(r=>{const pl=state.planes.find(p=>p.id===r.aircraftId);
@@ -9470,6 +9523,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         /* 予想も実績とまったく同じ式で積む（夜間格納は会社側で1回だけ引くので、ここでは足し込まない） */
         fcNetTotal+=fc.revenue-fc.opcost;
         const fcNet=fc.revenue-fc.opcost-fc.night;
+        if(REAL_NEW.has(pl.type))paxNew+=px;   /* 2026-11-22：新しい機体で運んだぶん */
         rows.push({id:r.id,name:routeName(r),kind:routeKindLabel(r),plane:pl.id,freq:r.frequency,load:wk.perDay.load,fcLoad:fc.perDay.load,cancelled:0,net:rev-oc-wk.night,fcNet});});const night=state.planes.reduce((s,p)=>s+nightCost(p,planePark(p))*7,0);const lease=state.planes.reduce((s,p)=>s+(p.leased?p.leaseFee:0),0);const interest=Math.round(state.loan*loanRate());
       let ally=0;for(const c in (state.alliances||{}))if(state.alliances[c]==='member')ally+=carrierWeeklyProfit(c);
       const overhead=overheadWeekly(revenue);   /* 売上比例分があるので、その週の実績売上で計算する */
@@ -9483,7 +9537,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       flying2=state.routes.filter(r=>flying(r)),stead=flying2.length?flying2.reduce((s,r)=>s+fareSteadiness(r),0)/flying2.length:1,
       /* 顧客満足度。乗った人がどう感じたかを毎週ゆっくり積む（reputation を実体として使う） */
       sat=companySatisfaction(),
-      target=Math.max(15,Math.min(92,12+sat*0.62+(stead-0.5)*12));
+      /* 2026-11-22：新しい機体で飛んでいる会社は「ちゃんとしている」と見られる。
+         生産中の機体が運んだ客の割合ぶん、ブランドの行き先が上がる（最大+6）。
+         客数で重みづけしているので、1機だけ新しくしても効かない */
+      newRate=passengers>0?paxNew/passengers:0,
+      target=Math.max(15,Math.min(92,12+sat*0.62+(stead-0.5)*12+newRate*6));
       state.reputation+=(sat-state.reputation)*0.25;
       state.brand+=(target-state.brand)*0.15;state.routes.forEach(r=>{pushFareHist(r);if(flying(r))r.matWeeks=Math.min(MAT_MAX_WEEKS,(r.matWeeks||0)+matGain(r));else if(!r.aircraftId)r.matWeeks=Math.max(0,(r.matWeeks||0)-1);});/* 季節便の運休中は、育てた需要をそのまま持ち越せる */{const df=difficultyOf();
        /* 知名度は地域ごとに動く。飛んでいる地域から順に名前が広まり、
