@@ -2828,7 +2828,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={evBoost:[],evRecent:[],base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -3211,11 +3211,21 @@
       return{biz:b,leis:rest-price,price};
     }
     /* 客層ごとのシェア。運賃は「標準運賃に対する倍率」で見る（距離で額が違うため） */
-    function legShareSeg(ratio,quality,brand,rivalFreq,ownDaily,sg,lounge){
+    /* ── 2026-11-29：幹線では「便数の少ない側が、便数の割合以下しか取れない」（Sカーブ） ──
+       freqW が1より小さいと逆で、羽田—新千歳（他社1日92便）に1日1便で入っても
+       便数の割合1.1%に対して3.7%を取り、市場が大きいので必ず満席・大きく黒字だった。
+       「最初から幹線で大手に勝たせない」（企画書）に反するうえ、奪い合いが起きない。
+       他社が1日8便を超える区間から効き始め、24便以上で指数 TRUNK_FREQ_W になる。
+       それより細い区間（空白路線・地方路線）は、これまでの式のまま。
+       rivalFare は大手が値下げで対抗しているときの運賃（標準＝1） */
+    const TRUNK_FREQ_W=1.5,TRUNK_FROM=8,TRUNK_FULL=24;
+    function trunkWeight(rivalFreq){return Math.max(0,Math.min(1,(rivalFreq-TRUNK_FROM)/(TRUNK_FULL-TRUNK_FROM)));}
+    function legShareSeg(ratio,quality,brand,rivalFreq,ownDaily,sg,lounge,rivalFare){
+      const fw=sg.freqW+trunkWeight(rivalFreq)*(TRUNK_FREQ_W-sg.freqW);
       const U=sg.qualW*(quality/100)+sg.brandW*(brand/100)+sg.loungeW*(lounge||0)-sg.priceW*ratio;
-      const A=Math.exp(U)*Math.pow(Math.max(0.15,ownDaily||1),sg.freqW);
-      const Ur=sg.qualW*0.58+sg.brandW*0.80-sg.priceW*1.0;   /* 競合は標準運賃・標準品質とみなす */
-      const Ar=Math.exp(Ur)*Math.pow(Math.max(0,rivalFreq),sg.freqW);
+      const A=Math.exp(U)*Math.pow(Math.max(0.15,ownDaily||1),fw);
+      const Ur=sg.qualW*0.58+sg.brandW*0.80-sg.priceW*(rivalFare||1);   /* 競合は標準品質。運賃は標準か、値下げ中ならその値 */
+      const Ar=Math.exp(Ur)*Math.pow(Math.max(0,rivalFreq),fw);
       return A/(A+Ar);
     }
     // ── 空港ラウンジ ──
@@ -4306,11 +4316,21 @@
     /* 他社も生きて動く。撤退した路線は消え、新規就航した路線は加わり、買収された社は買い手の名前になる */
     let _rrCache=null,_rrKey='';
     function rivalRoutes_(){
-      const k=(state.rivalGone||[]).length+'|'+(state.rivalNew||[]).length+'|'+JSON.stringify(state.rivalMerged||{});
+      const k=(state.rivalGone||[]).length+'|'+(state.rivalNew||[]).length+'|'+JSON.stringify(state.rivalMerged||{})+'|'+JSON.stringify(state.rivalCut||{});
       if(_rrCache&&_rrKey===k)return _rrCache;
       const gone=new Set(state.rivalGone||[]),mg=state.rivalMerged||{};
-      const list=rivalRoutesBase.filter(r=>!gone.has(r.carrier+'|'+key(r.from,r.to)))
+      let list=rivalRoutesBase.filter(r=>!gone.has(r.carrier+'|'+key(r.from,r.to)))
         .concat(state.rivalNew||[])
+        /* 2026-11-29：幹線の奪い合いで増やした・減らした便（state.rivalCut。正＝減便、負＝対抗増便）。
+           同じ社が同じ区間に何本も持っていることがある（JAL 8便・1便・2便）ので、
+           1本ずつ丸ごと引くのではなく、太い路線から順に割り振る。0便になった路線は消える */
+        .map((r,i)=>Object.assign({},r,{_i:i}));
+      {const left=Object.assign({},state.rivalCut||{});
+       list.slice().sort((x,y)=>y.frequency-x.frequency).forEach(r=>{
+         const ck=r.carrier+'|'+key(r.from,r.to),c=left[ck];if(!c)return;
+         if(c<0){r.frequency-=c;left[ck]=0;return;}                 /* 増便は太い1本にまとめて足す */
+         const take=Math.min(r.frequency,c);r.frequency-=take;left[ck]=c-take;});}
+      list=list.filter(r=>r.frequency>0)
         .map(r=>mg[r.carrier]?{carrier:mg[r.carrier],from:r.from,to:r.to,frequency:r.frequency}:r);
       _rrCache=list;_rrKey=k;return list;
     }
@@ -4407,6 +4427,7 @@
         wk.perDay.legRows.forEach(lr=>{
           if(lr.load<SPILL_LOAD)return;                 /* 席が余っているなら、取りにこない */
           const k=key(lr.from,lr.to);const cur=adds.filter(a=>key(a.from,a.to)===k).reduce((s,a)=>s+a.frequency,0);if(cur>=3)return;
+          if((state.trunkWar||{})[k])return;   /* 2026-11-29：奪い合いの最中の区間は trunkWarTurn が動かす。ここで足すと減便を打ち消していた */
           const def=defendingCarrier(lr.from,lr.to);
           /* 入って採算が合うか。自社の便数ぶんは rivalRouteNet の中で取り分から引かれる */
           const e=rivalRouteNet(def.carrier,lr.from,lr.to,1);
@@ -4443,7 +4464,14 @@
     };
     function carrierPlane(c){const t=CARRIER_PLANE[c];return aircraftCatalog[t]?t:'ATR42';}
     /* その社がその区間を1日freq往復したときの、1週間の損益（概算） */
-    function rivalRouteNet(c,from,to,freq){
+    /* 区間の1日あたりの市場（片道）。他社の採算と同じ土台 */
+    function rivalLegBase(from,to,type){
+      const km=distanceKm(from,to);
+      const C=2*Math.sqrt(Math.max(0.012,sharedPop(from))*Math.max(0.012,sharedPop(to)));
+      return Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(km,from,to)
+        *isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(km,type,from,to);
+    }
+    function rivalRouteNet(c,from,to,freq,opt){
       const type=carrierPlane(c),m=aircraftCatalog[type];
       const km=distanceKm(from,to);
       if(!km||km>m.range)return null;
@@ -4457,10 +4485,13 @@
       const rivalFreq=routeCompetitors(from,to).reduce((s,r)=>s+(r.frequency||0),0)
         +state.routes.filter(r=>r.aircraftId&&routeLegs(r).some(l=>key(l[0],l[1])===key(from,to)))
           .reduce((s,r)=>s+(r.frequency||0)/7,0);
-      const share=freq/Math.max(0.5,freq+rivalFreq);
+      /* opt.playerShare があれば、その区間の客のうち自社が取ったぶんを除いた残りを、他社の便数で分ける（幹線の奪い合い） */
+      const share=opt&&opt.playerShare!=null
+        ?(1-opt.playerShare)*freq/Math.max(0.5,routeCompetitors(from,to).reduce((s,r)=>s+(r.frequency||0),0))
+        :freq/Math.max(0.5,freq+rivalFreq);
       const perFlight=Math.min(seats,base*share/Math.max(1,freq));
       const pax=Math.round(perFlight*SHOW_RATE);
-      const fare=standardFare(km),rev=pax*fare;
+      const fare=Math.round(standardFare(km)*((opt&&opt.fareMult)||1)),rev=pax*fare;
       /* 費用は自社と同じ積み上げ（燃料・着陸料・地上・旅客・乗員・整備・航行援助） */
       const bh=blockMinutes(km,type,from,to)/60;
       const fuel=km*fuelPerKmOf(type);
@@ -4473,6 +4504,128 @@
       const net=rev-(fuel+fees+crew+maint+nav);
       /* 片道1便ぶん → 1日往復 → 1週間 */
       return {net:Math.round(net*freq*2*7),pax,seats,load:seats?pax/seats:0,fare,km,type};
+    }
+    /* ── 2026-11-29：幹線の奪い合い（消耗戦） ──
+       > 大手のドル箱路線に新規で参入して、サービスや価格で勝って奪う展開にできると面白い
+       > 自社の資金力次第。路線が赤字になっても耐えて、結果相手が撤退したら奪い取れるように
+
+       幹線（他社が1日16便以上の区間）で自社の取り分が12%を超えると、大手は戦いに入る。
+       ① 便を25%足し（対抗増便）、運賃を週3%ずつ下げる。幹線の値下げ合戦では標準の62%（大手自身の利益がほぼ消える線）まで下げる。
+          一度始まったら、自社の取り分が5%を割るまで続く
+       ② 値下げで、その路線の利益が平時の半分を割る週が続くと「我慢」がたまる
+          （大手は満席のまま利益率40%あるので、赤字ではなく「平時の半分」を線にした。
+           赤字を線にすると、自社が市場の6割以上を取るまで大手が1便も動かなかった）
+       ③ 我慢が尽きたら便を15%減らす。JAL・ANAは最初の減便まで26週、その後は8週ごと。
+          ほかの会社は13週・4週ごと
+       減った便は rivalCut に積み、rivalRoutes から引く。発着枠・順位表・会社の値打ちに
+       そのまま効き、便が減るほど自社の取り分が上がる（Sカーブも弱まる）。
+       自社がその区間から去れば、運賃は週2%ずつ戻り、減った便も4週に1便ずつ戻ってくる。 */
+    const WAR_BOOST=0.25,WAR_SHARE=0.12,WAR_KEEP=0.05,WAR_FARE_FLOOR=0.62,WAR_FARE_STEP=0.03,WAR_PAIN_LINE=0.5,WAR_CUT=0.15,TRUNK_WAR_FREQ=16;
+    function warOf(k){return (state.trunkWar||{})[k]||null;}
+    function trunkFare(from,to){const w=warOf(key(from,to));return w?w.fare:1;}
+    function warEndurance(c,first){const big=['JAL','ANA'].includes(c);return first?(big?26:13):(big?8:4);}
+    /* その区間での自社の取り分（いま飛んでいる便で）。同じ区間の路線どうしは合わせて1社として競うので、どれか1本で足りる */
+    function playerLegShare(k){
+      let sh=0;
+      state.routes.filter(r=>flying(r)).forEach(r=>{
+        const lr=estimateOperation(r).legRows.find(l=>key(l.from,l.to)===k);
+        if(lr)sh=Math.max(sh,(lr.share||0)/100);});
+      return sh;
+    }
+    function trunkWarTurn(){
+      if(!state.trunkWar)state.trunkWar={};if(!state.rivalCut)state.rivalCut={};
+      const news=[];
+      const mine=new Set();state.routes.filter(r=>flying(r)).forEach(r=>routeLegs(r).forEach(([f,t])=>mine.add(key(f,t))));
+      /* 戦いに入る（入っている）区間 */
+      mine.forEach(k=>{
+        const [a,b]=k.split('-');
+        const comps=routeCompetitors(a,b);
+        const rf=comps.reduce((s,r)=>s+(r.frequency||0),0);
+        const w=state.trunkWar[k];
+        if(rf<TRUNK_WAR_FREQ&&!w)return;
+        const sp=playerLegShare(k);
+        if(!w){if(sp<WAR_SHARE)return;
+          state.trunkWar[k]={fare:1,pain:{},cuts:{},since:state.week};
+          /* 対抗増便：市場をあふれさせに来る。
+             幹線は需要が全社の座席を上回っていて（新千歳—福岡：1日約7,200人に対し座席約5,500）、
+             値下げだけでは誰の便も埋まったまま、自社は戦いのあいだずっと黒字だった。
+             座席が需要を1割上回るまで、1日3便以上飛ばしている社が便数の割合で積み増す
+             （少なくとも25%、多くても倍まで）。搭乗率が下がり、大手も自社も血を流す */
+          const byC0={};comps.forEach(r=>{byC0[r.carrier]=(byC0[r.carrier]||0)+(r.frequency||0);});
+          const big=Object.keys(byC0).filter(c=>byC0[c]>=3&&!allianceOf(c)),bigF=big.reduce((s2,c)=>s2+byC0[c],0)||1;
+          const seatsOf=c=>(aircraftCatalog[carrierPlane(c)]||{}).seats||150;
+          const supply=Object.keys(byC0).reduce((s2,c)=>s2+byC0[c]*seatsOf(c),0)
+            +state.routes.filter(r=>flying(r)&&routeLegs(r).some(([f,t])=>key(f,t)===k))
+              .reduce((s2,r)=>{const pl=state.planes.find(p=>p.id===r.aircraftId);return s2+(r.frequency||7)/7*(pl?cabinConfig(pl).effSeats:150);},0);
+          const demand=rivalLegBase(a,b,carrierPlane(big[0]||'ANA'));
+          const needSeats=Math.max(0,demand*1.1-supply);
+          const up=[];
+          big.forEach(c=>{
+            const want=needSeats*(byC0[c]/bigF)/seatsOf(c);
+            const n=Math.round(Math.max(byC0[c]*WAR_BOOST,Math.min(byC0[c],want))),ck=c+'|'+k;
+            state.rivalCut[ck]=(state.rivalCut[ck]||0)-n;state.trunkWar[k].cuts[c]=-n;up.push(`${c}+${n}`);});
+          news.push(`⚔ ${a}—${b} 線で自社の取り分が${Math.round(sp*100)}%に。大手が受けて立ちます${up.length?`（対抗増便 ${up.join('・')}便/日）`:''}`);
+          invalidateInf();}
+        const war=state.trunkWar[k];
+        war.share=sp;
+        if(!comps.length){
+          if(!war.won){war.won=state.week;news.push(`🏆 ${a}—${b} 線を奪い取りました！ 大手はもう飛んでいません`);}
+          war.fare=1;return;}
+        /* 一度始まった戦いは、自社の取り分が WAR_KEEP を割るまで続く。
+           12%の線だけで出入りすると、取り分が11〜13%を行き来して大手が下げては戻すを繰り返し、膠着した */
+        const fighting=sp>=WAR_KEEP;
+        if(fighting){
+          const f0=war.fare;war.fare=Math.max(WAR_FARE_FLOOR,+(war.fare-WAR_FARE_STEP).toFixed(3));
+          if(f0>=0.95&&war.fare<0.95)news.push(`💴 ${a}—${b} 線で大手が運賃を下げて対抗（標準の${Math.round(war.fare*100)}%）`);
+          if(f0>WAR_FARE_FLOOR&&war.fare<=WAR_FARE_FLOOR)news.push(`🔥 ${a}—${b} 線は値下げ合戦に。大手は標準の${Math.round(war.fare*100)}%まで下げて、利益を捨てて守りに来ています`);
+          war.lost=0;
+        }else{
+          war.fare=Math.min(1,+(war.fare+WAR_FARE_STEP).toFixed(3));
+          /* 自社が押し返された（取り分5%未満）まま13週たったら、大手は積み増した便を
+             週1便ずつ引き上げる。残したままだと、自社がもう一度入るまで市場があふれたままになる */
+          war.lost=(war.lost||0)+1;
+          if(war.lost===13)news.push(`🛡 ${a}—${b} 線は大手が守り切りました。積み増した便を引き上げていきます`);
+          if(war.lost>=13)Object.keys(war.cuts||{}).forEach(c=>{const ck=c+'|'+k;
+            if(state.rivalCut[ck]<0){state.rivalCut[ck]++;war.cuts[c]++;if(!state.rivalCut[ck])delete state.rivalCut[ck];}});
+          if(war.lost>=13&&war.fare>=1&&!Object.keys(state.rivalCut).some(ck=>ck.endsWith('|'+k))){delete state.trunkWar[k];return;}
+        }
+        /* 各社の我慢 */
+        const byC={};comps.forEach(r=>{byC[r.carrier]=(byC[r.carrier]||0)+(r.frequency||0);});
+        Object.keys(byC).forEach(c=>{
+          const f=byC[c];if(f<1)return;
+          /* 比べる相手は「戦う前のふだんの姿」：増便する前の便数・標準運賃・自社がいない */
+          const f0=Math.max(1,f+Math.min(0,war.cuts[c]||0)),base=rivalRouteNet(c,a,b,f0,{playerShare:0,fareMult:1}),now=rivalRouteNet(c,a,b,f,{playerShare:sp,fareMult:war.fare});
+          if(!base||!now)return;
+          const hurt=fighting&&now.net<base.net*WAR_PAIN_LINE;
+          war.pain[c]=hurt?(war.pain[c]||0)+1:Math.max(0,(war.pain[c]||0)-1);
+          const first=!((war.cuts[c]||0)>0);
+          if(hurt&&war.pain[c]>=warEndurance(c,first)){
+            let n=Math.max(1,Math.round(f*WAR_CUT));const total=n,ck=c+'|'+k;
+            /* 後から入ってきた便（rivalAdds）から先に引く。残りを rivalCut に積む */
+            (state.rivalAdds||[]).filter(x=>x.carrier===c&&key(x.from,x.to)===k).forEach(x=>{
+              const t=Math.min(x.frequency,n);x.frequency-=t;n-=t;});
+            state.rivalAdds=(state.rivalAdds||[]).filter(x=>x.frequency>0);
+            if(n>0)state.rivalCut[ck]=(state.rivalCut[ck]||0)+n;
+            war.cuts[c]=(war.cuts[c]||0)+total;war.pain[c]=0;
+            news.push(f-total<=0?`🏳 ${c}が ${a}—${b} 線から撤退しました！`:`✂ ${c}が ${a}—${b} 線を減便（1日${f}→${f-total}便）`);
+          }
+        });
+      });
+      /* 自社が去った区間：運賃が戻り、減った便も少しずつ戻る */
+      Object.keys(state.trunkWar).forEach(k=>{
+        if(mine.has(k))return;
+        const war=state.trunkWar[k];
+        war.fare=Math.min(1,+(war.fare+WAR_FARE_STEP).toFixed(3));war.share=0;
+        let left=0;
+        Object.keys(war.cuts||{}).forEach(c=>{
+          const ck=c+'|'+k;
+          if(state.rivalCut[ck]<0){state.rivalCut[ck]=0;war.cuts[c]=0;}          /* 対抗増便は、相手がいなくなればすぐ引き上げる */
+          if(state.week%4===0&&state.rivalCut[ck]>0){state.rivalCut[ck]--;war.cuts[c]--;}
+          if(!(state.rivalCut[ck]>0)){delete state.rivalCut[ck];delete war.cuts[c];}else left++;});
+        if(war.fare>=1&&!left)delete state.trunkWar[k];
+      });
+      if(news.length)invalidateInf();
+      return news;
     }
     /* その社が受け入れる週あたりの最低線。
        thin が小さい社（JAL・JAC・離島会社）は、赤字でも地元の足として飛ばす。
@@ -5322,7 +5475,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
             const sg=PAX_SEGMENTS[k];
             return{k,w:mix[k],
               stim:Math.max(0.3,Math.min(3.2,Math.pow(ratio,-sg.fareE*el))),
-              share:legShareSeg(ratio,quality,brand,rivalFreq,ownDaily,Object.assign({},sg,{priceW:sg.priceW*el}),lng)};
+              share:legShareSeg(ratio,quality,brand,rivalFreq,ownDaily,Object.assign({},sg,{priceW:sg.priceW*el}),lng,trunkFare(from,to))};
           }).filter(s=>s.w>0.001);
           const wShare=seg.reduce((s,x)=>s+x.w*x.share,0);
           tier.d.forEach(dow=>{
@@ -9879,7 +10032,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          if(now<ceil)state.regionAware[rg]=Math.min(ceil,now+0.8*df.awGrow);
          else if(now>ceil)state.regionAware[rg]=Math.max(ceil,now-0.35);
        });
-       state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...tickAirportDev(),...checkPromotions()];
+       state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...tickAirportDev(),...checkPromotions(),...trunkWarTurn()];
       const fareMoved=applyFarePolicy(true);   /* 搭乗率連動のときだけ、毎週すこし動かす */
       if(fareMoved)devNews.push(`💴 来週の需要予報から ${fareMoved}路線の運賃を決めました`);
       const w=state.week;state.week++;const depr=totalDepreciation();
