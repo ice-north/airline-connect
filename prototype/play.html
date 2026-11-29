@@ -4579,6 +4579,25 @@
     }
     // 子会社になった社は競合から外れる（その便は自社のものになるため）
     function routeCompetitors(from,to){const k=key(from,to);return rivalRoutes.filter(r=>key(r.from,r.to)===k&&!isOwned(r.carrier)).concat((state.rivalAdds||[]).filter(a=>key(a.from,a.to)===k&&!isOwned(a.carrier)));}
+    /* 同じ向きの同じ区間を飛ぶ、自社の「ほかの」路線の便数（週あたり）。
+       自社どうしで客を分け合うのに使う（estimateOperation）。いま飛んでいる路線だけ数える。
+       同じ路線の作り直し（下書き）は id が同じなので、自分自身としては数えない。 */
+    function ownLegSiblings(from,to,route){
+      const out=[];
+      state.routes.forEach(r=>{
+        if(r===route||(route&&route.id!=null&&r.id===route.id)||!flying(r))return;
+        routeLegs(r).forEach(([f,t],i)=>{if(f===from&&t===to)out.push({freq:r.frequency||7,tm:routeLegTimeMult(r,i,from,to)});});
+      });
+      return out;
+    }
+    /* その路線のその区間の、出発時刻の良さ（1日に何往復もするなら平均） */
+    function routeLegTimeMult(route,legIx,from,to){
+      const pl=state.planes.find(p=>p.id===route.aircraftId);
+      const tt=routeLegTimes(route,(pl&&aircraftCatalog[pl.type])?pl.type:'E175'),nLeg=routeLegs(route).length||1;
+      let s=0,n=0;
+      for(let k=legIx;k<tt.length;k+=nLeg){s+=timeMult(tt[k].dep,from,to,route.frequency);n++;}
+      return n?s/n:1;
+    }
     function airportCompetitors(name){return [...new Set(rivalRoutes.filter(r=>r.from===name||r.to===name).map(r=>r.carrier))]}
     /* 乗り入れ航空会社と行先。2026-10-19：以前は「JAL 羽田 12往復/日」という行が47本
        縦に並ぶだけで、どこが太い路線なのか、どの会社が強いのかが読めなかった。
@@ -4670,8 +4689,12 @@
     let _spreadCache={};
     function ownRoutesAt(name){
       if(_spreadCache[name]!=null)return _spreadCache[name];
-      let n=0;state.routes.forEach(r=>{if(r.aircraftId&&routePath(r).indexOf(name)>=0)n++;});
-      _spreadCache[name]=n;return n;
+      /* 2026-11-29：同じ経路の複製は1本と数える。複製どうしは estimateOperation の
+         ownLegSiblings で客を分け合うので、ここでも数えると二重に薄まる
+         （福岡⇄種子島を2本にしただけで、1便あたりの需要が 552→200 に落ちていた）。 */
+      const sig=new Set();
+      state.routes.forEach(r=>{if(r.aircraftId&&routePath(r).indexOf(name)>=0)sig.add([...new Set(routePath(r))].sort().join('|'));});
+      _spreadCache[name]=sig.size;return sig.size;
     }
     function sharedPop(name){return effectivePopulation(name)/Math.pow(0.4+0.6*Math.max(1,ownRoutesAt(name)),0.45);}
     function airportMovements(name){if(_movCache&&_movCache[name]!=null)return _movCache[name];let m=0;rivalRoutes.forEach(r=>{if(r.from===name||r.to===name)m+=r.frequency*2;});(state.rivalAdds||[]).forEach(a=>{if(a.from===name||a.to===name)m+=a.frequency*2;});state.routes.forEach(r=>{if(!r.aircraftId)return;const c=routePath(r).filter(ap=>ap===name).length;if(c)m+=(r.frequency/7)*2*c;});if(_movCache)_movCache[name]=m;return m;}
@@ -5221,7 +5244,21 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const circuitBonus=stopsN>=3?1.15:stopsN===2?1.10:1; /* 巡回は乗り継ぎ客を拾える */
         /* 運賃を除いた、この市場の素の大きさ（1日あたり） */
         const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*qualityPull*circuitBonus;
-        const freqW=Math.max(1,route.frequency||7),bz=bizRatio(from,to);
+        /* ── 2026-11-29：同じ区間を飛ぶ自社の別路線と、客を分け合う ──
+           それまでシェアは「この路線の便数 対 他社の便数」だけで出していて、
+           同じ区間に別の路線を置くと、市場がまるごと1つずつ配られていた。
+           福岡⇄種子島を時間帯ちがいで6本並べると、6本とも搭乗率97%・旅客は6倍。
+           11/03 に1機で何本も飛べるようにしてから、いちばん儲かる路線を
+           複製するだけでお金がいくらでも増える形になっていた。
+           同じ区間の自社便を合算してシェアを出し、それを分ける。
+           分け方は「便数×出発時刻の良さ」。区間の大きさは、いちばん良い時刻の便で決まる。
+           便数だけで割ると、深夜の便を足しただけで朝の便の客まで薄まり、
+           6本並べると合計旅客が3本のときの6割に減った（足すほど損、はおかしい）。 */
+        const sibs=ownLegSiblings(from,to,route),ownW=route.frequency||7,ownTm=legTimeMult(legIx,from,to,route.frequency);
+        const sibW=sibs.reduce((s,x)=>s+x.freq,0),bestTm=sibs.reduce((m,x)=>Math.max(m,x.tm),ownTm);
+        const ownPart=sibs.length?ownW*ownTm/(ownW*ownTm+sibs.reduce((s,x)=>s+x.freq*x.tm,0)):1;
+        const freqW=Math.max(1,ownW+sibW),bz=bizRatio(from,to);
+        const timeAdj=sibs.length&&ownTm>0?bestTm/ownTm:1;   /* base は自分の時刻で出してあるので、区間の大きさだけ置き換える */
         const convenience=1+Math.min(0.35,Math.max(0,(freqW-3)/11)*0.35)*bz;
         const tpd=tripsPerDay(route),days=routeDays(route);
         const baseFare=legFare(route,legKm,mainKm),std=standardFare(legKm),up=weekendUpOf(route);
@@ -5229,7 +5266,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
            安いほど市場が広がり（fareStim）、競合からも取れる（legShare）。どちらも運賃次第。 */
         const tiers=up>0?[{d:days.filter(x=>!isWeekend(x)),f:baseFare},{d:days.filter(isWeekend),f:round100(baseFare*(1+up))}]
                         :[{d:days,f:baseFare}];
-        const mix=segmentMix(from,to),lng=loungeBonus(from,to),ownDaily=(route.frequency||7)/7;
+        const mix=segmentMix(from,to),lng=loungeBonus(from,to),ownDaily=freqW/7;   /* 自社の全便で他社と競う */
         /* demAcc は「席で頭打ちにする前」の、乗りに来る人数。
            pax は min(seats,…) を通したあとなので、満席の便では必ず席数で止まり、
            「席が足りていないのか、ちょうどなのか」が外から見えなかった（2026-10-28） */
@@ -5249,10 +5286,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           const wShare=seg.reduce((s,x)=>s+x.w*x.share,0);
           tier.d.forEach(dow=>{
             const dm=DOW_BIZ[dow]*bz+DOW_LEI[dow]*(1-bz);      /* その曜日の需要の強さ */
-            const common=base*dm*convenience*maturityFactor(route)*awarenessMult(from,to)*(liveNoise?liveNoise.dem:1);
+            const common=base*timeAdj*dm*convenience*maturityFactor(route)*awarenessMult(from,to)*(liveNoise?liveNoise.dem:1);
             /* 客層ごとの需要を足し上げる */
             let per=0;const bySeg={};
-            seg.forEach(x=>{const v=common*x.w*x.stim*x.share/tpd;per+=v;bySeg[x.k]=v;});
+            seg.forEach(x=>{const v=common*x.w*x.stim*x.share*ownPart/tpd;per+=v;bySeg[x.k]=v;});
             per=Math.max(2,per);
             for(let k=0;k<tpd;k++){
               const raw=Math.min(seats,per);
