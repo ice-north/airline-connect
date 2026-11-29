@@ -560,6 +560,8 @@ const SCAN = () => {
     const bases = await page.evaluate(() => {
       resetGame();
       state.selectedBase = '仙台'; startGame(); state.cash = 1e11;
+      state.week = 52 * 11 + 1;                          /* 12年目：ふつうの上限 240+240×12=3,120席 */
+      for (let i = 0; i < 16; i++) leasePlaneById('A320'); /* 180席×16＝2,880席。第5拠点の条件（2,800席）を満たす */
       const want = ['福岡', '伊丹', '新千歳', '那覇', '中部'], paid = [];
       want.forEach(n => { const c0 = state.cash; openSecondBase(n); paid.push(Math.round((c0 - state.cash) / 1e8)); });
       return { paid, subs: subBases(), nights: subBases().map(nightRate) };
@@ -589,6 +591,58 @@ const SCAN = () => {
     check('日本一のあと　やりこみを達成すると次へ進む',
       /やりこみ②/.test(after.got || '') && after.extra === 2 && /やりこみ達成/.test(after.txt2) && /やりこみ③/.test(after.bar2),
       `${after.got} → 帯は ${(after.bar2.match(/やりこみ[^<]*/) || [''])[0]}`);
+
+    /* 持てる座席の上限（2026-11-29） */
+    const seats = await page.evaluate(() => {
+      const out = {};
+      Object.keys(difficulties).forEach(k => {
+        resetGame();
+        state.selectedBase = '福岡'; startGame(); state.difficulty = k; state.cash = 1e12;
+        let n = 0; while (n < 200) { const before = state.planes.length; leasePlaneById('Q400'); if (state.planes.length === before) break; n++; }
+        const first = fleetSeats(), cap1 = seatCap();
+        state.week = 53;                                     /* 2年目の4月 */
+        const cap2 = seatCap();
+        returnLease(state.planes[0].id);
+        const back = seatRoom();
+        out[k] = { n, first, cap1, cap2, back };
+      });
+      /* 高密度に変えて席を増やす抜け道 */
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'hard'; state.cash = 1e12;
+      ['Q400', 'BN2'].forEach(t => { while (true) { const b = state.planes.length; leasePlaneById(t); if (state.planes.length === b) break; } });
+      out.room = seatRoom();                               /* 9席の BN-2 でも埋まらないところまで詰めた */
+      const p = state.planes[0];
+      state.fleetSetup = p.id; state.fleetDraft = { density: 'high', equip: [], svcItems: svcItemsOf(p).slice() };
+      commitFleetSetup();
+      out.dense = p.density || 'std';
+      state.fleetSetup = null; state.fleetDraft = null;
+      return out;
+    });
+    check('座席　1年目に持てる座席は イージー800・ふつう480・むずかしい240',
+      seats.easy.cap1 === 800 && seats.normal.cap1 === 480 && seats.hard.cap1 === 240 &&
+      ['easy', 'normal', 'hard'].every(k => seats[k].first <= seats[k].cap1),
+      ['easy', 'normal', 'hard'].map(k => `${k} ${seats[k].first}/${seats[k].cap1}席（Q400 ${seats[k].n}機）`).join('・'));
+    check('座席　毎年4月に増え、返すと空く',
+      ['easy', 'normal', 'hard'].every(k => seats[k].cap2 > seats[k].cap1 && seats[k].back >= 74),
+      ['easy', 'normal', 'hard'].map(k => `${k} 2年目 ${seats[k].cap2}席`).join('・'));
+    check('座席　高密度に変えて上限を超えることはできない', seats.dense === 'std', `空き${seats.room}席で Q400 を高密度に → 仕様 ${seats.dense}`);
+
+    /* 仲間にできるのは、自社の路線（傘下を除く）より小さい会社だけ */
+    const mg = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal'; state.cash = 1e12;
+      const big = 'Peach';
+      state.alliances = { [big]: 'member' };                /* 大きな傘下を持たせる */
+      const organic = ownOrganicWeight(), withSub = ownWeight();
+      const next = Object.keys(rivals).filter(c => c !== big && !['JAL', 'ANA'].includes(c) && carrierWeight(c) > organic && carrierWeight(c) < withSub)[0];
+      state.lastMergeWeek = -9999;
+      const why = next ? memberBlockedWhy(next) : 'なし';
+      state.lastMergeWeek = state.week;
+      const wait = memberBlockedWhy('天草エア');
+      state.alliances = {};
+      return { organic, withSub, next, why, wait, gap: mergeCooldown() };
+    });
+    check('買収　傘下を足しても、自社の路線より大きい会社は仲間にできない', !!mg.next && /自社の路線より大きい/.test(mg.why || ''),
+      `${mg.next}：${mg.why}`);
+    check('買収　次の買収まで、ふつうは2年半あく', mg.gap === 130 && /あと130週/.test(mg.wait || ''), mg.wait);
 
     /* 便を1本も飛ばしていない会社は仲間にできない（0円で第4章が素通りになっていた） */
     const empty = await page.evaluate(() => {

@@ -436,8 +436,12 @@
     .shop-modal{position:fixed;inset:0;z-index:28;display:grid;place-items:center;background:#0a1a2688;padding:18px;animation:radioIn .2s}
     .shop-win{width:min(920px,95vw);max-height:88vh;display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 24px 60px #0005;overflow:hidden}
     .shop-head{display:flex;align-items:center;gap:10px;padding:13px 16px;background:#eef7fb;border-bottom:2px solid #d8e9f2}
-    .shop-head b{font-size:16px;color:#2a4657}
-    .shop-cash{margin-left:auto;font-size:14px;font-weight:500;color:#1373a6}
+    .shop-head b{font-size:16px;color:#2a4657;white-space:nowrap}
+    .shop-cash{margin-left:auto;font-size:14px;font-weight:500;color:#1373a6;text-align:right}
+    .shop-cash .nw,.shop-seat{white-space:nowrap}
+    .shop-close{white-space:nowrap;flex-shrink:0}
+    @media (max-width:360px){.shop-head{padding:12px 10px;gap:6px}}
+    .shop-seat{display:block;font-style:normal;font-size:14px;color:#2a4657;text-align:right}
     .shop-close{border:0;background:#fff;color:#5b7886;border-radius:10px;padding:8px 13px;font-size:14px;font-weight:500;cursor:pointer;box-shadow:0 2px 6px #0001}
     .shop-close:hover{background:#ffe9e9;color:#c8444a}
     .shop-win .shop-tabs{display:flex;gap:8px;padding:11px 16px 0;background:#fff}
@@ -2557,6 +2561,8 @@
       if(!ch.length){closeFleetSetup(true);return;}
       const cost=fleetDraftCost(p,d);
       if(state.cash<cost)return notice(`この変更に あと ${yen(cost-state.cash)} 必要です。`);
+      {const grow=cabinConfig(Object.assign({},p,{density:d.density,equip:d.equip,svcItems:d.svcItems})).effSeats-cabinConfig(p).effSeats;
+       const w=grow>0?seatBlockWhy(grow):null;if(w)return notice(w);}
       /* 装備は買い切りの資産なので、払った額と週を機体に残す（償却に使う） */
       d.equip.forEach(k=>{
         if(equipItemsOf(p).includes(k))return;
@@ -2791,6 +2797,10 @@
        値段で「いつ・どこに次の寝床を置くか」を選ばせる。
        互換のため、第2拠点は state.secondBase のまま。第3以降を state.moreBases に積む。 */
     const BASE_COSTS=[300000000,800000000,2000000000,5000000000];   /* 第2〜第5拠点 */
+    /* 2026-11-29：開設費だけだと、ふつう（開業資金100億円）で最初の4週に第5拠点まで買えた。
+       寝床を増やすには、それを使うだけの規模が要る。保有座席で開く（Q400換算で 10・20・35機） */
+    const BASE_SEATS=[0,800,1600,2800];
+    function nextBaseSeats(){const k=subBases().length;return k<BASE_SEATS.length?BASE_SEATS[k]:null;}
     function subBases(){return [state.secondBase,...(state.moreBases||[])].filter(Boolean);}
     function isSubBase(name){return !!name&&subBases().indexOf(name)>=0;}
     function baseOrdinal(name){return subBases().indexOf(name)+2;}      /* 第N拠点 */
@@ -2799,6 +2809,7 @@
       if(name===state.base||isSubBase(name))return;
       const cost=nextBaseCost(),n=subBases().length+2;
       if(cost==null)return notice(`拠点は第${BASE_COSTS.length+1}まで。これ以上は開けません。`);
+      {const need=nextBaseSeats();if(fleetSeats()<need)return notice(`第${n}拠点は、保有座席 ${need.toLocaleString()}席から開けます（いま ${fleetSeats().toLocaleString()}席）。`);}
       if(state.cash<cost)return notice(`第${n}拠点の開設費 ${yen(cost)} が不足しています。`);
       state.cash-=cost;
       if(!state.secondBase)state.secondBase=name;else state.moreBases=(state.moreBases||[]).concat([name]);
@@ -2807,8 +2818,8 @@
       if(name===state.base)return '';
       if(isSubBase(name))return `<div class="market"><b>⭐ 第${baseOrdinal(name)}拠点</b><br><span>夜間格納費 ×2（一般空港より安い）。航路タブで駐機地に選べば、ここ発着の巡回・地方網を組めます。</span></div>`;
       const cost=nextBaseCost();if(cost==null||!canDevelop(name))return '';
-      const n=subBases().length+2;
-      return `<div class="dev-item" style="border-color:#ffd89a"><div class="dev-info"><b>⭐ この空港を第${n}拠点にする</b><span>夜間格納費 ×${nightRate(name)} → ×2 に。ここ発着の路線・巡回が組める${n>2?`（拠点は第${BASE_COSTS.length+1}まで・開くほど高くなります）`:''}</span></div><button class="mini-btn dev-btn" data-dev="secondbase" data-ap="${name}">${yen(cost)}</button></div>`;}
+      const n=subBases().length+2,need=nextBaseSeats(),short=fleetSeats()<need;
+      return `<div class="dev-item" style="border-color:#ffd89a"><div class="dev-info"><b>⭐ この空港を第${n}拠点にする</b><span>夜間格納費 ×${nightRate(name)} → ×2 に。ここ発着の路線・巡回が組める${n>2?`（保有座席 ${need.toLocaleString()}席から・いま ${fleetSeats().toLocaleString()}席）`:''}</span></div><button class="mini-btn dev-btn" data-dev="secondbase" data-ap="${name}"${short?' disabled':''}>${short?'規模が不足':yen(cost)}</button></div>`;}
     /* 航空会社が直接できるのは、第2拠点を開くことと、利用促進協議会に入ることだけ。
        滑走路や空港施設は自治体・空港会社が決める（tickAirportDev） */
     function devAction(kind,name){
@@ -5434,7 +5445,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function cycleMoneyFmt(){const ks=Object.keys(moneyFormats),i=ks.indexOf(state.moneyFmt||'sen');
       setMoneyFmt(ks[(i+1)%ks.length]);}
     function notice(text){const n=byId('toast');n.textContent=text;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),2600)}
-    // ── 難易度：設立の直後に選ぶ。変わるのは開業資金だけ ──
+    // ── 難易度：設立の直後に選ぶ ──
+    // 2026-11-29：持てる座席（seatInit/seatYear）と買収の間隔（mergeGap）を足した。日本一までの年数を決める軸
     // 難易度は3つの軸で付ける（2026-10-06）。
     //  aware0/awGrow/awBase/awExpo … 名前が知られるまでの速さ。これが主軸で、黒字化までの週数を決める
     //    awExpo … 市場の大きさが知名度に変わる効き　awCeil … どれだけ飛ばしても超えられない知名度の上限
@@ -5443,29 +5455,49 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     //  cash                 … 開業資金。失敗を何回やり直せるか
     // 需要そのもの（MARKET_K）と費用には手を付けない。実際の旅客数に合わせた較正が崩れるため。
     const difficulties={
-      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,
+      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:480,mergeGap:39,
               tag:'ジェットも買える、ゆとりある船出',
               note:'開業からすぐ客がつき、混む空港にも入れます。まずは仕組みを覚えたい人に。'},
-      normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,
+      normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,seatInit:240,seatYear:240,mergeGap:130,
               tag:'中古機を数機そろえられます',
               note:'標準の難易度。1本目の路線選びが、そのまま会社の行く末になります。'},
-      hard:  {ic:'🌪',name:'むずかしい',cash:2000000000,aware0:18,awGrow:0.75,awBase:15,awCeil:76,awExpo:31,rivalSlot:1.05,ohMult:1.30,
+      hard:  {ic:'🌪',name:'むずかしい',cash:2000000000,aware0:18,awGrow:0.75,awBase:15,awCeil:76,awExpo:31,rivalSlot:1.05,ohMult:1.30,seatInit:160,seatYear:80,mergeGap:130,
               tag:'中古のプロペラ機1〜2機から',
               note:'新造機には手が届きません。客がつくまでも長い。腕に覚えのある人に。'}
     };
     function difficultyOf(){return difficulties[state.difficulty]||difficulties.normal;}
+    /* ── 2026-11-29：持てる座席の上限 ──
+       最適化に近いボットで測ると、ふつうでも1年で44機・約2年で全国1位になった。
+       目安は「最適化して イージー5年・ふつう15年・むずかしい30年」。
+       機体を増やす速さに上限が無いのが1つめの原因なので、乗員の養成と整備の体制が
+       追いつく分だけ、という形で「保有できる座席」に上限を置く。
+       機体の数ではなく座席で数えるのは、数で縛ると大型機ばかり選ぶのが最善になり、
+       1機あたりの旅客が2〜3倍に増えて抜け道になるから。
+       上限＝開業時の枠＋毎年4月に増える枠。売る・返すと自然に空き、使わなかった枠は持ち越せる。
+       席数は「いまの仕様の実際の席数」（高密度にすると増える）で数える。
+       「はじめての1年」は仕組みを覚える場なので数えない。 */
+    function fiscalYear(w){return Math.floor(((w==null?state.week:w)-1)/52)+1;}
+    function seatCap(){const d=difficultyOf();return (d.seatInit||240)+(d.seatYear||240)*fiscalYear();}
+    function fleetSeats(){return state.planes.reduce((s,p)=>s+cabinConfig(p).effSeats,0);}
+    function seatsOfType(type){return cabinConfig({type,density:'std',service:'std'}).effSeats;}
+    function seatRoom(){return seatCap()-fleetSeats();}
+    function seatBlockWhy(add){
+      if(typeof isTutorial==='function'&&isTutorial())return null;
+      const room=seatRoom();if(add<=room)return null;
+      return `持てる座席はあと${Math.max(0,room)}席（${add}席ぶんは入りません）。乗員と整備の体制が育つと、毎年4月に${difficultyOf().seatYear}席ぶん増えます`;
+    }
     function showDifficultyPicker(){
       if(byId('diffPicker'))return;
       const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='diffPicker';
       wrap.innerHTML=`<div class="event-card setup-card diff-pick">
         <div class="setup-head"><span class="setup-step">STEP 2 / 2</span><div class="event-ic">🎚</div>
           <h3>難易度を選びます</h3>
-          <p><b>${airlineName()}</b> の<b>開業資金</b>・<b>名前の知られやすさ</b>・<b>大手が押さえている発着枠</b>が変わります。<br>あとから変えることはできません。</p></div>
+          <p><b>${airlineName()}</b> の<b>開業資金</b>・<b>名前の知られやすさ</b>・<b>大手が押さえている発着枠</b>・<b>持てる座席</b>・<b>買収の間隔</b>が変わります。<br>あとから変えることはできません。</p></div>
         <div class="diff-cards">${Object.entries(difficulties).map(([k,d])=>`
           <button class="diff-card${k==='normal'?' rec':''}" data-diff="${k}"><span class="df-ic">${d.ic}</span>
             <span class="df-main"><b>${d.name}${k==='normal'?'<i>おすすめ</i>':''}</b>
               <span class="df-cash">開業資金 ${yen(d.cash)}</span>
-              <span class="df-axes"><i>初期の認知度 <b>${d.aware0}</b></i><i>認知が育つ速さ <b>×${d.awGrow.toFixed(2)}</b></i><i>大手の発着枠 <b>×${d.rivalSlot.toFixed(2)}</b></i><i>本社経費 <b>×${(d.ohMult||1).toFixed(2)}</b></i></span>
+              <span class="df-axes"><i>初期の認知度 <b>${d.aware0}</b></i><i>認知が育つ速さ <b>×${d.awGrow.toFixed(2)}</b></i><i>大手の発着枠 <b>×${d.rivalSlot.toFixed(2)}</b></i><i>本社経費 <b>×${(d.ohMult||1).toFixed(2)}</b></i><i>持てる座席 <b>${d.seatInit+d.seatYear}席・毎年+${d.seatYear}</b></i><i>買収の間隔 <b>${d.mergeGap>=52?(d.mergeGap/52).toFixed(1).replace('.0','')+'年':Math.round(d.mergeGap/4.33)+'か月'}</b></i></span>
               <span class="df-tag">${d.tag}</span>
               <span class="df-note">${d.note}</span></span></button>`).join('')}</div></div>`;
       document.body.appendChild(wrap);
@@ -5944,11 +5976,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        now:()=>state.secondBase?`${state.secondBase}を開設済み`:'まだ本社だけ（空港の画面から開けます）',
        done:()=>!!state.secondBase},
       {n:'第4章　再編',g:'他社を1社、仲間にする',ic:'🤝',
-       hint:'企画タブの〔📈 証券〕から。まず自分が大きくなること——自社より小さい会社しか仲間にできません。',
-       now:()=>{const mine=Math.round(ownWeight());
+       hint:'企画タブの〔📈 証券〕から。まず自分の路線を育てること——自社の路線より小さい会社しか仲間にできません。',
+       now:()=>{const mine=Math.round(ownOrganicWeight());
          const can=Object.keys(rivals).filter(c=>!(state.rivalMerged||{})[c]&&!memberBlockedWhy(c));
-         return can.length?`いま仲間にできる会社 ${can.length}社（自社 ${mine.toLocaleString()}旅客）`
-           :`自社 ${mine.toLocaleString()}旅客。まだ届く相手がいません`;},
+         return can.length?`いま仲間にできる会社 ${can.length}社（自社の路線 ${mine.toLocaleString()}旅客）`
+           :`自社の路線 ${mine.toLocaleString()}旅客。まだ届く相手がいません`;},
        done:()=>Object.keys(state.alliances||{}).some(c=>state.alliances[c]==='member')},
       {n:'第5章　大手へ',g:'全国シェア5%',ic:'📈',
        hint:'自力の路線と、仲間にした会社の旅客が合算されます。',
@@ -7404,7 +7436,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const old=byId('shopModal');
       if(!state.shopOpen){if(old)old.remove();return;}
       const html=`<div class="shop-modal" id="shopModal"><div class="shop-win">
-        <div class="shop-head"><b>🛒 お買い物</b><span class="shop-cash">所持金 ${yen(Math.round(state.cash))}</span><button class="shop-close" id="closeShop">✕ とじる</button></div>
+        <div class="shop-head"><b>🛒 お買い物</b><span class="shop-cash">所持金 <span class="nw">${yen(Math.round(state.cash))}</span>${isTutorial()?'':`<i class="shop-seat">座席 ${fleetSeats()}／${seatCap()}席</i>`}</span><button class="shop-close" id="closeShop">✕ とじる</button></div>
         <div class="shop-tabs">${[['air','✈ 飛行機'],['equip','🛠 機材'],['facility','🏢 施設']].map(([k,l])=>`<button class="shop-tab ${state.shopTab===k?'active':''}" data-shop="${k}">${l}</button>`).join('')}</div>
         <div class="shop-body${tutPlaneTarget()?' tut-focus':''}">${shopHtml()}</div></div></div>`;
       const painted=paintModal('shopModal',html,()=>bindShop(),()=>{
@@ -7646,16 +7678,16 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          前に置くと、それが1行ぶん占めて支払い欄が次の行へ落ちる */
       +(()=>{const down=Math.round(m.cost*DOWN_RATE),int=Math.round((m.cost-down)*loanRate());
         const roomAfter=Math.round((fleetValue()+m.cost)*0.70)+500000000-state.loan;
-        const canLoan=state.cash>=down&&(m.cost-down)<=roomAfter;
+        const canLoan=state.cash>=down&&(m.cost-down)<=roomAfter,seatOk=!seatBlockWhy(seatsOfType(id));
         /* それぞれの一行説明は、買い物窓の頭（.pay-howto）に1回だけ出してある。
            ここに繰り返すと、幅74pxの欄で3行に折れて数字が読めなくなる */
         return `<div class="pay-cmp">
           <div class="pc-col${tutBlockBuy(id,'cash')?' tut-off':''}"><span class="pc-h">💰 現金</span><b>${yenBr(m.cost)}</b>
-            <button class="mini-btn buy-plane" data-id="${id}" ${afford?'':'disabled'}>${afford?'買う':'資金不足'}</button></div>
+            <button class="mini-btn buy-plane" data-id="${id}" ${afford&&seatOk?'':'disabled'}>${!seatOk?'席の枠':afford?'買う':'資金不足'}</button></div>
           <div class="pc-col loan${tutBlockBuy(id,'loan')?' tut-off':''}"><span class="pc-h">🏦 ローン</span><b>${yenBr(down)}<i>＋週 ${yenBr(int)}</i></b>
-            <button class="mini-btn buy-loan" data-id="${id}" ${canLoan?'':'disabled'}>${state.cash<down?'頭金不足':canLoan?'買う':'枠が不足'}</button></div>
+            <button class="mini-btn buy-loan" data-id="${id}" ${canLoan&&seatOk?'':'disabled'}>${!seatOk?'席の枠':state.cash<down?'頭金不足':canLoan?'買う':'枠が不足'}</button></div>
           <div class="pc-col lease${tutBlockBuy(id,'lease')?' tut-off':''}"><span class="pc-h">📄 リース</span><b>${yenBr(dep)}<i>＋週 ${yenBr(fee)}</i></b>
-            <button class="mini-btn buy-lease" data-id="${id}" ${state.cash>=dep?'':'disabled'}>${state.cash>=dep?'借りる':'資金不足'}</button></div>
+            <button class="mini-btn buy-lease" data-id="${id}" ${state.cash>=dep&&seatOk?'':'disabled'}>${!seatOk?'席の枠':state.cash>=dep?'借りる':'資金不足'}</button></div>
         </div>`;})()
       /* 2026-10-28：運転資金が残らない買い方は、押す前に名指しで言う。
          3つとも危ないことは滅多に無いので、危ない買い方だけを並べる */
@@ -7734,6 +7766,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* ローン購入：頭金だけ現金で払い、残りは機体を担保に借りる。実際の航空会社のやり方 */
     function financePlaneById(type){
       const model=aircraftCatalog[type];if(!model)return;
+      {const w=seatBlockWhy(seatsOfType(type));if(w)return notice(w);}
       const down=Math.round(model.cost*DOWN_RATE),debt=model.cost-down;
       if(state.cash<down)return notice(`頭金 ${yen(down)} に あと ${yen(down-state.cash)} 必要です。`);
       /* 買った機体ぶんだけ枠が増えるので、その機体を担保に入れた状態で判定する */
@@ -7751,8 +7784,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function planeCashback(cost){const r=companyMods().planeBack;if(!(r>0))return 0;return Math.round(cost*r);}
     function payPlaneBack(cost,label){const back=planeCashback(cost);if(back>0){state.cash+=back;
       notice(`✈ 桜重工の株主優待：${label} の代金から ${yen(back)} が戻りました。`);}return back;}
-    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
-    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatBlockWhy(seatsOfType(type));if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatBlockWhy(seatsOfType(type));if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     /* 保証金は返却時に戻る（＝リースの利点は「初期費用が軽い」こと）。
        古いセーブには deposit が無いので、そのときは定価の5%で計算し直す。 */
     function leaseDeposit(p){return p.deposit!=null?p.deposit:leaseDepositOf(p.type);}
@@ -7814,7 +7847,19 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       Object.keys(state.alliances||{}).forEach(c=>{if(state.alliances[c]==='member')s+=carrierWeight(c);});
       return s;
     }
-    const MERGE_COOLDOWN=26;      /* 続けざまには買えない。半年に1社まで */
+    /* 続けざまには買えない。間隔は難易度で決まる（2026-11-29：一律の半年から変えた）。
+       イージー9か月・ふつう2年半・むずかしい2年半。 */
+    function mergeCooldown(){return difficultyOf().mergeGap||130;}
+    /* 自力の運航規模（傘下に入れた会社を除く）。仲間にできるのは、これより小さい会社だけ。
+       2026-11-29：それまでは傘下も足した大きさで比べていて、一度大きな会社を取ると
+       あとは間隔さえ空けば雪だるま式に取れた（日本一までの年数がほぼ間隔だけで決まっていた）。
+       自分の運航規模より大きい会社は飲み込めない、という形にする。 */
+    function ownOrganicWeight(){
+      let s=0;state.routes.filter(r=>r.aircraftId).forEach(r=>{
+        const pl=state.planes.find(p=>p.id===r.aircraftId);
+        if(pl)s+=weeklyEstimate(r,pl).passengers;});
+      return s;
+    }
     /* 仲間にできない理由。できるなら null */
     function memberBlockedWhy(c){
       if(['JAL','ANA'].includes(c))return `${c}は大きすぎて仲間にできません`;
@@ -7823,10 +7868,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(carrierFreq(c)+(state.rivalAdds||[]).filter(a=>a.carrier===c).reduce((s,a)=>s+(a.frequency||0),0)<=0)
         return `${c}はいま1便も飛ばしていません`;
       const last=state.lastMergeWeek||-999;
-      const wait=MERGE_COOLDOWN-(state.week-last);
-      if(wait>0)return `前の買収から日が浅すぎます（あと${wait}週）`;
-      const mine=ownWeight(),theirs=carrierWeight(c);
-      if(theirs>mine)return `自社より大きい会社は仲間にできません（相手 ${Math.round(theirs).toLocaleString()}／自社 ${Math.round(mine).toLocaleString()} 旅客）`;
+      const wait=mergeCooldown()-(state.week-last);
+      if(wait>0)return `前の買収の統合がまだ終わっていません（あと${wait}週）`;
+      const mine=ownOrganicWeight(),theirs=carrierWeight(c);
+      if(theirs>mine)return `自社の路線より大きい会社は仲間にできません（相手 ${Math.round(theirs).toLocaleString()}／自社の路線 ${Math.round(mine).toLocaleString()} 旅客。傘下の会社は数えません）`;
       return null;
     }
     function carrierWeeklyProfit(c){return Math.round(carrierFreq(c)*150000);}
@@ -8251,11 +8296,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* 航空会社のタブ。買える相手は「自社より小さい会社」だけなので、
        まず自社の大きさを出してから一覧を並べる（押せない理由が先に分かる） */
     function carrierHtml(){
-      const mine=Math.round(ownWeight()),live=livingCarriers().length;
+      const mine=Math.round(ownOrganicWeight()),live=livingCarriers().length;
       const own=Object.keys(state.alliances||{}).filter(c=>state.alliances[c]==='member');
       const wk=own.reduce((s,c)=>s+carrierWeeklyProfit(c),0);
-      return `<div class="money-line"><span class="ml-ic">📈</span><div><b>自社の規模 ${mine.toLocaleString()} 旅客/週</b><small>買えるのは<b>これより小さい会社</b>だけです（残り${live}社）</small></div></div>`
-        +(own.length?`<div class="fin-grid"><div><span>傘下の会社</span><b>${own.length}社</b></div><div><span>傘下からの収入</span><b class="pos">+${yen(wk)}</b></div><div><span>次に買えるまで</span><b>${Math.max(0,MERGE_COOLDOWN-(state.week-(state.lastMergeWeek||-999)))}週</b></div></div>`:'')
+      return `<div class="money-line"><span class="ml-ic">📈</span><div><b>自社の路線 ${mine.toLocaleString()} 旅客/週</b><small>買えるのは<b>これより小さい会社</b>だけです（傘下の会社は数えません・残り${live}社）</small></div></div>`
+        +(own.length?`<div class="fin-grid"><div><span>傘下の会社</span><b>${own.length}社</b></div><div><span>傘下からの収入</span><b class="pos">+${yen(wk)}</b></div><div><span>次に買えるまで</span><b>${Math.max(0,mergeCooldown()-(state.week-(state.lastMergeWeek||-999)))}週</b></div></div>`:'')
         +allianceHtml();
     }
     function allianceHtml(){
