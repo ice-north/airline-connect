@@ -578,8 +578,10 @@ const SCAN = () => {
       const m = document.getElementById('chapterModal'), win = m ? m.textContent : '';
       if (m) m.remove();
       const bar1 = chapterBarHtml();
-      state.extra = 1;                                    /* ②拠点を5つ：もう満たしている */
+      state.extra = 1;
+      const keep = EXTRA_GOALS[1].done; EXTRA_GOALS[1].done = () => true;   /* ②を満たしたことにする */
       const got = checkChapter();
+      EXTRA_GOALS[1].done = keep;
       if (got) showChapterClear(got);
       const m2 = document.getElementById('chapterModal'), txt2 = m2 ? m2.textContent : '';
       if (m2) m2.remove();

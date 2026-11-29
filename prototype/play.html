@@ -5997,17 +5997,20 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        どれも「線を引く・寝床を買う」の延長で、新しい仕組みは足さない。 */
     function servedAirports(only){const s=new Set();
       state.routes.forEach(r=>{if(r.aircraftId)routePath(r).forEach(a=>{if(!only||only.has(a))s.add(a);});});return s.size;}
+    /* 2026-11-29（5）：最初の5つ（シェア20%・拠点5つ・40空港・離島15）は、ボットで1位になった
+       その週にまとめて4つ達成された。1位になるにはシェア30%前後と、5つの拠点・広い網が要るので、
+       それより手前の目標は意味が無い。1位の「先」にあるものだけにした。 */
     const EXTRA_GOALS=[
-      {n:'やりこみ①　空の主役',g:'全国シェア20%',ic:'🛫',
-       now:()=>`いま ${ranking().selfShare}% / 20%`,done:()=>ranking().selfShare>=20},
-      {n:'やりこみ②　全国に寝床',g:'拠点を5つ（本社＋4）',ic:'🏢',
-       now:()=>`いま ${1+subBases().length} / 5`,done:()=>subBases().length>=BASE_COSTS.length},
-      {n:'やりこみ③　日本じゅうに線を',g:'40空港に就航',ic:'🗾',
-       now:()=>`いま ${servedAirports()} / 40空港`,done:()=>servedAirports()>=40},
-      {n:'やりこみ④　島をつなぐ',g:'離島15空港に就航',ic:'🏝️',
-       now:()=>`いま ${servedAirports(islandAir)} / 15空港`,done:()=>servedAirports(islandAir)>=15},
-      {n:'やりこみ⑤　二強を超える',g:'全国シェア40%',ic:'🌏',
-       now:()=>`いま ${ranking().selfShare}% / 40%`,done:()=>ranking().selfShare>=40}
+      {n:'やりこみ①　二強を超える',g:'全国シェア40%',ic:'🛫',
+       now:()=>`いま ${ranking().selfShare}% / 40%`,done:()=>ranking().selfShare>=40},
+      {n:'やりこみ②　日本じゅうに線を',g:'70空港に就航',ic:'🗾',
+       now:()=>`いま ${servedAirports()} / 70空港`,done:()=>servedAirports()>=70},
+      {n:'やりこみ③　島をつなぐ',g:'離島30空港に就航',ic:'🏝️',
+       now:()=>`いま ${servedAirports(islandAir)} / 30空港`,done:()=>servedAirports(islandAir)>=30},
+      {n:'やりこみ④　空の半分',g:'全国シェア50%',ic:'🌏',
+       now:()=>`いま ${ranking().selfShare}% / 50%`,done:()=>ranking().selfShare>=50},
+      {n:'やりこみ⑤　全国の空',g:'90空港に就航',ic:'✈️',
+       now:()=>`いま ${servedAirports()} / 90空港`,done:()=>servedAirports()>=90}
     ];
     /* 章を越えた週の記録。「1年目 8月」のように暦でも出す */
     function clearLogHtml(){
