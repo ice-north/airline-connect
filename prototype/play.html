@@ -1258,6 +1258,10 @@
     #chapterBar{position:absolute;z-index:6;left:15px;top:84px;pointer-events:none}
     .chapter-bar{display:flex;align-items:center;gap:9px;padding:7px 12px 7px 9px;border-radius:14px;background:#ffffffe8;border:2px solid #ffce6b;box-shadow:0 4px 12px #0002;max-width:min(78vw,330px)}
     .chapter-bar.won{border-color:#ffd23d;background:linear-gradient(90deg,#fff6d0,#ffffffe8)}
+    .cc-log{margin:8px 0 4px;text-align:left;font-size:14px;border-top:1px solid #f0e2b0;padding-top:6px}
+    .cc-log div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:3px 2px}
+    .cc-log span{color:#2a4657;overflow-wrap:anywhere}.cc-log b{color:#8f650c;text-align:right}
+    .cc-log small{grid-column:2;text-align:right;color:var(--muted);font-size:14px}
     .chapter-bar .cb-ic{font-size:20px;line-height:1}
     .chapter-bar b{display:block;font-size:14px;color:#8f650c;letter-spacing:.02em}
     .chapter-bar small{display:block;font-size:14px;color:#2a4657;font-weight:500;margin-top:1px}
@@ -2778,8 +2782,33 @@
        実際は、売店の粗利が1人あたり数百円、ホテルに泊まるのは旅客のごく一部。 */
     function concessionPerPax(name){const d=state.airportDev[name];if(!d)return 0;return (d.retail?220:0)+(d.hotel?160:0);}
     function canDevelop(name){return name===state.base||state.routes.some(r=>r.aircraftId&&routePath(r).includes(name));}
-    function openSecondBase(name){if(state.secondBase)return notice('第2拠点はすでに開設済みです。');if(name===state.base)return;const cost=300000000;if(state.cash<cost)return notice(`第2拠点の開設費 ${yen(cost)} が不足しています。`);state.cash-=cost;state.secondBase=name;invalidateInf();notice(`${name} を第2拠点に開設。夜間格納費が ×2 に下がり、ここ発着の路線を組めます。`);sfx.launch();radio('base');render();}
-    function secondBaseHtml(name){if(name===state.base)return '';if(name===state.secondBase)return `<div class="market"><b>⭐ 第2拠点</b><br><span>夜間格納費 ×2（一般空港より安い）。航路タブで駐機地に選べば、ここ発着の巡回・地方網を組めます。</span></div>`;if(state.secondBase||!canDevelop(name))return '';return `<div class="dev-item" style="border-color:#ffd89a"><div class="dev-info"><b>⭐ この空港を第2拠点にする</b><span>夜間格納費 ×${nightRate(name)} → ×2 に。ここ発着の路線・巡回が組める</span></div><button class="mini-btn dev-btn" data-dev="secondbase" data-ap="${name}">${yen(300000000)}</button></div>`;}
+    /* ── 2026-11-29：拠点を第5まで開けるようにした ──
+       それまで拠点は「本社＋第2拠点」の2つまでだった。ボットに4年まわさせると、
+       第5章（シェア5%）のあとは路線が本社と第2拠点から届く範囲で頭打ちになり、
+       3位のまま3年動かず、資金だけが83〜137億円まで積み上がって使い道が無かった。
+       企画書の「全国進出は遠い線を引くことではなく、次の寝床を買うこと」を、後半の段にする。
+       開設費は段々に上げる。効き目（夜間×2・駐機地に選べる）はどの拠点も同じなので、
+       値段で「いつ・どこに次の寝床を置くか」を選ばせる。
+       互換のため、第2拠点は state.secondBase のまま。第3以降を state.moreBases に積む。 */
+    const BASE_COSTS=[300000000,800000000,2000000000,5000000000];   /* 第2〜第5拠点 */
+    function subBases(){return [state.secondBase,...(state.moreBases||[])].filter(Boolean);}
+    function isSubBase(name){return !!name&&subBases().indexOf(name)>=0;}
+    function baseOrdinal(name){return subBases().indexOf(name)+2;}      /* 第N拠点 */
+    function nextBaseCost(){const k=subBases().length;return k<BASE_COSTS.length?BASE_COSTS[k]:null;}
+    function openSecondBase(name){
+      if(name===state.base||isSubBase(name))return;
+      const cost=nextBaseCost(),n=subBases().length+2;
+      if(cost==null)return notice(`拠点は第${BASE_COSTS.length+1}まで。これ以上は開けません。`);
+      if(state.cash<cost)return notice(`第${n}拠点の開設費 ${yen(cost)} が不足しています。`);
+      state.cash-=cost;
+      if(!state.secondBase)state.secondBase=name;else state.moreBases=(state.moreBases||[]).concat([name]);
+      invalidateInf();notice(`${name} を第${n}拠点に開設。夜間格納費が ×2 に下がり、ここ発着の路線を組めます。`);sfx.launch();radio('base');render();}
+    function secondBaseHtml(name){
+      if(name===state.base)return '';
+      if(isSubBase(name))return `<div class="market"><b>⭐ 第${baseOrdinal(name)}拠点</b><br><span>夜間格納費 ×2（一般空港より安い）。航路タブで駐機地に選べば、ここ発着の巡回・地方網を組めます。</span></div>`;
+      const cost=nextBaseCost();if(cost==null||!canDevelop(name))return '';
+      const n=subBases().length+2;
+      return `<div class="dev-item" style="border-color:#ffd89a"><div class="dev-info"><b>⭐ この空港を第${n}拠点にする</b><span>夜間格納費 ×${nightRate(name)} → ×2 に。ここ発着の路線・巡回が組める${n>2?`（拠点は第${BASE_COSTS.length+1}まで・開くほど高くなります）`:''}</span></div><button class="mini-btn dev-btn" data-dev="secondbase" data-ap="${name}">${yen(cost)}</button></div>`;}
     /* 航空会社が直接できるのは、第2拠点を開くことと、利用促進協議会に入ることだけ。
        滑走路や空港施設は自治体・空港会社が決める（tickAirportDev） */
     function devAction(kind,name){
@@ -2788,8 +2817,8 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={evBoost:[],evRecent:[],base:null,secondBase:null,selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
-      listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],won:false,moneyFmt:'sen',
+    const state={evBoost:[],evRecent:[],base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+      listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
     // 初期状態の控え。セーブに無い項目はここから埋める（古いセーブでも壊れないように）
@@ -3187,7 +3216,7 @@
     /* 出張客への効き。拠点のラウンジがいちばん効く */
     function loungeBonusAt(name){
       if(!hasLounge(name))return 0;
-      return name===state.base?1.0:name===state.secondBase?0.8:0.6;
+      return name===state.base?1.0:isSubBase(name)?0.8:0.6;
     }
     /* 区間の両端を見る（出発側のほうが効く） */
     function loungeBonus(from,to){return Math.min(1,loungeBonusAt(from)*0.7+loungeBonusAt(to)*0.3);}
@@ -3939,7 +3968,7 @@
     function feeRateLabel(name){const r=airportFeeRate(name);return r>=1.8?'混雑空港・最高額':r>=1.5?'大規模空港':r>=1.2?'主要空港':r<=0.3?'離島の生活路線（大幅減免）':r<=0.6?'小規模空港（減免）':r<=0.8?'地方空港（軽減）':'一般地方空港';}
     function landingFee(airport,model){return Math.round((model?.mtow||40)*LANDING_PER_TON*airportFeeRate(airport)*congestionMult(airport));}
     function isRemoteAirport(name){return airportFeeRate(name)<=0.6;}            /* 離島・小規模＝使用料が減免されている空港 */
-    function nightRate(name){if(name===state.base)return 1;if(name===state.secondBase)return 2;
+    function nightRate(name){if(name===state.base)return 1;if(isSubBase(name))return 2;
       for(const c in (state.alliances||{}))if(state.alliances[c]==='member'&&(carrierHub[c]||[]).indexOf(name)>=0)return 2;/* 仲間の拠点は第2拠点あつかい */if(name==='羽田')return 10;if(['伊丹','福岡','新千歳','那覇','中部','関西','成田'].includes(name))return 6;const spec=airportSpecs[name]||'';return /3,000|3,500|4,000/.test(spec)?5:4;}
     const NIGHTLY_HANGAR=20000; // 夜間格納の基準額（rate=1・opFactor=1のとき）
     function nightCost(plane,name){const baseMult=(name===state.base)?companyMods().baseNightMult:1;
@@ -4033,7 +4062,8 @@
       kanto:['羽田','成田','茨城','調布','大島','新島','神津島','三宅島','八丈島'],
       chubu:['新潟','佐渡','小松','富山','能登','福井','松本','静岡','中部','名古屋小牧'],
       kinki:['伊丹','関西','神戸','八尾','南紀白浜','但馬'],
-      chugoku:['岡山','岡南','広島','鳥取','米子','出雲','石見','岩国','山口宇部'],
+      /* 2026-11-29：隠岐が書き漏れていて、regionOf の既定値＝関東に落ちていた（島根県） */
+      chugoku:['岡山','岡南','広島','鳥取','米子','出雲','石見','岩国','山口宇部','隠岐'],
       shikoku:['高松','松山','高知','徳島'],
       /* 奄美群島は鹿児島県。路線のつながりは沖縄寄りだが、ここでは県にそろえる */
       kyushu:['福岡','北九州','佐賀','長崎','熊本','大分','宮崎','鹿児島','対馬','壱岐','福江','上五島','小値賀','天草','種子島','屋久島','奄美','喜界','徳之島','沖永良部','与論'],
@@ -4130,7 +4160,7 @@
     function tutMapTarget(){return tutAirportTarget()||tutDestTarget();}
     function showAirportLabel(name,z){
       if(name===tutMapTarget())return true;
-      if(name===state.base||name===state.secondBase||name===state.selected)return true;
+      if(name===state.base||isSubBase(name)||name===state.selected)return true;
       if(state.draft&&state.draft.stops&&state.draft.stops.indexOf(name)>=0)return true;
       if(state.routes.some(r=>r.aircraftId&&routePath(r).indexOf(name)>=0))return true;
       const t=airportTier(name);
@@ -5567,7 +5597,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const drawMode=state.base&&state.panelView==='routes'&&(!state.routes.length||!!state.draftOpen||(state.draft&&state.draft.stops.length>0)||(isTutorial()&&state.tutorial&&!state.tutorial.done));
       const selRivals=(state.selected&&!drawMode)?rivalRoutes.filter(r=>r.from===state.selected||r.to===state.selected):[];
       const rivalDests=new Set(selRivals.map(r=>r.from===state.selected?r.to:r.from));
-      Object.entries(airports).forEach(([name,a])=>{const p=point(mapEl,name,mainView,MR),isBase=name===state.base,isSecond=name===state.secondBase,inDraft=drawMode&&state.draft.stops.includes(name),b=document.createElement('button');b.className='airport'+(state.selected===name?' active':'')+(showAirportLabel(name,mainView.z)?'':' compact')+(mainView.z<6.5&&state.selected!==name?' hide-pop':'')+(drawMode?' picking':'')+(inDraft?' draft-node':'')+(isBase?' is-base':'')+(isSecond?' is-second':'')+(rivalDests.has(name)?' rival-dest':'')+(name===tutMapTarget()?' tut-target':'');b.style.left=p.x+'px';b.style.top=p.y+'px';b.innerHTML=`<span class="lbl">${name}<small>${a.code} / ${a.p}百万人</small></span>`;b.addEventListener('click',()=>{if(panSuppressClick)return;if(drawMode){toggleDraftStop(name);}else{sfx.pop();state.selected=name;state.panelView='airport';render();}});hold.appendChild(b)});
+      Object.entries(airports).forEach(([name,a])=>{const p=point(mapEl,name,mainView,MR),isBase=name===state.base,isSecond=isSubBase(name),inDraft=drawMode&&state.draft.stops.includes(name),b=document.createElement('button');b.className='airport'+(state.selected===name?' active':'')+(showAirportLabel(name,mainView.z)?'':' compact')+(mainView.z<6.5&&state.selected!==name?' hide-pop':'')+(drawMode?' picking':'')+(inDraft?' draft-node':'')+(isBase?' is-base':'')+(isSecond?' is-second':'')+(rivalDests.has(name)?' rival-dest':'')+(name===tutMapTarget()?' tut-target':'');b.style.left=p.x+'px';b.style.top=p.y+'px';b.innerHTML=`<span class="lbl">${name}<small>${a.code} / ${a.p}百万人</small></span>`;b.addEventListener('click',()=>{if(panSuppressClick)return;if(drawMode){toggleDraftStop(name);}else{sfx.pop();state.selected=name;state.panelView='airport';render();}});hold.appendChild(b)});
       /* `tut-glow`（光っている印）は renderTutorial が**この描画のあとで**付けるので、
          組み立てたほうには入っていない。比べるときだけ外して見る。
          付け直しは classList.add の空振りになるので、古いノードを残しても印は消えない */
@@ -5929,12 +5959,43 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        now:()=>{const r=ranking();return `いま ${r.selfRank}位 / ${r.n}社（シェア ${r.selfShare}%）`;},
        done:()=>ranking().selfRank===1}
     ];
+    /* ── 2026-11-29：日本一のあと ──
+       それまでは最終章を越えると「この空を眺める」で終わり、その先が無かった。
+       クリアしても同じ会社で続けられるので、続ける理由を順に1つずつ出す。
+       どれも「線を引く・寝床を買う」の延長で、新しい仕組みは足さない。 */
+    function servedAirports(only){const s=new Set();
+      state.routes.forEach(r=>{if(r.aircraftId)routePath(r).forEach(a=>{if(!only||only.has(a))s.add(a);});});return s.size;}
+    const EXTRA_GOALS=[
+      {n:'やりこみ①　空の主役',g:'全国シェア20%',ic:'🛫',
+       now:()=>`いま ${ranking().selfShare}% / 20%`,done:()=>ranking().selfShare>=20},
+      {n:'やりこみ②　全国に寝床',g:'拠点を5つ（本社＋4）',ic:'🏢',
+       now:()=>`いま ${1+subBases().length} / 5`,done:()=>subBases().length>=BASE_COSTS.length},
+      {n:'やりこみ③　日本じゅうに線を',g:'40空港に就航',ic:'🗾',
+       now:()=>`いま ${servedAirports()} / 40空港`,done:()=>servedAirports()>=40},
+      {n:'やりこみ④　島をつなぐ',g:'離島15空港に就航',ic:'🏝️',
+       now:()=>`いま ${servedAirports(islandAir)} / 15空港`,done:()=>servedAirports(islandAir)>=15},
+      {n:'やりこみ⑤　二強を超える',g:'全国シェア40%',ic:'🌏',
+       now:()=>`いま ${ranking().selfShare}% / 40%`,done:()=>ranking().selfShare>=40}
+    ];
+    /* 章を越えた週の記録。「1年目 8月」のように暦でも出す */
+    function clearLogHtml(){
+      const log=state.clearLog||[];if(!log.length)return '';
+      return `<div class="cc-log">${log.map(x=>{const c=calendarOf(x.week);
+        return `<div><span>${x.n}</span><b>第${x.week}週</b><small>${c.year}年目 ${c.month}</small></div>`;}).join('')}</div>`;
+    }
     function currentChapter(){return chapters[Math.min(state.chapter,chapters.length-1)];}
     function checkChapter(){
-      if(state.won)return null;
+      if(state.won){
+        const g=EXTRA_GOALS[state.extra||0];if(!g)return null;
+        let ok=false;try{ok=g.done();}catch(e){ok=false;}
+        if(!ok)return null;
+        state.extra=(state.extra||0)+1;(state.clearLog=state.clearLog||[]).push({n:g.n,week:state.week});
+        return Object.assign({extra:true},g);
+      }
       const ch=chapters[state.chapter];if(!ch)return null;
       let ok=false;try{ok=ch.done();}catch(e){ok=false;}
       if(!ok)return null;
+      (state.clearLog=state.clearLog||[]).push({n:ch.n,week:state.week});
       state.cleared.push(ch.n);state.chapter++;
       if(state.chapter>=chapters.length){state.won=true;}
       return ch;
@@ -5974,7 +6035,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       </div>`;
     }
     function chapterBarHtml(){
-      if(state.won)return `<div class="chapter-bar won"><span class="cb-ic">👑</span><div><b>日本一 達成！</b><small>この空はあなたのものです</small></div></div>`;
+      if(state.won){
+        const g=EXTRA_GOALS[state.extra||0];
+        if(!g)return `<div class="chapter-bar won"><span class="cb-ic">👑</span><div><b>すべて達成！</b><small>この空はあなたのものです</small></div></div>`;
+        let now='';try{now=g.now();}catch(e){}
+        return `<div class="chapter-bar won"><span class="cb-ic">${g.ic}</span><div><b>${g.n}<i class="cb-step">${(state.extra||0)+1}/${EXTRA_GOALS.length}</i></b><small>${g.g}</small><em class="cb-hint">${now}</em></div></div>`;}
       if(isTutorial()){
         const left=tutorialWeeksLeft(),done=TUTORIAL.weeks-left;
         /* 2026-10-25：判定を最後の13週の合計に変えたので、帯の文言もそれに合わせる。
@@ -6053,15 +6118,17 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       dc.querySelector('.date-chip small').innerHTML=`第${c.weekOfMonth}週${c.event?` · <em>${c.event}</em>`:''}`;
       if(!cashRollRAF)byId('cashRoll').textContent=yen(state.cash);}
     function showChapterClear(ch){
-      const last=state.won;
+      const last=state.won&&!ch.extra,extra=!!ch.extra,nx=EXTRA_GOALS[state.extra||0];
+      const nextHtml=g=>g?`<p class="cc-next"><b>次は ${g.n}</b><br>${g.g}</p>`:`<p class="cc-win">すべてのやりこみを達成しました。おつかれさまでした！</p>`;
       const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='chapterModal';
-      wrap.innerHTML=`<div class="event-card chapter-clear"><div class="event-ic">${last?'👑':'🎉'}</div>
-        <div class="cc-label">${last?'ゲームクリア':'章クリア'}</div><h3>${ch.n}</h3><p>${ch.g}　達成！</p>
-        ${last?`<p class="cc-win">あなたの会社が、日本一になりました。<br>飛ばない空を見つけ、そこに線を引いた結果です。</p>`
-              :`<p class="cc-next"><b>次は ${chapters[state.chapter].n}</b><br>${chapters[state.chapter].g}<br><span>${chapters[state.chapter].hint}</span></p>`}
-        <div class="event-btns"><button data-opt="ok">${last?'この空を眺める':'つづける'}</button></div></div>`;
+      wrap.innerHTML=`<div class="event-card chapter-clear"><div class="event-ic">${last?'👑':extra?ch.ic:'🎉'}</div>
+        <div class="cc-label">${last?'ゲームクリア':extra?'やりこみ達成':'章クリア'}</div><h3>${ch.n}</h3><p>${ch.g}　達成！</p>
+        ${last?`<p class="cc-win">あなたの会社が、日本一になりました。<br>飛ばない空を見つけ、そこに線を引いた結果です。</p>${clearLogHtml()}${nextHtml(nx)}`
+          :extra?nextHtml(nx)
+          :`<p class="cc-next"><b>次は ${chapters[state.chapter].n}</b><br>${chapters[state.chapter].g}<br><span>${chapters[state.chapter].hint}</span></p>`}
+        <div class="event-btns"><button data-opt="ok">つづける</button></div></div>`;
       document.body.appendChild(wrap);
-      sfx.launch();radio(last?'win':'chapter',{name:ch.n,next:last?'':chapters[state.chapter].n});
+      sfx.launch();radio(last||(extra&&!nx)?'win':'chapter',{name:ch.n,next:last?'':extra?(nx?nx.n:''):chapters[state.chapter].n});
       wrap.querySelector('button').addEventListener('click',()=>{sfx.pop();wrap.remove();
         if(state.pendingQuarter)showQuarterReport();else render();});
     }
@@ -7751,6 +7818,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* 仲間にできない理由。できるなら null */
     function memberBlockedWhy(c){
       if(['JAL','ANA'].includes(c))return `${c}は大きすぎて仲間にできません`;
+      /* 2026-11-29：他社が路線をすべて畳むと、便数0＝会社の値打ち0円になり、
+         0円で仲間にできて第4章が素通りになっていた（ボットで トキエア・スプリングJ を0円で取得） */
+      if(carrierFreq(c)+(state.rivalAdds||[]).filter(a=>a.carrier===c).reduce((s,a)=>s+(a.frequency||0),0)<=0)
+        return `${c}はいま1便も飛ばしていません`;
       const last=state.lastMergeWeek||-999;
       const wait=MERGE_COOLDOWN-(state.week-last);
       if(wait>0)return `前の買収から日が浅すぎます（あと${wait}週）`;
@@ -8959,7 +9030,6 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(state.panelView==='routes'){
         const d=state.draft,park=d.park||state.base,previewPlane=state.planes.find(p=>!p.assigned)||state.planes[0];
         let chips=`<span class="chip base">${park}</span>`;d.stops.forEach((n,i)=>{chips+=`<span class="chip-arrow">→</span><span class="chip">${n}<button data-rm="${i}" class="chip-x" title="外す">×</button></span>`;});chips+=`<span class="chip-arrow">→</span><span class="chip park">${park}<small>泊×${nightRate(park)}</small></span>`;
-        const parkOpts=[state.base,...(state.secondBase?[state.secondBase]:[]),...d.stops].filter((v,i,a)=>a.indexOf(v)===i);
         /* 2026-10-16：days と trips を入れ忘れていた。routeDays() は days が無いと
            「便数から割り出した既定＝毎日」に落ちるため、
            ① 機体ボタンが、曜日をずらしても必ず「曜日/期間が重なる→載せ替え」と出る
@@ -9123,7 +9193,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
                    :`<span class="bk-ph">${pick===key?'地図で空港を押してください':'ここを押して地図から選ぶ'}</span>`}
             </button></div>`;
           return `<div class="bk-od">
-            ${slot('from','出発空港',park,`夜間×${nightRate(park)}${park===state.base?'・本社':park===state.secondBase?'・第2拠点':''}`)}
+            ${slot('from','出発空港',park,`夜間×${nightRate(park)}${park===state.base?'・本社':isSubBase(park)?`・第${baseOrdinal(park)}拠点`:''}`)}
             <div class="bk-arrow">${d.oneWay?'➡':'⇄'}</div>
             ${slot('to','到着空港',empty?'':d.stops.join(' → '),empty?'':`${Math.round(distanceKm(park,d.stops[d.stops.length-1]))}km`)}
           </div>`
@@ -9292,7 +9362,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         return;
       }
       /* 右は「どこの空港で、いま何ができるか」だけ。読む情報は地図の下の板へ */
-      byId('panel').innerHTML=`<h2>${facilityFullName(target)}</h2><p>${target===state.base?'本社拠点：夜間格納費 ×1（最安・機を帰す拠点）':`一般の${isAirfield(target)?'飛行場':'空港'}：夜間格納費 ×${nightRate(target)}（ここで外泊すると割高）`}</p>${airportBadge(target)}<div class="market"><b>${market.label}</b><br><span>${market.note}</span></div>${secondBaseHtml(target)}<p class="tap-hint">📊 運用時間・滑走路・発着枠・乗り入れ路線・地元への働きかけは、<b>地図の下</b>にまとめてあります。</p>`;
+      byId('panel').innerHTML=`<h2>${facilityFullName(target)}</h2><p>${target===state.base?'本社拠点：夜間格納費 ×1（最安・機を帰す拠点）':isSubBase(target)?`第${baseOrdinal(target)}拠点：夜間格納費 ×2（機を帰せる寝床）`:`一般の${isAirfield(target)?'飛行場':'空港'}：夜間格納費 ×${nightRate(target)}（ここで外泊すると割高）`}</p>${airportBadge(target)}<div class="market"><b>${market.label}</b><br><span>${market.note}</span></div>${secondBaseHtml(target)}<p class="tap-hint">📊 運用時間・滑走路・発着枠・乗り入れ路線・地元への働きかけは、<b>地図の下</b>にまとめてあります。</p>`;
       byId('wide').innerHTML=airportBoardHtml(target);
       bindMasterDetail();bindAirportGo();bindSlotPick();
       document.querySelectorAll('.dev-btn').forEach(b=>b.addEventListener('click',()=>devAction(b.dataset.dev,b.dataset.ap)));
@@ -10091,7 +10161,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       state.tutorialRun={goalWeeks:T.weeks,cleared:false};
       state.difficulty='normal';state.phase='play';
       /* 拠点は決めない。プレイヤーが地図から選ぶところから始める */
-      state.base=null;state.selected=null;state.secondBase=null;state.selectedBase=null;
+      state.base=null;state.selected=null;state.secondBase=null;state.moreBases=[];state.selectedBase=null;
       state.tutorialFilled=false;
       state.cash=T.cash;state.awareness=T.aware;initRegionAware(T.aware,T.base);
       state.worth0=T.cash;   /* 上場の条件は「開業のときの倍」。案内は開業資金が別なので、ここで控える */

@@ -556,6 +556,53 @@ const SCAN = () => {
     check('できごと　需要の増し分はその週だけ効く',
       ev.boost.now > ev.boost.base * 1.2 && Math.abs(ev.boost.next - ev.boost.base) <= ev.boost.base * 0.15,
       `ふだん ${ev.boost.base} → 祭りの週 ${ev.boost.now} → 次の週 ${ev.boost.next}`);
+    /* 拠点は第5まで。開くほど高く、どの拠点も夜間×2・駐機地に選べる */
+    const bases = await page.evaluate(() => {
+      resetGame();
+      state.selectedBase = '仙台'; startGame(); state.cash = 1e11;
+      const want = ['福岡', '伊丹', '新千歳', '那覇', '中部'], paid = [];
+      want.forEach(n => { const c0 = state.cash; openSecondBase(n); paid.push(Math.round((c0 - state.cash) / 1e8)); });
+      return { paid, subs: subBases(), nights: subBases().map(nightRate) };
+    });
+    check('拠点　第2〜第5まで開け、開くほど高い', bases.subs.length === 4 && bases.paid.slice(0, 4).every((v, i, a) => i === 0 || v > a[i - 1]) && bases.paid[4] === 0,
+      `${bases.subs.join('・')}（${bases.paid.join('億・')}億）`);
+    check('拠点　どの拠点も夜間格納は×2', bases.nights.every(x => x === 2), bases.nights.join(','));
+
+    /* 日本一のあと：記録が出て、やりこみ目標が順に出る（拠点は上で4つ開いてある） */
+    const after = await page.evaluate(() => {
+      state.won = true; state.extra = 0;
+      state.clearLog = [{ n: '第1章　就航', week: 2 }, { n: '最終章　日本一', week: 180 }];
+      showChapterClear({ n: '最終章　日本一', g: '全国ランキング1位' });
+      const m = document.getElementById('chapterModal'), win = m ? m.textContent : '';
+      if (m) m.remove();
+      const bar1 = chapterBarHtml();
+      state.extra = 1;                                    /* ②拠点を5つ：もう満たしている */
+      const got = checkChapter();
+      if (got) showChapterClear(got);
+      const m2 = document.getElementById('chapterModal'), txt2 = m2 ? m2.textContent : '';
+      if (m2) m2.remove();
+      return { win, bar1, got: got && got.n, extra: state.extra, txt2, bar2: chapterBarHtml() };
+    });
+    check('日本一のあと　記録と、次のやりこみが出る',
+      /第180週/.test(after.win) && /やりこみ①/.test(after.win) && /やりこみ①/.test(after.bar1),
+      after.win.replace(/\s+/g, ' ').slice(0, 80));
+    check('日本一のあと　やりこみを達成すると次へ進む',
+      /やりこみ②/.test(after.got || '') && after.extra === 2 && /やりこみ達成/.test(after.txt2) && /やりこみ③/.test(after.bar2),
+      `${after.got} → 帯は ${(after.bar2.match(/やりこみ[^<]*/) || [''])[0]}`);
+
+    /* 便を1本も飛ばしていない会社は仲間にできない（0円で第4章が素通りになっていた） */
+    const empty = await page.evaluate(() => {
+      const c = 'トキエア';
+      const keep = rivalRoutes.slice();
+      rivalRoutes.splice(0, rivalRoutes.length, ...keep.filter(r => r.carrier !== c));
+      const why = memberBlockedWhy(c), cost = memberCost(c);
+      rivalRoutes.splice(0, rivalRoutes.length, ...keep);
+      return { why, cost };
+    });
+    const noRegion = await page.evaluate(() => Object.keys(airports).filter(n => !REGION_OF[n]));
+    check('地方　すべての空港が地方の表に載っている（載っていないと関東あつかい）', noRegion.length === 0, noRegion.join('・'));
+    check('買収　1便も飛ばしていない会社は、0円で仲間にできない', !!empty.why, empty.why || `${empty.cost}円で買えてしまう`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }
