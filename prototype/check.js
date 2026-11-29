@@ -470,6 +470,96 @@ const SCAN = () => {
     await ctx.close();
   }
 
+  /* ───── お金の釣り合いと、できごと（2026-11-29） ─────
+     画面の切れは毎回見ていたのに、「同じ区間に便を足すと、関係ない行き先の客が減る」は
+     ボットで2年まわすまで見つからなかった。お金が動く式は、数えて見張る */
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(900);
+
+    /* 同じ区間の複製：別の行き先（青森）を1本置いてから、種子島を1本ずつ足す。
+       直す前は、複製を足すたびに関係ない福岡⇄青森の需要が削れていた（400→244） */
+    const dup = await page.evaluate(() => {
+      document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e => e.style.display = 'none');
+      state.selectedBase = '福岡'; startGame(); state.cash = 9e9;
+      state.weather = null;                               /* 天気で数字が揺れないように */
+      const all = [0, 1, 2, 3, 4, 5, 6], out = [];
+      const mk = (to, band) => {
+        leasePlaneById('Q400');
+        const pl = state.planes[state.planes.length - 1];
+        state.draft = { stops: [to], park: state.base, frequency: 7, fare: '普通', timeBand: DEP_SLOTS[band].k,
+                        season: 'all', days: all, trips: 1, planeId: null, pick: null };
+        createRoute();
+        const r = state.routes[state.routes.length - 1];
+        assignRoute(pl.id, r.id); r.matWeeks = 16; return r;
+      };
+      const ao = mk('青森', 4);
+      for (let n = 1; n <= 6; n++) {
+        mk('種子島', (n - 1) * 2);
+        invalidateInf();
+        const dem = state.routes.filter(x => x !== ao && flying(x)).reduce((s, x) => s + estimateOperation(x).demand, 0);
+        out.push({ n, dem: Math.round(dem), other: Math.round(estimateOperation(ao).demand) });
+      }
+      return out;
+    });
+    check('お金　同じ区間に6本並べても、その区間の需要の合計は1本のときの1.5倍まで',
+      dup[5].dem <= dup[0].dem * 1.5, `1本 ${dup[0].dem}名/便 → 6本の合計 ${dup[5].dem}名/便`);
+    check('お金　同じ区間の複製は、ほかの行き先の客を薄めない',
+      Math.abs(dup[5].other - dup[0].other) <= dup[0].other * 0.05, `福岡⇄青森 ${dup.map(x => x.other).join(' → ')}`);
+
+    /* できごと：3年まわして、出た札の週と場所を記録する。乱数は固定 */
+    const ev = await page.evaluate(() => {
+      let seed = 777; Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+      resetGame();
+      state.selectedBase = '仙台'; startGame(); state.cash = 3e9;
+      const all = [0, 1, 2, 3, 4, 5, 6];
+      ['新千歳', '青森', '那覇', '羽田'].forEach((d, i) => {
+        leasePlaneById('Q400');
+        state.draft = { stops: [d], park: state.base, frequency: 7, fare: '普通', timeBand: DEP_SLOTS[2].k,
+                        season: 'all', days: all, trips: 1, planeId: null, pick: null };
+        createRoute(); assignRoute(state.planes[i].id, state.routes[state.routes.length - 1].id);
+      });
+      const fired = [], acct = [];
+      window.showEventCard = e => { fired.push({ t: e.title, woy: weekOfYear(state.week), wx: state.weather && state.weather.id, e }); };
+      for (let w = 0; w < 156; w++) {
+        invalidateInf();
+        const c0 = state.cash; settleWeek();
+        acct.push(Math.round(state.cash - c0) - state.lastWeekReport.net);
+        maybeEvent();
+      }
+      /* 祭りの増し分は、その週の見込みにだけ入る */
+      const r = state.routes.find(x => routeStops(x)[0] === '青森'), pl = state.planes.find(p => p.id === r.aircraftId);
+      state.evBoost = [{ aps: ['青森'], mult: 1.3, from: state.week, to: state.week }];
+      invalidateInf();
+      const now = estimateOperation(r).demand;
+      weekOverride = state.week + 1; const next = estimateOperation(r).demand; weekOverride = null;
+      state.evBoost = []; invalidateInf();
+      const base = estimateOperation(r).demand;
+      return {
+        n: fired.length, titles: [...new Set(fired.map(f => f.t))].length,
+        acctOff: acct.filter(x => x !== 0).length,
+        badSakura: fired.filter(f => /^桜/.test(f.t) && !(f.woy >= 51 || f.woy <= 6)).map(f => f.woy),
+        badFest: fired.filter(f => /祭|まつり|どんたく|くんち|おどり/.test(f.t))
+                      .filter(f => !FESTIVALS.some(x => f.t.startsWith(x.name) && x.woy.includes(f.woy))).map(f => f.t + '@' + f.woy),
+        badWx: fired.filter(f => /台風で欠航|大雪で空港/.test(f.t)).filter(f => !(f.wx === 'typhoon' || f.wx === 'snow')).length,
+        boost: { base: Math.round(base), now: Math.round(now), next: Math.round(next) }
+      };
+    });
+    check('お金　3年まわして、毎週の決算と資金の動きが一致する', ev.acctOff === 0, ev.acctOff + '週ずれ');
+    check('できごと　3年で何種類も出る', ev.n >= 30 && ev.titles >= 10, `${ev.n}回・${ev.titles}種類`);
+    check('できごと　桜は春（南は3月末〜、北海道は5月上旬まで）にだけ出る', ev.badSakura.length === 0, ev.badSakura.join(','));
+    check('できごと　祭りはその週・その空港でだけ出る', ev.badFest.length === 0, ev.badFest.join(' / '));
+    check('できごと　振替の札は台風・大雪の週にだけ出る', ev.badWx === 0, ev.badWx + '回');
+    check('できごと　需要の増し分はその週だけ効く',
+      ev.boost.now > ev.boost.base * 1.2 && Math.abs(ev.boost.next - ev.boost.base) <= ev.boost.base * 0.15,
+      `ふだん ${ev.boost.base} → 祭りの週 ${ev.boost.now} → 次の週 ${ev.boost.next}`);
+    check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
+    await page.close();
+  }
+
   await browser.close();
   srv.close();
 
