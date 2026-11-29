@@ -659,6 +659,51 @@ const SCAN = () => {
     check('地方　すべての空港が地方の表に載っている（載っていないと関東あつかい）', noRegion.length === 0, noRegion.join('・'));
     check('買収　1便も飛ばしていない会社は、0円で仲間にできない', !!empty.why, empty.why || `${empty.cost}円で買えてしまう`);
 
+    /* 幹線の奪い合い（2026-11-29） */
+    const war = await page.evaluate(() => {
+      let sd = 99; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
+      resetGame(); state.selectedBase = '新千歳'; startGame(); state.difficulty = 'easy'; state.cash = 1e12; state.weather = null;
+      const keepCap = seatCap; seatCap = () => 1e9;
+      window.showEventCard = () => {};
+      const all = [0, 1, 2, 3, 4, 5, 6];
+      const put = (to, n) => { state.routes = []; state.planes = [];
+        for (let i = 0; i < n; i++) { leasePlaneById('A320');
+          state.routes.push({ id: 'cw' + i, from: state.base, stops: [to], park: state.base, frequency: 7, fare: '普通',
+            timeBand: DEP_SLOTS[i % 16].k, days: all, trips: 1, season: 'all', matWeeks: 16, aircraftId: state.planes[i].id }); }
+        invalidateInf(); };
+      const net = () => state.routes.reduce((s2, r) => s2 + weeklyEstimate(r, state.planes.find(q => q.id === r.aircraftId)).net, 0);
+      put('羽田', 1); const smallTrunk = net();
+      /* 細い区間（他社8便以下）では、Sカーブを使わない */
+      const thinW = trunkWeight(4), fullW = trunkWeight(30);
+      /* 新千歳—福岡に1日12便を2年張り続ける */
+      put('福岡', 12);
+      const k = key('新千歳', '福岡');
+      const jal0 = carrierScores()['JAL'], jalLeg0 = routeCompetitors('新千歳', '福岡').filter(r => r.carrier === 'JAL').reduce((s2, r) => s2 + r.frequency, 0);
+      let worst = 0, acc = 0, boostSeen = false, scoreDuringBoost = null, wonWeek = null;
+      for (let w = 1; w <= 130; w++) { invalidateInf(); settleWeek();
+        acc += state.lastWeekReport.rows.reduce((s2, x) => s2 + x.net, 0); worst = Math.min(worst, acc);
+        if (!boostSeen && Object.keys(state.rivalCut).some(c => c.endsWith('|' + k) && state.rivalCut[c] < 0)) {
+          boostSeen = true; scoreDuringBoost = carrierScores()['JAL']; }
+        const wr = state.trunkWar[k]; if (wr && wr.won && !wonWeek) wonWeek = w; }
+      const left = routeCompetitors('新千歳', '福岡').length, jal1 = carrierScores()['JAL'];
+      const jalLeg1 = routeCompetitors('新千歳', '福岡').filter(r => r.carrier === 'JAL').reduce((s2, r) => s2 + r.frequency, 0);
+      /* 降りると、大手が少しずつ戻ってくる */
+      state.routes = []; invalidateInf();
+      for (let w = 0; w < 30; w++) { invalidateInf(); settleWeek(); }
+      const back = routeCompetitors('新千歳', '福岡').reduce((s2, r) => s2 + r.frequency, 0);
+      seatCap = keepCap;
+      return { smallTrunk, thinW, fullW, worst, wonWeek, left, jal0, jal1, jalLeg0, jalLeg1, scoreDuringBoost, back };
+    });
+    check('幹線　1日1便で大きな幹線に入ると赤字', war.smallTrunk < 0, `新千歳—羽田 1便 ${Math.round(war.smallTrunk / 1e6)}M/週`);
+    check('幹線　他社8便以下の区間にはSカーブが効かない', war.thinW === 0 && war.fullW === 1, `4便 ${war.thinW}・30便 ${war.fullW}`);
+    check('幹線　赤字に耐えて張り続けると、大手が撤退して奪える',
+      war.worst < 0 && war.wonWeek && war.left === 0, `最大の累計赤字 ${Math.round(war.worst / 1e8)}億・奪取 第${war.wonWeek}週`);
+    check('幹線　対抗増便は順位表に数えない', war.scoreDuringBoost === war.jal0,
+      `JAL 開始 ${war.jal0} → 対抗増便中 ${war.scoreDuringBoost}`);
+    check('幹線　奪った区間の大手の便は0になる（順位表は便数で数える）', war.jalLeg0 > 0 && war.jalLeg1 === 0,
+      `JAL 新千歳—福岡 1日${war.jalLeg0}便 → ${war.jalLeg1}便`);
+    check('幹線　降りると大手が戻ってくる', war.back > 0, `30週後 他社 1日${war.back}便`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }
