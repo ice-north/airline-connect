@@ -2334,6 +2334,32 @@
     </div>
   </div>
   <script>
+    /* ═══════════════════════════════════════════════════════════════
+       目次（2026-12-01）。1万行を超えたので、どこに何があるかを先に書く。
+       行番号は編集のたびにずれるので、検索で飛べる言葉（関数名・見出し）で書く。
+       ───────────────────────────────────────────────────────────────
+       お金と機体    機体価格／費用モデル／減価償却 … aircraftCatalog・estimateOperation・planeValue
+                     座席の上限 … seatCap・seatGuard／本社の格 … BASE_TIERS・baseTier
+       時刻と枠      時刻の枠・発着枠 … DEP_SLOTS・slotCheck・ownSlotTable・dayUtil
+       需要          客層・運賃・季節・天気 … PAX_SEGMENTS・legShareSeg・seasonMult・weatherMult
+                     同じ区間の自社便 … ownLegSiblings／幹線の上限 … trunkMarketFactor
+       夜間格納      nightRate（本社×格・拠点2・ほか×AWAY_NIGHT_MULT）・nightCost
+       他社          rivalRoutes_・routeCompetitors・rivalReact（後追い参入）・rivalWorldTurn
+                     幹線の奪い合い … trunkWarTurn・WAR_*・rivalCut
+       拠点          openSecondBase・BASE_COSTS・BASE_SEATS／本社えらび … baseProfile
+       会社          本社経費 overheadWeekly／銀行／全国ランキング ranking・carrierScores
+                     買収 memberBlockedWhy・ownOrganicWeight・mergeCooldown
+       企画タブ      promoItems（広告・販促・銀行・証券・自社株・ホテル・業務提携）
+                     ホテル HOTEL・hotelWeek／業務提携 DEALS・dealsWeek
+       できごと      EVENT_DEFS・pickEvent・eventMult／祭り FESTIVALS・季節の波 SEASON_WAVES
+       章と目標      chapters・EXTRA_GOALS（日本一のあと）・checkChapter
+       案内          はじめての1年 TUTORIAL・TUT_GUIDE／はじめての場面 TIPS・tipOnce
+       決算          settleWeek（週）・accumulateQuarter（四半期）・advanceWeek（演出）
+       画面          render・renderShop・masterSplit・paintModal
+       セーブ        saveGame・loadGame・applyState・DEFAULT_STATE
+       見張り        check.js（node prototype/check.js）／年数 sim.js
+       直した理由と、駄目だった形は 国際線構想メモ.md に日付順。
+       ═══════════════════════════════════════════════════════════════ */
     const airports={
       '旭川':{x:29,y:14,p:.33,code:'AKJ',trait:'ニッチ特化。新千歳の便の厚さを避け、空白の地方路線を狙います。'},'新千歳':{x:39,y:18,p:1.4,code:'CTS',trait:'観光・季節型。大きな需要がある一方、冬季の天候リスクがあります。'},'仙台':{x:54,y:39,p:2.3,code:'SDJ',trait:'地方ハブ。東北・四国・九州の空白市場へ出やすい立地です。'},'羽田':{x:61,y:50,p:14,code:'HND',trait:'最大需要。大手の本丸なので、開始難易度は高めです。'},'中部':{x:51,y:57,p:7.5,code:'NGO',trait:'東西を結ぶ中部圏。準幹線への足がかりになります。'},'伊丹':{x:46,y:61,p:8.8,code:'ITM',trait:'西日本の都市需要。競合密度も高い市場です。'},'高知':{x:41,y:70,p:.69,code:'KCZ',trait:'地域密着。巡回便へ組み込みやすい小規模市場です。'},'福岡':{x:31,y:73,p:5.1,code:'FUK',trait:'需要大。資金を作りやすい反面、中堅との競合が強い拠点です。'},'鹿児島':{x:27,y:82,p:1.58,code:'KOJ',trait:'南九州の観光・地域需要を持つ市場です。'},'那覇':{x:15,y:94,p:1.46,code:'OKA',trait:'リゾート需要。高単価を狙えますが、天候変動も大きいです。'}
     };
