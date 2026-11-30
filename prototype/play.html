@@ -3943,7 +3943,22 @@
     }
     /* 自社便は「実際の時刻」で数える。離陸1回・着陸1回がそれぞれ1枠を食う。
        win を渡すと「その期間に重なる自社便」だけを数える。季節がずれていれば枠は取り合わない */
+    /* 2026-11-30：除外も期間指定も無い問い合わせ（混み具合・枠の表示）は、週ごとに1回だけ全路線を数えて表にする */
+    let _ownSlotTable={};
+    function ownSlotTable(){
+      const wk=simWeek();if(_ownSlotTable[wk])return _ownSlotTable[wk];
+      const t={};
+      state.routes.forEach(r=>{
+        if(!r.aircraftId||!routeActive(r))return;
+        const pl=state.planes.find(p=>p.id===r.aircraftId),w=routeDays(r).length/7;
+        routeLegTimes(r,pl?pl.type:'ATR42').forEach(x=>{
+          const a=x.from+'|'+slotIndexOf(x.dep),b=x.to+'|'+slotIndexOf(x.arr);
+          t[a]=(t[a]||0)+w;t[b]=(t[b]||0)+w;});
+      });
+      return _ownSlotTable[wk]=t;
+    }
     function ownSlots(name,i,exceptId,win){
+      if(exceptId===undefined&&win===undefined)return ownSlotTable()[name+'|'+i]||0;
       let n=0;
       state.routes.forEach(r=>{
         if(!r.aircraftId||r.id===exceptId)return;
@@ -3959,7 +3974,13 @@
     function slotUsed(name,i,exceptId,win){return rivalSlots(name,i)+ownSlots(name,i,exceptId,win);}
     function slotFree(name,i,exceptId,win){return slotCapacity(name,i)-slotUsed(name,i,exceptId,win);}
     function slotUtil(name,i){const c=slotCapacity(name,i);return c?slotUsed(name,i)/c:1;}
-    function dayUtil(name){let u=0,c=0;
+    /* 2026-11-30：空港の1日の混み具合は、需要を出すたびに区間の両端で引かれる（congestionMult）。
+       1回ごとに16枠×全路線を数え直していて、路線100本で決算1回に8,000回・約10秒かかっていた。
+       同じ週・同じ路線の並びなら値は変わらないので、空港×週で覚える。路線を変えたら render の
+       invalidateInf が捨てる（_spreadCache などと同じ約束）。 */
+    let _dayUtilCache={};
+    function dayUtil(name){const ck=name+'|'+simWeek();if(_dayUtilCache[ck]!=null)return _dayUtilCache[ck];return _dayUtilCache[ck]=dayUtilRaw(name);}
+    function dayUtilRaw(name){let u=0,c=0;
       for(let i=0;i<SLOT_N;i++){const cap=slotCapacity(name,i);if(cap<=0)continue;u+=slotUsed(name,i);c+=cap;}
       return c?u/c:0;}
     /* この運用がどの空港のどの枠を、何便ぶん使うか */
@@ -4583,11 +4604,12 @@
     function warEndurance(c,first){const big=['JAL','ANA'].includes(c);return first?(big?26:13):(big?8:4);}
     /* その区間での自社の取り分（いま飛んでいる便で）。同じ区間の路線どうしは合わせて1社として競うので、どれか1本で足りる */
     function playerLegShare(k){
-      let sh=0;
-      state.routes.filter(r=>flying(r)).forEach(r=>{
-        const lr=estimateOperation(r).legRows.find(l=>key(l.from,l.to)===k);
-        if(lr)sh=Math.max(sh,(lr.share||0)/100);});
-      return sh;
+      /* その区間を飛ぶ路線1本で足りる（同じ区間の自社便は合わせて1社として競うので、取り分はどれも同じ）。
+         最初は全路線の需要を出してから探していて、路線100本・6区間で決算1回に0.8秒かかっていた */
+      const r=state.routes.find(x=>flying(x)&&routeLegs(x).some(([f,t])=>key(f,t)===k));
+      if(!r)return 0;
+      const lr=estimateOperation(r).legRows.find(l=>key(l.from,l.to)===k);
+      return lr?(lr.share||0)/100:0;
     }
     function trunkWarTurn(){
       if(!state.trunkWar)state.trunkWar={};if(!state.rivalCut)state.rivalCut={};
@@ -4829,7 +4851,17 @@
       return msgs;
     }
     // 子会社になった社は競合から外れる（その便は自社のものになるため）
-    function routeCompetitors(from,to){const k=key(from,to);return rivalRoutes.filter(r=>key(r.from,r.to)===k&&!isOwned(r.carrier)).concat((state.rivalAdds||[]).filter(a=>key(a.from,a.to)===k&&!isOwned(a.carrier)));}
+    /* 2026-11-30：決算1回で1万回呼ばれていた。他社の路線の並び（rivalRoutes の版）・後追い参入・提携が
+       変わらないあいだは区間ごとに覚える */
+    let _rcCache=null,_rcSig='';
+    function routeCompetitors(from,to){
+      rivalRoutes_();
+      const sig=_rrKey+'|'+(state.rivalAdds||[]).map(a=>a.carrier+a.from+a.to+a.frequency).join(',')+'|'+JSON.stringify(state.alliances||{});
+      if(sig!==_rcSig){_rcSig=sig;_rcCache={};}
+      const k=key(from,to);
+      return _rcCache[k]||(_rcCache[k]=routeCompetitorsRaw(from,to));
+    }
+    function routeCompetitorsRaw(from,to){const k=key(from,to);return rivalRoutes.filter(r=>key(r.from,r.to)===k&&!isOwned(r.carrier)).concat((state.rivalAdds||[]).filter(a=>key(a.from,a.to)===k&&!isOwned(a.carrier)));}
     /* 同じ向きの同じ区間を飛ぶ、自社の「ほかの」路線の便数（週あたり）。
        自社どうしで客を分け合うのに使う（estimateOperation）。いま飛んでいる路線だけ数える。
        同じ路線の作り直し（下書き）は id が同じなので、自分自身としては数えない。 */
@@ -4920,7 +4952,7 @@
     ];
     function distGeo(la1,ln1,la2,ln2){const rad=Math.PI/180,a=Math.sin((la2-la1)*rad/2)**2+Math.cos(la1*rad)*Math.cos(la2*rad)*Math.sin((ln2-ln1)*rad/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
     let _movCache=null,_pullCache=null,_infCache=null,_attrCache=null;
-    function invalidateInf(){_infCache={};_movCache={};_pullCache={};_attrCache=null;_spreadCache={};_ltCache={};_rivMov={};_rivRaw={};_rivSlot={};_apRankCache=null;}
+    function invalidateInf(){_dayUtilCache={};_ownSlotTable={};_infCache={};_movCache={};_pullCache={};_attrCache=null;_spreadCache={};_ltCache={};_rivMov={};_rivRaw={};_rivSlot={};_apRankCache=null;}
     /* 「642発着/日」が大きいのか小さいのかは、他の93空港を知らないと分からない。
        数字のとなりに全国順位を添えるために、3つの指標で順位表を作る。
        発着数は便の増減で動くので、invalidateInf() と同じときに作り直す。 */

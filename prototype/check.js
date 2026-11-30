@@ -745,6 +745,27 @@ const SCAN = () => {
     check('提携・ホテル　選ぶ札にメリットとデメリットが出る', biz.dealPC.pro >= 4 && biz.dealPC.con === biz.dealPC.pro && biz.hotelPC.pro >= 1 && biz.hotelPC.con === biz.hotelPC.pro,
       `提携 ${biz.dealPC.pro}枚・ホテル ${biz.hotelPC.pro}枚`);
 
+    /* 後半の重さ（2026-11-30）。機体50機・路線100本で、決算5.6秒・会社タブ0.9秒だった */
+    const perf = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 5e11;
+      const keepCap = seatCap; seatCap = () => 1e9; window.showEventCard = () => {};
+      const all = [0, 1, 2, 3, 4, 5, 6];
+      const dests = Object.keys(airports).filter(d => d !== '福岡' && distanceKm('福岡', d) < 2000 && parseRunway(d) >= 1500).slice(0, 50);
+      dests.forEach((d, i) => { leasePlaneById('A320'); const pl = state.planes[state.planes.length - 1];
+        for (const b of [2, 8]) state.routes.push({ id: 'pf' + i + '_' + b, from: '福岡', stops: [d], park: '福岡', frequency: 7, fare: '普通',
+          timeBand: DEP_SLOTS[b].k, days: all, trips: 1, season: 'all', matWeeks: 16, aircraftId: pl.id }); });
+      state.fleetSetup = null;
+      const t = f => { const a = performance.now(); f(); return Math.round(performance.now() - a); };
+      t(() => render());
+      const out = { routes: state.routes.length, settle: t(() => { invalidateInf(); settleWeek(); }) };
+      ['fleet', 'routes', 'company'].forEach(v => { state.panelView = v; out[v] = t(() => render()); });
+      seatCap = keepCap;
+      return out;
+    });
+    check('重さ　路線100本でも決算は1.5秒以内', perf.settle < 1500, `決算 ${perf.settle}ms（路線${perf.routes}本）`);
+    check('重さ　路線100本でもタブの描画は0.5秒以内', perf.fleet < 500 && perf.routes < 500 && perf.company < 500,
+      `機材 ${perf.fleet}ms・航路 ${perf.routes}ms・会社 ${perf.company}ms`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }
