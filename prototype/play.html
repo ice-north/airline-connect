@@ -4081,7 +4081,8 @@
     function rivalMovesAt(name){return rivalRoutes.filter(r=>r.from===name||r.to===name).reduce((s2,r)=>s2+r.frequency*2,0);}
     function tierFor(moves){return BASE_TIERS.find(t=>moves>=t.min)||BASE_TIERS[BASE_TIERS.length-1];}
     function baseTier(){
-      if(!state.base)return BASE_TIERS[3];
+      /* はじめての1年は本社の格の費用を掛けない（本社の鹿児島は「主要空港」で、掛けると5通り中2回が赤字になった） */
+      if(!state.base||isTutorial())return BASE_TIERS[3];
       if(state.baseMoves==null)state.baseMoves=rivalMovesAt(state.base);
       return tierFor(state.baseMoves);
     }
