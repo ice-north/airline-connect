@@ -861,6 +861,25 @@ const SCAN = () => {
       !acad.blocked && acad.same === acad.c0 && acad.next - acad.c0 === acad.y * 1.5 && acad.after2 - acad.next === acad.y * 1.5,
       `枠 ${acad.c0} → 買った年 ${acad.same} → 翌年 ${acad.next} → 翌々年 ${acad.after2}（毎年の枠 ${acad.y}）`);
 
+    /* 日本一のトロフィー（2026-12-01）：イージー銅・ふつう銀・むずかしい金。セーブとは別に残る */
+    const tro = await page.evaluate(() => {
+      localStorage.removeItem(TROPHY_KEY);
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'hard';
+      const first = awardTrophy(), again = awardTrophy();
+      resetGame();                                         /* セーブを消しても残る */
+      const kept = !!loadTrophies().hard;
+      window.showTutorialBrief = () => {}; startTutorial(); document.querySelectorAll('.event-modal').forEach(e => e.remove());
+      const inTut = awardTrophy();
+      refreshTitle();
+      const shelf = { cells: document.querySelectorAll('#tsTrophy .tr-cell').length, on: document.querySelectorAll('#tsTrophy .tr-cell.on').length };
+      localStorage.removeItem(TROPHY_KEY);
+      return { first: first && first.t.n, fresh: first && first.fresh, againFresh: again && again.fresh, kept, inTut, shelf };
+    });
+    check('トロフィー　むずかしいで日本一になると金、2度目は「もう持っている」',
+      tro.first === '金' && tro.fresh === true && tro.againFresh === false, `${tro.first}・2度目 ${tro.againFresh ? '新しく' : 'もう持っている'}`);
+    check('トロフィー　セーブを消しても残り、タイトルの棚に出る（はじめての1年では出ない）',
+      tro.kept && tro.inTut === null && tro.shelf.cells === 3 && tro.shelf.on === 1, `棚 ${tro.shelf.on}/${tro.shelf.cells}`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }

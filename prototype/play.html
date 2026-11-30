@@ -446,6 +446,15 @@
     .bp-row{display:grid;grid-template-columns:7.5em minmax(0,1fr);column-gap:8px;padding:3px 0;border-top:1px dashed #dbe9f1}
     .bp-row span{color:var(--muted)}.bp-row b{color:#1f4256;overflow-wrap:anywhere}
     .bp-row small{grid-column:2;color:var(--muted);font-size:14px}
+    .ts-trophy{margin:14px 0 4px;padding:10px 12px;border-radius:16px;background:#ffffffd9;border:1.5px solid #e6eef3}
+    .tr-head{font-size:14px;font-weight:700;color:#5b4a12;margin-bottom:6px}
+    .tr-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .tr-cell{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 2px;border-radius:12px;background:#f4f7f9}
+    .tr-cell.on{background:linear-gradient(180deg,#fffbe9,#fff)}
+    .tr-cell b{font-size:14px;color:#2a4657}.tr-cell small{font-size:14px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
+    .tr-svg.off{opacity:.7}
+    .cc-trophy{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,#fff6d0,#fff);text-align:left}
+    .cc-trophy p{margin:0;font-size:14px}.cc-trophy small{font-size:14px;color:var(--muted)}
     .tip-card p{text-align:left;line-height:1.6}
     .deal-card{margin:8px 0;padding:10px 12px;border:1.5px solid #d8e9f2;border-radius:12px;background:#fff}
     .deal-card.on{background:#f3fbf4;border-color:#bfe3c6}
@@ -2329,6 +2338,7 @@
         <button type="button" class="ts-btn" data-t="continue" id="tsContinue"><span class="ts-ic">📂</span><span class="ts-tx"><b>コンティニュー</b><small id="tsSaveInfo">記録がありません</small></span><span class="ts-go">▶</span></button>
         <button type="button" class="ts-btn" data-t="config"><span class="ts-ic">⚙️</span><span class="ts-tx"><b>設定</b><small>効果音と金額の表示</small></span><span class="ts-go">▶</span></button>
       </div>
+      <div class="ts-trophy" id="tsTrophy" aria-label="トロフィー"></div>
       <div class="ts-config" id="tsConfig" hidden></div>
       <p class="ts-foot">日本の空港と路線は実データをもとにしています。<br>進行は自動保存されます。</p>
     </div>
@@ -2874,7 +2884,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -6345,6 +6355,45 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        now:()=>{const r=ranking();return `いま ${r.selfRank}位 / ${r.n}社（シェア ${r.selfShare}%）`;},
        done:()=>ranking().selfRank===1}
     ];
+    /* ── 2026-12-01：日本一のトロフィー（金・銀・銅の飛行機） ──
+       > それぞれをクリアすると、金銀銅の飛行機トロフィーが手に入るようにするのはどうでしょう
+       イージー＝銅・ふつう＝銀・むずかしい＝金。1回のゲームではなく「あなたの記録」なので、
+       セーブ（SAVE_KEY）とは別の場所に残す。ニューゲームでもセーブを消しても消えない。
+       はじめての1年は数えない。同じ難易度で2度目に日本一になっても、最初の記録を残す。 */
+    const TROPHY_KEY='am_trophy_v1';
+    const TROPHIES=[
+      {d:'hard',k:'gold',n:'金',c1:'#ffe27a',c2:'#d9a21b',c3:'#8f6508'},
+      {d:'normal',k:'silver',n:'銀',c1:'#ffffff',c2:'#b9c4ce',c3:'#6d7a86'},
+      {d:'easy',k:'bronze',n:'銅',c1:'#f6c39a',c2:'#c27a40',c3:'#7a4520'}
+    ];
+    function loadTrophies(){try{return JSON.parse(localStorage.getItem(TROPHY_KEY)||'{}')||{};}catch(e){return {};}}
+    function saveTrophies(t){try{localStorage.setItem(TROPHY_KEY,JSON.stringify(t));}catch(e){}}
+    /* 日本一になった週に呼ぶ。新しく手に入れたら {t,fresh:true}、持っていれば {t,fresh:false} */
+    function awardTrophy(){
+      if(isTutorial())return null;
+      const d=state.difficulty||'normal',t=TROPHIES.find(x=>x.d===d);if(!t)return null;
+      const all=loadTrophies();
+      if(all[d])return {t,fresh:false,rec:all[d]};
+      const c=calendarOf(state.week);
+      all[d]={week:state.week,year:c.year,month:c.month,airline:airlineName(),base:state.base,at:new Date().toISOString().slice(0,10)};
+      saveTrophies(all);
+      return {t,fresh:true,rec:all[d]};
+    }
+    function trophySvg(t,earned,size){
+      const id='tg'+t.k+(earned?'':'x'),w=size||64;
+      const g=earned?`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.c1}"/><stop offset=".55" stop-color="${t.c2}"/><stop offset="1" stop-color="${t.c3}"/></linearGradient>`:'';
+      const fill=earned?`url(#${id})`:'#d4dde3';
+      return `<svg class="tr-svg${earned?'':' off'}" width="${w}" height="${w}" viewBox="0 0 64 64" aria-hidden="true"><defs>${g}</defs>`
+        +`<path d="M14 58h36l-3-6H17z" fill="${earned?t.c3:'#c3ccd2'}"/><rect x="29" y="40" width="6" height="12" rx="1" fill="${earned?t.c2:'#c9d2d8'}"/>`
+        +`<path d="M32 4c2 0 3.2 1.8 3.2 4.6V22l17.8 10v5l-17.8-5.2V40l5.4 4v3.4L32 45.4l-8.6 2V44l5.4-4v-8.2L11 37v-5l17.8-10V8.6C28.8 5.8 30 4 32 4z" fill="${fill}" stroke="${earned?t.c3:'#b8c2c9'}" stroke-width="1.2" stroke-linejoin="round"/>`
+        +`</svg>`;
+    }
+    function renderTrophyShelf(){
+      const el=byId('tsTrophy');if(!el)return;
+      const all=loadTrophies(),dn=d=>(difficulties[d]||{}).name||d;
+      el.innerHTML=`<div class="tr-head">🏆 日本一のトロフィー</div><div class="tr-row">`+TROPHIES.map(t=>{const r=all[t.d];
+        return `<div class="tr-cell${r?' on':''}">${trophySvg(t,!!r,56)}<b>${t.n}</b><small>${r?`${dn(t.d)}で日本一<br>${r.year}年目 ${r.month}・${r.airline}`:`${dn(t.d)}で日本一になると`}</small></div>`;}).join('')+`</div>`;
+    }
     /* ── 2026-11-29：日本一のあと ──
        それまでは最終章を越えると「この空を眺める」で終わり、その先が無かった。
        クリアしても同じ会社で続けられるので、続ける理由を順に1つずつ出す。
@@ -6367,6 +6416,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        now:()=>`いま ${servedAirports()} / 90空港`,done:()=>servedAirports()>=90}
     ];
     /* 章を越えた週の記録。「1年目 8月」のように暦でも出す */
+    function trophyAwardHtml(){
+      const a=state._trophy;if(!a)return '';
+      return `<div class="cc-trophy">${trophySvg(a.t,true,72)}<p><b>${a.fresh?`${a.t.n}の飛行機トロフィーを手に入れました！`:`${a.t.n}の飛行機トロフィーは、もう持っています`}</b><br><small>${(difficulties[a.t.d]||{}).name}で日本一${a.fresh?'。タイトル画面の棚に飾られます':`（最初は ${a.rec.year}年目 ${a.rec.month}・${a.rec.airline}）`}</small></p></div>`;
+    }
     function clearLogHtml(){
       const log=state.clearLog||[];if(!log.length)return '';
       return `<div class="cc-log">${log.map(x=>{const c=calendarOf(x.week);
@@ -6386,7 +6439,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(!ok)return null;
       (state.clearLog=state.clearLog||[]).push({n:ch.n,week:state.week});
       state.cleared.push(ch.n);state.chapter++;
-      if(state.chapter>=chapters.length){state.won=true;}
+      if(state.chapter>=chapters.length){state.won=true;state._trophy=awardTrophy();}
       return ch;
     }
     /* いまのペースが何を意味するか。「停滞している」のか「積み上がる途中」なのかを見せる。
@@ -6512,7 +6565,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='chapterModal';
       wrap.innerHTML=`<div class="event-card chapter-clear"><div class="event-ic">${last?'👑':extra?ch.ic:'🎉'}</div>
         <div class="cc-label">${last?'ゲームクリア':extra?'やりこみ達成':'章クリア'}</div><h3>${ch.n}</h3><p>${ch.g}　達成！</p>
-        ${last?`<p class="cc-win">あなたの会社が、日本一になりました。<br>飛ばない空を見つけ、そこに線を引いた結果です。</p>${clearLogHtml()}${nextHtml(nx)}`
+        ${last?`<p class="cc-win">あなたの会社が、日本一になりました。<br>飛ばない空を見つけ、そこに線を引いた結果です。</p>${trophyAwardHtml()}${clearLogHtml()}${nextHtml(nx)}`
           :extra?nextHtml(nx)
           :`<p class="cc-next"><b>次は ${chapters[state.chapter].n}</b><br>${chapters[state.chapter].g}<br><span>${chapters[state.chapter].hint}</span></p>`}
         <div class="event-btns"><button data-opt="ok">つづける</button></div></div>`;
@@ -10796,6 +10849,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(!btn)return;
       btn.disabled=!d;
       info.textContent=d?saveSummary(d):'記録がありません';
+      renderTrophyShelf();
     }
     function showTitle(){
       const ts=byId('titleScreen');if(!ts)return;
