@@ -15,8 +15,8 @@
    ・拠点は座席の条件がそろい、半年分の固定費が残るときに開く
    ・届く範囲でいちばん大きい会社を仲間にする（自社の路線より小さい会社）
    ・ホテル（見込み週+3M超）・カード会社・拠点の鉄道・自治体の支援を使う
-   ・資金に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける。
-     座席の枠が足りなければ、座席あたりの稼ぎがいちばん悪い借り物の機体を返して空ける
+   ・資金に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける（5年に1回まで）。
+     座席の枠が足りなければ、座席あたりの稼ぎがいちばん悪い借り物の機体を返して空ける（保有座席の4分の1まで）
    ・後半の余ったお金でパイロット養成所を買う
    1年ごとに1行と、日本一になった週を出す。100本・50機くらいまで、1年あたり数十秒。
    ─────────────────────────────────────────────────────────────── */
@@ -77,7 +77,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
      const pl=state.planes[state.planes.length-1];let ok=0;
      for(const org of bases().slice().reverse()){invalidateInf();ok=fill(pl,org);if(ok)break;}
      if(!ok){if(pl.leased)returnLease(pl.id);else sellPlane(pl.id);return;}}};
- const bad={},trail=[];expand();
+ const bad={},trail=[];let lastWar=-999;expand();
  const WEEKS=Math.round(+YEARS*52);
  for(let w=1;w<=WEEKS;w++){
    invalidateInf();settleWeek();maybeEvent();
@@ -107,7 +107,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
        if(fl.length>=10&&!activeDeals('card').length)signDeal('card');
        if(fl.length>=10&&!dealOn('rail',state.base))signDeal('rail',state.base);
        fl.filter(r=>townEligible(r)&&!dealOn('town',r.id)&&!String(r.id).startsWith('war')).slice(0,3).forEach(r=>signDeal('town',r.id));}
-     if(w%13===0&&!Object.keys(state.trunkWar||{}).some(k=>!state.trunkWar[k].won)&&state.cash>(DIFF==='hard'?60e8:120e8)){
+     if(w%13===0&&w-lastWar>=260&&!Object.keys(state.trunkWar||{}).some(k=>!state.trunkWar[k].won)&&state.cash>(DIFF==='hard'?60e8:120e8)){
        let best=null;
        [state.base,...subBases()].forEach(org=>{Object.keys(airports).forEach(d=>{if(d===org||!geo[d]||distanceKm(org,d)>aircraftCatalog.A320.range)return;
          const rf=routeCompetitors(org,d).reduce((a,x)=>a+x.frequency,0);if(rf<16||rf>30)return;
@@ -118,11 +118,13 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
          if(seatRoom()<n*180){const per=p=>{const rs=planeRoutes(p);if(!rs.length)return -1e18;return rs.reduce((a2,r)=>{const w=weeklyEstimate(r,p);return a2+w.net;},0)/cabinConfig(p).effSeats;};
            const cand=state.planes.filter(p=>p.leased&&!planeRoutes(p).some(r=>String(r.id).startsWith('war'))).sort((x,y)=>per(x)-per(y));
            let room=seatRoom();const give=[];for(const p of cand){if(room>=n*180)break;give.push(p);room+=cabinConfig(p).effSeats;}
-           if(room>=n*180){give.forEach(p=>{const ids=planeRoutes(p).map(r=>r.id);returnLease(p.id);state.routes=state.routes.filter(r=>!ids.includes(r.id));});invalidateInf();}}
+           /* 賭けに回すのは保有座席の4分の1まで（全部返して賭けると、負けたとき立て直せない） */
+           const gave=give.reduce((a2,p)=>a2+cabinConfig(p).effSeats,0);
+           if(room>=n*180&&gave<=fleetSeats()*0.25){give.forEach(p=>{const ids=planeRoutes(p).map(r=>r.id);returnLease(p.id);state.routes=state.routes.filter(r=>!ids.includes(r.id));});invalidateInf();}}
          if(seatRoom()>=n*180){let made=0;
            for(let i=0;i<n;i++){const k0=state.planes.length;leasePlaneById('A320');if(state.planes.length===k0)break;const pl=state.planes[state.planes.length-1];
              state.routes.push({id:'war'+w+'_'+i,from:best.org,stops:[best.d],park:best.org,frequency:7,fare:'普通',timeBand:DEP_SLOTS[i%16].k,days:all,trips:1,season:'all',matWeeks:0,aircraftId:pl.id});made++;}
-           state.fleetSetup=null;invalidateInf();logOut(`⚔ w${w} ${best.org}—${best.d}（他社${best.rf}便）に${made}便`);}}}
+           lastWar=w;state.fleetSetup=null;invalidateInf();logOut(`⚔ w${w} ${best.org}—${best.d}（他社${best.rf}便）に${made}便`);}}}
      /* パイロット養成所：後半の余ったお金を座席の枠に変える */
      if(w%13===0)['academy1','academy2'].forEach(id=>{const it=facilityCatalog[id];
        if(it&&!(state.facilities||[]).includes(id)&&(!it.needs||(state.facilities||[]).includes(it.needs))&&state.cash>it.cost+fixed26+reserve()*4){buyUpgrade('facility',id);logOut(`🎓 w${w} ${it.name}`);}});
