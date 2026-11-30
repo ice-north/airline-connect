@@ -4,7 +4,7 @@ const path = require('path');
 
 const root = __dirname;
 const server = http.createServer((request, response) => {
-  const requested = request.url === '/' ? 'index.html' : request.url.split('?')[0].replace(/^\//, '');
+  const requested = request.url === '/' ? 'play.html' : request.url.split('?')[0].replace(/^\//, '');
   const filePath = path.resolve(root, requested);
   if (!filePath.startsWith(root) || !fs.existsSync(filePath)) {
     response.writeHead(404);

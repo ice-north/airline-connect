@@ -731,6 +731,7 @@ const SCAN = () => {
       thin.aircraftId = null; const cash0 = state.cash; invalidateInf(); settleWeek();
       const repaid = d.end <= state.week && (state.lastWeekReport.deals || 0) < 0;
       /* 選ぶ札にメリットとデメリット */
+      state.chapter = 2;                                   /* ホテル・提携は第3章から開く */
       state.panelView = 'promo'; state.mdSel = Object.assign({}, state.mdSel, { promo: 'deal' }); render();
       const dealPC = { pro: document.querySelectorAll('#panel .pc-pro').length, con: document.querySelectorAll('#panel .pc-con').length };
       state.mdSel.promo = 'hotel'; thin.aircraftId = state.planes[2].id; render();

@@ -4051,11 +4051,13 @@
        大きな空港の本社は家賃も格納も高い。格は開業したときの他社の発着回数で決めて固定する
        （airportRank は自社の便も数えるので、育つと格が上がってしまう）。 */
     const BASE_TIERS=[
-      {min:1000,k:'SS',label:'国内最大の空港',oh:1.8,night:3.0},
-      {min:400,k:'S',label:'国際拠点級',oh:1.4,night:2.0},
-      {min:150,k:'A',label:'主要空港',oh:1.2,night:1.5},
+      /* 最初は SS 1.8/3.0・S 1.4/2.0・A 1.2/1.5・C 0.85/0.8。むずかしいで福岡（S）を本社にすると、
+         本社経費が 1.05×1.4≒1.5倍になり、11年たっても伸びず資金が尽きかけた。一段ゆるめた */
+      {min:1000,k:'SS',label:'国内最大の空港',oh:1.5,night:2.5},
+      {min:400,k:'S',label:'国際拠点級',oh:1.2,night:1.5},
+      {min:150,k:'A',label:'主要空港',oh:1.1,night:1.25},
       {min:50,k:'B',label:'地方拠点',oh:1.0,night:1.0},
-      {min:0,k:'C',label:'地方・小規模の空港',oh:0.85,night:0.8}
+      {min:0,k:'C',label:'地方・小規模の空港',oh:0.9,night:0.8}
     ];
     /* 本社えらびの「開幕作戦の材料」。どれも開業の時点の姿で数える */
     let _bpCache={};
@@ -8812,10 +8814,17 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           const d=ownPx()-ownPrevPx();
           return `${ownPx().toLocaleString()}円（前週比 ${d>=0?'+':'−'}${Math.abs(ownPrevPx()?d/ownPrevPx()*100:0).toFixed(1)}%）`;})(),
          body:()=>ownStockHtml()},
+        /* 2026-12-01：ホテルと業務提携は第3章「拠点」から。最初から7項目が全部見えていて、
+           はじめての人には多すぎた。隠すと選択肢の並びが途中で変わるので、並べたまま鍵を掛ける */
+        ...(bizLocked()?[
+          {k:'hotel',ic:'🔒',label:'ホテル',sub:'第3章「拠点」で開きます',body:()=>bizLockedHtml('ホテル')},
+          {k:'deal',ic:'🔒',label:'業務提携',sub:'第3章「拠点」で開きます',body:()=>bizLockedHtml('業務提携')}
+        ]:[
         {k:'hotel',ic:'🏨',label:'ホテル',sub:(()=>{const n=Object.keys(state.hotels||{}).length;return n?`${n}軒・${hotelsWeekTotal()>=0?'+':'−'}${yen(Math.abs(hotelsWeekTotal()))}/週`:'自社便の観光客が泊まる';})(),
          body:()=>promoHotelHtml()},
         {k:'deal',ic:'🤝',label:'業務提携',sub:(()=>{const n=activeDeals().length;return n?`契約中 ${n}件`:'旅行会社・鉄道・カード・自治体';})(),
          body:()=>promoDealHtml()}
+        ])
       ];
     }
     /* ── 2026-11-30：新しい仕組みの「💡はじめての…」 ──
@@ -8861,7 +8870,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         ['base3',()=>subBases().length===1&&nextBaseSeats()===800&&fleetSeats()>=800],
         ['war',()=>Object.keys(state.trunkWar||{}).length>0],
         ['merge',()=>state.chapter===3],
-        ['biz',()=>flyingN>=3&&state.week>=20]
+        ['biz',()=>!bizLocked()&&flyingN>=3]
       ].find(([id,f])=>!seen[id]&&f());
       if(want)tipOnce(want[0]);
     }
@@ -8921,6 +8930,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       return s+(v<=h.paid*VALUE_FLOOR?0:Math.round(v*(1-Math.pow(1-DEPR_FACIL,1/52))));},0);}
     function hotelsWeekTotal(){return Object.keys(state.hotels||{}).reduce((s,n)=>s+hotelWeek(n).net,0);}
     function buildHotel(city){
+      if(bizLocked())return notice('ホテルは第3章「拠点」で開きます。');
       if(hotelAt(city))return notice(`${city}にはもうホテルがあります。`);
       if(!state.routes.some(r=>flying(r)&&routePath(r).includes(city)))return notice(`${city}に自社便が飛んでいません。`);
       if(state.cash<HOTEL.cost)return notice(`建設費 ${yen(HOTEL.cost)} が不足しています。`);
@@ -8989,6 +8999,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     function signDeal(kind,target){
       const k=DEALS[kind];if(!k)return;
+      if(bizLocked())return notice('業務提携は第3章「拠点」で開きます。');
       if(k.target!=='company'&&!target)return notice('相手（路線・空港）を選んでください。');
       if(dealOn(kind,target||'*'))return notice('この相手とはもう契約しています。');
       if(kind==='town'){const r=routeById(target);if(!r||!townEligible(r))return notice('就航支援は、地方・小規模の空港を含む路線が対象です。');}
@@ -9007,6 +9018,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function prosCons(pros,cons){
       return `<div class="pc-grid"><div class="pc-pro"><b>メリット</b>${pros.map(x=>`<span>✅ ${x}</span>`).join('')}</div>`
         +`<div class="pc-con"><b>デメリット</b>${cons.map(x=>`<span>⚠ ${x}</span>`).join('')}</div></div>`;
+    }
+    function bizLocked(){return !state.won&&(state.chapter||0)<2&&!Object.keys(state.hotels||{}).length&&!(state.deals||[]).length;}
+    function bizLockedHtml(what){
+      return `<p class="dev-note">🔒 <b>${what}</b>は、第3章「拠点」に進むと開きます。<br>まずは路線を育てて、3路線を同時に黒字で回しましょう（第2章）。</p>`;
     }
     function promoHotelHtml(){
       const own=Object.keys(state.hotels||{});

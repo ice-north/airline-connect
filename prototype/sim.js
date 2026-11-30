@@ -15,7 +15,9 @@
    ・拠点は座席の条件がそろい、半年分の固定費が残るときに開く
    ・届く範囲でいちばん大きい会社を仲間にする（自社の路線より小さい会社）
    ・ホテル（見込み週+3M超）・カード会社・拠点の鉄道・自治体の支援を使う
-   ・資金と座席に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける
+   ・資金に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける。
+     座席の枠が足りなければ、座席あたりの稼ぎがいちばん悪い借り物の機体を返して空ける
+   ・後半の余ったお金でパイロット養成所を買う
    1年ごとに1行と、日本一になった週を出す。100本・50機くらいまで、1年あたり数十秒。
    ─────────────────────────────────────────────────────────────── */
 'use strict';
@@ -112,10 +114,18 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
          if(state.routes.some(r=>String(r.id).startsWith('war')&&routePath(r).includes(d)&&routePath(r).includes(org)))return;
          if(!best||rf<best.rf)best={org,d,rf};});});
        if(best){const n=Math.ceil(best.rf*0.6);
+         /* 枠が足りなければ、座席あたりの稼ぎがいちばん悪い借り物の機体を返して空ける（幹線に賭ける） */
+         if(seatRoom()<n*180){const per=p=>{const rs=planeRoutes(p);if(!rs.length)return -1e18;return rs.reduce((a2,r)=>{const w=weeklyEstimate(r,p);return a2+w.net;},0)/cabinConfig(p).effSeats;};
+           const cand=state.planes.filter(p=>p.leased&&!planeRoutes(p).some(r=>String(r.id).startsWith('war'))).sort((x,y)=>per(x)-per(y));
+           let room=seatRoom();const give=[];for(const p of cand){if(room>=n*180)break;give.push(p);room+=cabinConfig(p).effSeats;}
+           if(room>=n*180){give.forEach(p=>{const ids=planeRoutes(p).map(r=>r.id);returnLease(p.id);state.routes=state.routes.filter(r=>!ids.includes(r.id));});invalidateInf();}}
          if(seatRoom()>=n*180){let made=0;
            for(let i=0;i<n;i++){const k0=state.planes.length;leasePlaneById('A320');if(state.planes.length===k0)break;const pl=state.planes[state.planes.length-1];
              state.routes.push({id:'war'+w+'_'+i,from:best.org,stops:[best.d],park:best.org,frequency:7,fare:'普通',timeBand:DEP_SLOTS[i%16].k,days:all,trips:1,season:'all',matWeeks:0,aircraftId:pl.id});made++;}
            state.fleetSetup=null;invalidateInf();logOut(`⚔ w${w} ${best.org}—${best.d}（他社${best.rf}便）に${made}便`);}}}
+     /* パイロット養成所：後半の余ったお金を座席の枠に変える */
+     if(w%13===0)['academy1','academy2'].forEach(id=>{const it=facilityCatalog[id];
+       if(it&&!(state.facilities||[]).includes(id)&&(!it.needs||(state.facilities||[]).includes(it.needs))&&state.cash>it.cost+fixed26+reserve()*4){buyUpgrade('facility',id);logOut(`🎓 w${w} ${it.name}`);}});
      Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
      const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）`);}
      if(w%52===0){const own=ownOrganicWeight();
