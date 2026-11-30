@@ -441,6 +441,11 @@
     .shop-cash .nw,.shop-seat{white-space:nowrap}
     .shop-close{white-space:nowrap;flex-shrink:0}
     @media (max-width:360px){.shop-head{padding:12px 10px;gap:6px}}
+    .base-prof{margin:8px 0;padding:8px 10px;border:1.5px solid #cfe5f1;border-radius:12px;background:#f6fbfe;font-size:14px}
+    .bp-head{font-weight:700;color:#2a4657;margin-bottom:4px}
+    .bp-row{display:grid;grid-template-columns:7.5em minmax(0,1fr);column-gap:8px;padding:3px 0;border-top:1px dashed #dbe9f1}
+    .bp-row span{color:var(--muted)}.bp-row b{color:#1f4256;overflow-wrap:anywhere}
+    .bp-row small{grid-column:2;color:var(--muted);font-size:14px}
     .tip-card p{text-align:left;line-height:1.6}
     .deal-card{margin:8px 0;padding:10px 12px;border:1.5px solid #d8e9f2;border-radius:12px;background:#fff}
     .deal-card.on{background:#f3fbf4;border-color:#bfe3c6}
@@ -2843,7 +2848,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -4025,7 +4030,7 @@
     function feeRateLabel(name){const r=airportFeeRate(name);return r>=1.8?'混雑空港・最高額':r>=1.5?'大規模空港':r>=1.2?'主要空港':r<=0.3?'離島の生活路線（大幅減免）':r<=0.6?'小規模空港（減免）':r<=0.8?'地方空港（軽減）':'一般地方空港';}
     function landingFee(airport,model){return Math.round((model?.mtow||40)*LANDING_PER_TON*airportFeeRate(airport)*congestionMult(airport));}
     function isRemoteAirport(name){return airportFeeRate(name)<=0.6;}            /* 離島・小規模＝使用料が減免されている空港 */
-    function nightRate(name){if(name===state.base)return 1;if(isSubBase(name))return 2;
+    function nightRate(name){if(name===state.base)return baseTier().night;if(isSubBase(name))return 2;
       for(const c in (state.alliances||{}))if(state.alliances[c]==='member'&&(carrierHub[c]||[]).indexOf(name)>=0)return 2;/* 仲間の拠点は第2拠点あつかい */
       /* 2026-11-30：本社・拠点以外は3倍（AWAY_NIGHT_MULT）。企画書の目安は「小型機の外泊が日利の1〜2割を食う」。
          測ると、Q400が高知で外泊しても週45万円＝路線の利益の4.5%で、高知泊と仙台泊の利益がほぼ同じだった。
@@ -4034,6 +4039,52 @@
       if(name==='羽田')return away(10);if(['伊丹','福岡','新千歳','那覇','中部','関西','成田'].includes(name))return away(6);const spec=airportSpecs[name]||'';return away(/3,000|3,500|4,000/.test(spec)?5:4);}
     const AWAY_NIGHT_MULT=3;
     const NIGHTLY_HANGAR=20000; // 夜間格納の基準額（rate=1・opFactor=1のとき）
+    /* ── 2026-12-01：本社の格で、固定費に差を付ける ──
+       ノーマルで本社を9か所変えて2年ずつ遊ばせると、羽田も福岡も新千歳も成田も伊丹もシェア3.7〜4.2%で横並びだった。
+       企画書の「本社えらびは難易度選択であり、開幕作戦の選択」「羽田：需要最大・大手本丸・高難度」
+       「旭川など：格納は安いが絶対需要は小さい」が効いていなかった。どの本社でも座席の上限が先に効くため。
+       大きな空港の本社は家賃も格納も高い。格は開業したときの他社の発着回数で決めて固定する
+       （airportRank は自社の便も数えるので、育つと格が上がってしまう）。 */
+    const BASE_TIERS=[
+      {min:1000,k:'SS',label:'国内最大の空港',oh:1.8,night:3.0},
+      {min:400,k:'S',label:'国際拠点級',oh:1.4,night:2.0},
+      {min:150,k:'A',label:'主要空港',oh:1.2,night:1.5},
+      {min:50,k:'B',label:'地方拠点',oh:1.0,night:1.0},
+      {min:0,k:'C',label:'地方・小規模の空港',oh:0.85,night:0.8}
+    ];
+    /* 本社えらびの「開幕作戦の材料」。どれも開業の時点の姿で数える */
+    let _bpCache={};
+    function baseProfile(name){
+      if(_bpCache[name])return _bpCache[name];
+      const tier=tierFor(rivalMovesAt(name)),probe={type:'Q400',density:'std',service:'std',id:'probe'},all=[0,1,2,3,4,5,6];
+      const reach=Object.keys(airports).filter(d=>d!==name&&geo[d]&&distanceKm(name,d)<=aircraftCatalog.Q400.range&&parseRunway(d)>=reqRunway('Q400'));
+      const blanks=reach.filter(d=>!routeCompetitors(name,d).length);
+      const good=blanks.filter(d=>weeklyEstimate({from:name,stops:[d],park:name,frequency:7,fare:'普通',timeBand:DEP_SLOTS[4].k,days:all,trips:1,season:'all',matWeeks:8},probe).net>0).length;
+      const home=Object.keys(carrierHub).filter(c=>(carrierHub[c]||[]).includes(name));
+      const trunks=reach.filter(d=>routeCompetitors(name,d).reduce((s2,r)=>s2+(r.frequency||0),0)>TRUNK_FROM).length;
+      const free=Math.max(0,Math.round((1-Math.min(1,dayUtilRaw(name)))*100));
+      const wx=northAir.has(name)?'❄ 冬は大雪・濃霧で便が落ちやすい':southAir.has(name)?'🌀 夏〜秋は台風で便が落ちやすい':'大きな天候の崩れは少ない';
+      return _bpCache[name]={tier,blanks:blanks.length,good,home,trunks,free,wx};
+    }
+    function baseProfileHtml(name){
+      const p=baseProfile(name),t=p.tier;
+      const row=(k,v,note)=>`<div class="bp-row"><span>${k}</span><b>${v}</b>${note?`<small>${note}</small>`:''}</div>`;
+      return `<div class="base-prof"><div class="bp-head">🧭 開幕作戦の材料</div>`
+        +row('届く空白',`${p.blanks}か所（うち黒字見込み ${p.good}）`,'Q400で飛べて、他社が飛んでいない行き先')
+        +row('近くの幹線',`${p.trunks}区間`,'他社が多く、少しの便では客が取れない')
+        +row('地元の大手',p.home.length?p.home.join('・'):'なし',p.home.length?'本拠を守るので、満席が続くと対抗増便されやすい':'')
+        +row('発着枠の空き',`${p.free}%`,p.free<20?'混んでいて、時間帯を選ぶ':'')
+        +row('本社の費用',`経費 ×${t.oh}・夜間格納 ×${t.night}`,t.label+(t.oh>1?'。家賃も格納も高い':t.oh<1?'。安いが需要は小さい':''))
+        +row('天候',p.wx)
+        +`</div>`;
+    }
+    function rivalMovesAt(name){return rivalRoutes.filter(r=>r.from===name||r.to===name).reduce((s2,r)=>s2+r.frequency*2,0);}
+    function tierFor(moves){return BASE_TIERS.find(t=>moves>=t.min)||BASE_TIERS[BASE_TIERS.length-1];}
+    function baseTier(){
+      if(!state.base)return BASE_TIERS[3];
+      if(state.baseMoves==null)state.baseMoves=rivalMovesAt(state.base);
+      return tierFor(state.baseMoves);
+    }
     function nightCost(plane,name){const baseMult=(name===state.base)?companyMods().baseNightMult:1;
       return Math.round(NIGHTLY_HANGAR*(aircraftCatalog[plane?.type]?.opFactor||1)*nightRate(name)*baseMult);}
     // 運用の経路：駐機地 → 経由地… → 駐機地（往復も巡回もこの形で表す）
@@ -5804,7 +5855,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         saveGame();render();showDifficultyPicker();});
       setTimeout(()=>{nm.focus();nm.select();},60);
     }
-    function startGame(){if(!state.selectedBase)return;state.base=state.selectedBase;state.selected=state.base;state.panelView='fleet';
+    function startGame(){if(!state.selectedBase)return;state.base=state.selectedBase;state.baseMoves=rivalMovesAt(state.base);state.selected=state.base;state.panelView='fleet';
       /* 2026-10-23：開始の縮尺を近づけたぶん、本州の真ん中を向いたままだと
          自分の拠点が画面の外に出る（鹿児島・新千歳など）。拠点に寄せる。 */
       if(geo[state.base]){mainView.lat=geo[state.base][0];mainView.lng=geo[state.base][1];
@@ -8265,7 +8316,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function overheadWeekly(rev){
       const r=(rev==null)?estimatedWeeklyRevenue():Math.max(0,rev);
       /* 2026-10-27：電力会社の優待（overheadMult）はここ。本社・整備場の電気代ぶん */
-      return Math.round((overheadFixed()+r*OVERHEAD_SGA)*(difficultyOf().ohMult||1)*companyMods().overheadMult);
+      return Math.round((overheadFixed()+r*OVERHEAD_SGA)*(difficultyOf().ohMult||1)*baseTier().oh*companyMods().overheadMult);
     }
     /* ── 2026-10-28：運転資金が残らない買い物を、黙って通していた ──
        開業資金 ¥400,000千 で買える機体は23機種中2つだけ。そのうちサーブ340Bは
@@ -9537,7 +9588,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         /* 「はじめての1年」は案内と話を合わせるため、拠点を1つに絞る。
            ただし案内を閉じたあとは縛らない（自分で進むと決めた人を妨げない） */
         const tutLock=isTutorial()&&state.tutorial&&!state.tutorial.done&&target!==TUTORIAL.base;
-        byId('panel').innerHTML=`<h2>${facilityFullName(target)}</h2><p>${a.trait}</p>${airportBadge(target)}<div class="market"><b>本社候補</b><br><span>既存ネットワーク：${serving.length?serving.join(' / '):'主要4社の直行便は少ない'}</span></div>`
+        byId('panel').innerHTML=`<h2>${facilityFullName(target)}</h2><p>${a.trait}</p>${airportBadge(target)}<div class="market"><b>本社候補</b><br><span>既存ネットワーク：${serving.length?serving.join(' / '):'主要4社の直行便は少ない'}</span></div>${baseProfileHtml(target)}`
           +(tutLock
             ?`<div class="market" style="border-color:#f0dcae;background:#fffaf0"><b>🎓 はじめての1年</b><br><span>この案内では <b>${TUTORIAL.base}</b> を拠点にします。地図から ${TUTORIAL.base} を選んでください。<br>自由に拠点を選ぶなら、タイトルの<b>ニューゲーム</b>からどうぞ。</span></div>`
             :`<button class="btn" id="setBase">① ${target}空港を本社拠点にする</button><p>本社決定後、このパネルでそのまま機材と便を設定できます。</p>`)
@@ -9949,7 +10000,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         return;
       }
       /* 右は「どこの空港で、いま何ができるか」だけ。読む情報は地図の下の板へ */
-      byId('panel').innerHTML=`<h2>${facilityFullName(target)}</h2><p>${target===state.base?'本社拠点：夜間格納費 ×1（最安・機を帰す拠点）':isSubBase(target)?`第${baseOrdinal(target)}拠点：夜間格納費 ×2（機を帰せる寝床）`:`一般の${isAirfield(target)?'飛行場':'空港'}：夜間格納費 ×${nightRate(target)}（ここで外泊すると割高）`}</p>${airportBadge(target)}<div class="market"><b>${market.label}</b><br><span>${market.note}</span></div>${secondBaseHtml(target)}<p class="tap-hint">📊 運用時間・滑走路・発着枠・乗り入れ路線・地元への働きかけは、<b>地図の下</b>にまとめてあります。</p>`;
+      byId('panel').innerHTML=`<h2>${facilityFullName(target)}</h2><p>${target===state.base?`本社拠点：夜間格納費 ×${baseTier().night}・本社経費 ×${baseTier().oh}（${baseTier().label}）`:isSubBase(target)?`第${baseOrdinal(target)}拠点：夜間格納費 ×2（機を帰せる寝床）`:`一般の${isAirfield(target)?'飛行場':'空港'}：夜間格納費 ×${nightRate(target)}（ここで外泊すると割高）`}</p>${airportBadge(target)}<div class="market"><b>${market.label}</b><br><span>${market.note}</span></div>${secondBaseHtml(target)}<p class="tap-hint">📊 運用時間・滑走路・発着枠・乗り入れ路線・地元への働きかけは、<b>地図の下</b>にまとめてあります。</p>`;
       byId('wide').innerHTML=airportBoardHtml(target);
       bindMasterDetail();bindAirportGo();bindSlotPick();
       document.querySelectorAll('.dev-btn').forEach(b=>b.addEventListener('click',()=>devAction(b.dataset.dev,b.dataset.ap)));
