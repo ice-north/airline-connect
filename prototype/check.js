@@ -790,6 +790,41 @@ const SCAN = () => {
     check('案内　はじめての1年は、運が悪くてもクリアできる（全部断る・5通り）', tut.every(x => x != null && x > 0),
       tut.map(x => (x == null ? '判定なし' : (x > 0 ? '+' : '') + x + 'M')).join(' / '));
 
+    /* はじめての場面の札（2026-11-30） */
+    const tips = await page.evaluate(() => {
+      const shown = () => { const m = document.getElementById('tipModal'); const t = m ? m.querySelector('h3').textContent : null; if (m) m.remove(); return t; };
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'hard'; state.cash = 1e11;
+      document.querySelectorAll('.event-modal').forEach(e => e.remove());
+      /* 買い物窓を開いただけでは出ない（大型機が枠に入らなくても） */
+      state.shopOpen = true; state.shopTab = 'air'; render(); const onShop = shown(); state.shopOpen = false; render();
+      /* 幹線を行き先に選ぶと出る */
+      state.draftOpen = true; state.draft = { stops: [], park: state.base, frequency: 7, fare: '普通', timeBand: 2, season: 'all', days: [0,1,2,3,4,5,6], trips: 1, planeId: null, pick: 'to' };
+      toggleDraftStop('羽田');
+      return new Promise(res => setTimeout(() => {
+        const trunk = shown();
+        /* 枠いっぱいで借りようとすると出る */
+        while (true) { const n = state.planes.length; leasePlaneById('Q400'); if (state.planes.length === n) break; }
+        setTimeout(() => {
+          const seat = shown();
+          /* 2度目は出ない */
+          leasePlaneById('Q400');
+          setTimeout(() => {
+            const again = shown();
+            /* はじめての1年の最中は出ない */
+            window.showTutorialBrief = () => {}; startTutorial(); document.querySelectorAll('.event-modal').forEach(e => e.remove());
+            const inTut = tipOnce('war') ? 'war' : null;
+            const m = document.getElementById('tipModal'); if (m) m.remove();
+            res({ onShop, trunk, seat, again, inTut });
+          }, 120);
+        }, 120);
+      }, 120));
+    });
+    check('案内　買い物窓を開いただけでは札は出ない', tips.onShop === null, tips.onShop || '');
+    check('案内　幹線を行き先に選ぶと「幹線は大手の本丸」', /幹線/.test(tips.trunk || ''), tips.trunk || '出ない');
+    check('案内　座席の枠で止められると「座席には上限」、2度目は出ない', /座席/.test(tips.seat || '') && tips.again === null,
+      `${tips.seat || '出ない'} → 2度目 ${tips.again || 'なし'}`);
+    check('案内　はじめての1年の最中は札を出さない', tips.inTut === null, tips.inTut || '');
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }

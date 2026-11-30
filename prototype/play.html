@@ -441,6 +441,7 @@
     .shop-cash .nw,.shop-seat{white-space:nowrap}
     .shop-close{white-space:nowrap;flex-shrink:0}
     @media (max-width:360px){.shop-head{padding:12px 10px;gap:6px}}
+    .tip-card p{text-align:left;line-height:1.6}
     .deal-card{margin:8px 0;padding:10px 12px;border:1.5px solid #d8e9f2;border-radius:12px;background:#fff}
     .deal-card.on{background:#f3fbf4;border-color:#bfe3c6}
     .deal-card small{display:block;font-size:14px;color:var(--muted);margin:2px 0 6px}
@@ -2842,7 +2843,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -5726,6 +5727,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function fleetSeats(){return state.planes.reduce((s,p)=>s+cabinConfig(p).effSeats,0);}
     function seatsOfType(type){return cabinConfig({type,density:'std',service:'std'}).effSeats;}
     function seatRoom(){return seatCap()-fleetSeats();}
+    /* 買う・借りる操作が座席で止められたとき（ここだけ「💡」の札を出す。seatBlockWhy は描画でも呼ばれるので出さない） */
+    function seatGuard(type){const w=seatBlockWhy(seatsOfType(type));if(w)setTimeout(()=>tipOnce('seat'),50);return w;}
     function seatBlockWhy(add){
       if(typeof isTutorial==='function'&&isTutorial())return null;
       const room=seatRoom();if(add<=room)return null;
@@ -7442,7 +7445,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         {const want=tutDestTarget();
          if(want&&name!==want)return notice(`いまは ${want} 線をひく手順です。<b>${want}</b> を選んでください。`);}
         state.draft.stops=[name];state.draft.pick=null;
-        sfx.snap();notice(`到着空港を ${name} にしました。`);render();return;}
+        sfx.snap();notice(`到着空港を ${name} にしました。`);render();
+        if(routeCompetitors(home,name).reduce((s2,r)=>s2+(r.frequency||0),0)>TRUNK_FROM)setTimeout(()=>tipOnce('trunk'),50);
+        return;}
       const stops=state.draft.stops,home=state.draft.park||state.base;if(name===home){notice(`${home} は発着拠点（始点・終点）です。行き先の空港をクリックしてください。`);return;}
       /* 2026-10-21：案内の最中、指していない空港を行き先にできてしまっていた。
          本社えらびは守られていたのに（tutAirportTarget で他空港にボタンを出さない）、
@@ -8022,7 +8027,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* ローン購入：頭金だけ現金で払い、残りは機体を担保に借りる。実際の航空会社のやり方 */
     function financePlaneById(type){
       const model=aircraftCatalog[type];if(!model)return;
-      {const w=seatBlockWhy(seatsOfType(type));if(w)return notice(w);}
+      {const w=seatGuard(type);if(w)return notice(w);}
       const down=Math.round(model.cost*DOWN_RATE),debt=model.cost-down;
       if(state.cash<down)return notice(`頭金 ${yen(down)} に あと ${yen(down-state.cash)} 必要です。`);
       /* 買った機体ぶんだけ枠が増えるので、その機体を担保に入れた状態で判定する */
@@ -8040,8 +8045,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function planeCashback(cost){const r=companyMods().planeBack;if(!(r>0))return 0;return Math.round(cost*r);}
     function payPlaneBack(cost,label){const back=planeCashback(cost);if(back>0){state.cash+=back;
       notice(`✈ 桜重工の株主優待：${label} の代金から ${yen(back)} が戻りました。`);}return back;}
-    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatBlockWhy(seatsOfType(type));if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
-    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatBlockWhy(seatsOfType(type));if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     /* 保証金は返却時に戻る（＝リースの利点は「初期費用が軽い」こと）。
        古いセーブには deposit が無いので、そのときは定価の5%で計算し直す。 */
     function leaseDeposit(p){return p.deposit!=null?p.deposit:leaseDepositOf(p.type);}
@@ -8733,6 +8738,53 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         {k:'deal',ic:'🤝',label:'業務提携',sub:(()=>{const n=activeDeals().length;return n?`契約中 ${n}件`:'旅行会社・鉄道・カード・自治体';})(),
          body:()=>promoDealHtml()}
       ];
+    }
+    /* ── 2026-11-30：新しい仕組みの「💡はじめての…」 ──
+       座席の上限・幹線のSカーブ・奪い合い・ホテル／提携・買収の決まり・拠点の段は、どれも案内が無かった。
+       初めてその場面に来たときに一度だけ札を出す（state.tipsSeen）。無線は流れて消えるので向かない。
+       はじめての1年の最中は出さない。ほかの札（決算・できごと）と重なるときは翌週に回し、1週に1枚まで。
+       作成欄に注意書きを足すと、選んだ瞬間に欄の高さが変わる（「操作しているあいだ、画面が動かない」に反する）ので足さない。 */
+    const TIPS={
+      seat:{ic:'💺',t:'持てる座席には上限があります',
+        x:'乗員の養成と整備の体制が追いつく分だけ、機体を持てます。上限は<b>毎年4月に増えます</b>（難易度で違います）。<br>売る・返すと枠が空き、使わなかった枠は翌年に持ち越せます。<b>大きい機体ほど枠を使う</b>ので、どの機体に席を使うかが腕の見せどころです。'},
+      base3:{ic:'🏢',t:'次の拠点を開けるようになりました',
+        x:'保有座席が800席を超えました。空港の画面から<b>第3の拠点</b>を開けます（第4は1,600席、第5は2,800席から）。<br>拠点では夜間格納費が下がり、そこを起点に新しい路線を組めます。'},
+      trunk:{ic:'🏢',t:'幹線は大手の本丸です',
+        x:'他社がたくさん飛んでいる区間では、<b>便の少ない会社は客をほとんど取れません</b>。少しだけ入ると赤字になりがちです。<br>勝つには便数をそろえ、運賃やサービスで上回ること。取り分が12%を超えると、大手が<b>対抗増便と値下げ</b>で受けて立ちます。'},
+      war:{ic:'⚔',t:'幹線の奪い合いが始まりました',
+        x:'大手は便を積み増し、運賃を下げて守りに来ます。しばらくは<b>赤字になりがち</b>です。<br>取り分を5%以上に保って耐えれば、大手は値下げに耐えかねて<b>減便し、やがて撤退</b>します。路線カードに大手の「我慢」が出ます。'},
+      biz:{ic:'🏨',t:'企画タブに「ホテル」と「業務提携」があります',
+        x:'観光地にホテルを建てると、自社便で着いたお客さんが泊まります。<br>業務提携では旅行会社・鉄道・カード会社・自治体と契約できます。どちらも<b>選ぶときにメリットとデメリット</b>が出ます。'},
+      merge:{ic:'🤝',t:'仲間にできるのは、自社の路線より小さい会社だけ',
+        x:'比べるのは<b>自社の路線だけの大きさ</b>で、傘下に入れた会社は数えません。<br>買収のあとは統合に時間がかかり、次に買えるまで間があきます（難易度で違います）。'}
+    };
+    function tipModalOpen(){return !!document.querySelector('.event-modal,.gameover,#tutResult');}
+    function tipOnce(id){
+      if(!TIPS[id]||(state.tipsSeen||{})[id])return false;
+      if(isTutorial()&&state.tutorial&&!state.tutorial.done)return false;
+      if(tipModalOpen()){state.tipQueue=[...new Set([...(state.tipQueue||[]),id])];return false;}
+      state.tipsSeen=Object.assign({},state.tipsSeen,{[id]:state.week});
+      state.tipQueue=(state.tipQueue||[]).filter(x=>x!==id);
+      const tp=TIPS[id],wrap=document.createElement('div');wrap.className='event-modal';wrap.id='tipModal';
+      wrap.innerHTML=`<div class="event-card tip-card"><div class="event-ic">${tp.ic}</div><div class="cc-label">💡 はじめての場面</div><h3>${tp.t}</h3><p>${tp.x}</p><div class="event-btns"><button data-opt="ok">わかった</button></div></div>`;
+      document.body.appendChild(wrap);sfx.chime();
+      wrap.querySelector('button').addEventListener('click',()=>{sfx.pop();wrap.remove();saveGame();});
+      return true;
+    }
+    /* 決算のあと、ほかの札が出ていなければ1枚だけ */
+    function maybeTip(){
+      if(tipModalOpen())return;
+      const q=(state.tipQueue||[]).find(id=>!(state.tipsSeen||{})[id]);
+      if(q){tipOnce(q);return;}
+      const seen=state.tipsSeen||{},flyingN=state.routes.filter(r=>flying(r)).length;
+      const want=[
+        ['seat',()=>!isTutorial()&&state.planes.length>0&&seatRoom()<74],
+        ['base3',()=>subBases().length===1&&nextBaseSeats()===800&&fleetSeats()>=800],
+        ['war',()=>Object.keys(state.trunkWar||{}).length>0],
+        ['merge',()=>state.chapter===3],
+        ['biz',()=>flyingN>=3&&state.week>=20]
+      ].find(([id,f])=>!seen[id]&&f());
+      if(want)tipOnce(want[0]);
     }
     /* ── 2026-11-30：ホテル経営と業務提携 ──
        > 企画に、ホテル経営や業務提携などがあってもいいかも
@@ -10251,6 +10303,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         {const b2=byId('advanceWeekBtn');if(b2){b2.disabled=false;b2.textContent=WEEK_BTN_LABEL;}}
         saveGame();
         maybeGameOver();
+        if(!state.gameOver)setTimeout(maybeTip,60);   /* 2026-11-30：決算やできごとの札が出ていなければ、はじめての場面を1枚 */
       },900);
     }
     /* ── 2026-10-16：四半期の収支レポート ──
