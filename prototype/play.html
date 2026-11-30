@@ -5701,10 +5701,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     //  cash                 … 開業資金。失敗を何回やり直せるか
     // 需要そのもの（MARKET_K）と費用には手を付けない。実際の旅客数に合わせた較正が崩れるため。
     const difficulties={
-      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:480,mergeGap:39,
+      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:480,mergeGap:52,
               tag:'ジェットも買える、ゆとりある船出',
               note:'開業からすぐ客がつき、混む空港にも入れます。まずは仕組みを覚えたい人に。'},
-      normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,seatInit:240,seatYear:240,mergeGap:130,
+      normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,seatInit:240,seatYear:240,mergeGap:156,
               tag:'中古機を数機そろえられます',
               note:'標準の難易度。1本目の路線選びが、そのまま会社の行く末になります。'},
       /* 2026-11-30：awGrow 0.75→0.90・awCeil 76→80・ohMult 1.30→1.05。
@@ -8115,7 +8115,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       return s;
     }
     /* 続けざまには買えない。間隔は難易度で決まる（2026-11-29：一律の半年から変えた）。
-       イージー9か月・ふつう2年半・むずかしい2年半。 */
+       2026-11-30：イージー9か月→1年・ふつう2年半→3年。ホテル・業務提携も使う強いボットで、
+       イージー4.0年・ふつう12.8年と目安（5年・15年）より2割早かった。むずかしいは2年半のまま。 */
     function mergeCooldown(){return difficultyOf().mergeGap||130;}
     /* 自力の運航規模（傘下に入れた会社を除く）。仲間にできるのは、これより小さい会社だけ。
        2026-11-29：それまでは傘下も足した大きさで比べていて、一度大きな会社を取ると

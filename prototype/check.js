@@ -644,7 +644,7 @@ const SCAN = () => {
     });
     check('買収　傘下を足しても、自社の路線より大きい会社は仲間にできない', !!mg.next && /自社の路線より大きい/.test(mg.why || ''),
       `${mg.next}：${mg.why}`);
-    check('買収　次の買収まで、ふつうは2年半あく', mg.gap === 130 && /あと130週/.test(mg.wait || ''), mg.wait);
+    check('買収　次の買収まで、ふつうは3年あく', mg.gap === 156 && /あと156週/.test(mg.wait || ''), mg.wait);
 
     /* 便を1本も飛ばしていない会社は仲間にできない（0円で第4章が素通りになっていた） */
     const empty = await page.evaluate(() => {
