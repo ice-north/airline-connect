@@ -298,8 +298,8 @@ const SCAN = () => {
       state.panelView = 'promo'; render();
       const picks = [...document.querySelectorAll('#wide .md-pick .md-item')];
       const out = { n: picks.length, inSide: document.querySelectorAll('#panel .md-pick').length, bodies: [] };
-      /* 5つとも押して、右の欄が切り替わり、はみ出さないか */
-      ['ad', 'route', 'bank', 'stock', 'own'].forEach(k => {
+      /* 7つとも押して、右の欄が切り替わり、はみ出さないか（ホテル・業務提携は 2026-11-30 に足した） */
+      ['ad', 'route', 'bank', 'stock', 'own', 'hotel', 'deal'].forEach(k => {
         const b = document.querySelector(`#wide .md-pick [data-k="${k}"]`);
         if (!b) { out.bodies.push(k + ':札がない'); return; }
         b.click();
@@ -311,7 +311,7 @@ const SCAN = () => {
       });
       return out;
     });
-    check('企画タブ　選択肢は地図の下にある', promo.n === 5 && promo.inSide === 0,
+    check('企画タブ　選択肢は地図の下にある', promo.n === 7 && promo.inSide === 0,
       '下に' + promo.n + '個・右に' + promo.inSide + '個');
     check('企画タブ　押すと右の欄に中身が出る', promo.bodies.every(x => x.includes('✓')),
       promo.bodies.join(' / '));
@@ -703,6 +703,47 @@ const SCAN = () => {
     check('幹線　奪った区間の大手の便は0になる（順位表は便数で数える）', war.jalLeg0 > 0 && war.jalLeg1 === 0,
       `JAL 新千歳—福岡 1日${war.jalLeg0}便 → ${war.jalLeg1}便`);
     check('幹線　降りると大手が戻ってくる', war.back > 0, `30週後 他社 1日${war.back}便`);
+
+    /* ホテルと業務提携（2026-11-30） */
+    const biz = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal'; state.cash = 1e12; state.weather = null;
+      const keepCap = seatCap; seatCap = () => 1e9;
+      const all = [0, 1, 2, 3, 4, 5, 6];
+      const mk = (to, ty, band, mat) => { leasePlaneById(ty); const pl = state.planes[state.planes.length - 1];
+        const r = { id: 'b' + state.routes.length, from: state.base, stops: [to], park: state.base, frequency: 7, fare: '普通',
+          timeBand: DEP_SLOTS[band].k, days: all, trips: 1, season: 'all', matWeeks: mat, aircraftId: pl.id };
+        state.routes.push(r); return r; };
+      const full = mk('宮古', 'A320', 4, 16), biz1 = mk('仙台', 'E175', 6, 16), thin = mk('対馬', 'A320', 0, 0);
+      state.fleetSetup = null; invalidateInf();
+      const resort = hotelWeek('宮古').net, city = hotelWeek('仙台').net;
+      const c0 = state.cash; buildHotel('宮古'); const paid = c0 - state.cash;
+      const v = Math.round(hotelValue('宮古') * HOTEL.sellK), c1 = state.cash; sellHotel('宮古'); const back = state.cash - c1;
+      const wk = r => { invalidateInf(); return weeklyEstimate(r, state.planes.find(q => q.id === r.aircraftId)); };
+      const tr = r => { const a = wk(r); state.deals = [{ id: 't', kind: 'travel', target: r.id, start: 1, end: 999 }]; const b2 = wk(r); state.deals = [];
+        return { load0: a.perDay.load, load1: b2.perDay.load, d: Math.round(b2.net - a.net) }; };
+      const tFull = tr(full), tThin = tr(thin);
+      /* 就航支援：対馬線で結んで2週受け取り、機体を外すと返還 */
+      signDeal('town', thin.id); const d = state.deals[0];
+      for (let w = 0; w < 2; w++) { invalidateInf(); settleWeek(); }
+      const got = d.got || 0;
+      thin.aircraftId = null; const cash0 = state.cash; invalidateInf(); settleWeek();
+      const repaid = d.end <= state.week && (state.lastWeekReport.deals || 0) < 0;
+      /* 選ぶ札にメリットとデメリット */
+      state.panelView = 'promo'; state.mdSel = Object.assign({}, state.mdSel, { promo: 'deal' }); render();
+      const dealPC = { pro: document.querySelectorAll('#panel .pc-pro').length, con: document.querySelectorAll('#panel .pc-con').length };
+      state.mdSel.promo = 'hotel'; thin.aircraftId = state.planes[2].id; render();
+      const hotelPC = { pro: document.querySelectorAll('#panel .pc-pro').length, con: document.querySelectorAll('#panel .pc-con').length };
+      seatCap = keepCap;
+      return { resort, city, paid, v, back, tFull, tThin, got, repaid, dealPC, hotelPC };
+    });
+    check('ホテル　観光地のほうがビジネス都市より稼ぐ', biz.resort > biz.city, `宮古 ${Math.round(biz.resort / 1e6)}M/週・仙台 ${Math.round(biz.city / 1e6)}M/週`);
+    check('ホテル　建てると建設費、売ると値打ちの6割が戻る', biz.paid === 1200000000 && biz.back === biz.v && biz.v < biz.paid,
+      `建設 ${biz.paid / 1e8}億・売却 ${(biz.back / 1e8).toFixed(1)}億`);
+    check('提携　旅行会社は満席の路線では損、空席の多い路線では得', biz.tFull.d < 0 && biz.tThin.d > 0,
+      `満席 ${biz.tFull.load0}%→${biz.tFull.load1}%（${Math.round(biz.tFull.d / 1e6)}M）・空席 ${biz.tThin.load0}%→${biz.tThin.load1}%（+${Math.round(biz.tThin.d / 1e6)}M）`);
+    check('提携　就航支援の路線を止めると補助金を返す', biz.got > 0 && biz.repaid, `受け取り ${Math.round(biz.got / 1e6)}M → 返還 ${biz.repaid ? 'あり' : 'なし'}`);
+    check('提携・ホテル　選ぶ札にメリットとデメリットが出る', biz.dealPC.pro >= 4 && biz.dealPC.con === biz.dealPC.pro && biz.hotelPC.pro >= 1 && biz.hotelPC.con === biz.hotelPC.pro,
+      `提携 ${biz.dealPC.pro}枚・ホテル ${biz.hotelPC.pro}枚`);
 
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
