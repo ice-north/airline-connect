@@ -23,6 +23,8 @@ node prototype/server.cjs
 | 場所 | 中身 |
 |---|---|
 | `prototype/play.html` | 本体。HTML・CSS・JavaScript が1枚に入っています |
+| `prototype/check.js` | 自動チェック（`node prototype/check.js`、約1分）。画面の切れ・お金の式・案内・重さを見張る |
+| `prototype/sim.js` | 日本一までの年数を測るボット（`node prototype/sim.js 福岡 normal 18`）。難易度の数字を動かしたら測り直す |
 | `prototype/db/` | 空港と人口のSQLite（`node prototype/db/seed-airports.cjs` で作り直せます） |
 | `airline-management/` | Next.js版の試作（現在は `play.html` の方で作っています） |
 | `国際線構想メモ.md` | 開発メモ。直した理由と、やってみて駄目だった案が日付順に入っています |

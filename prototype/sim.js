@@ -1,0 +1,127 @@
+/* ───────────────────────────────────────────────────────────────
+   エアラインコネクト　日本一までの年数を測るボット
+   ───────────────────────────────────────────────────────────────
+   使い方：  node prototype/sim.js [本社] [難易度] [年数] [乱数の種]
+     例：    node prototype/sim.js 福岡 normal 18
+   必要なもの： Node.js と playwright（check.js と同じ）
+
+   2026-11-30 に足した。難易度ごとの目安（上手に遊んで イージー5年・ふつう15年・むずかしい30年で1位）
+   に合わせるとき、ずっと作業用の一時フォルダにあるボットで測っていた。
+   数字を動かしたら、誰でもこれで測り直せるようにリポジトリに置く。
+
+   「上手に遊ぶ」の中身（強いボット）：
+   ・座席あたりの稼ぎがいちばん良い機種を選び、黒字の行き先を時間帯ごとに積む
+   ・増やすのは直近13週の合計が黒字のときだけ。直近26週の合計が赤字の路線は畳む
+   ・拠点は座席の条件がそろい、半年分の固定費が残るときに開く
+   ・届く範囲でいちばん大きい会社を仲間にする（自社の路線より小さい会社）
+   ・ホテル（見込み週+3M超）・カード会社・拠点の鉄道・自治体の支援を使う
+   ・資金と座席に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける
+   1年ごとに1行と、日本一になった週を出す。100本・50機くらいまで、1年あたり数十秒。
+   ─────────────────────────────────────────────────────────────── */
+'use strict';
+let chromium;try{({chromium}=require('playwright'));}catch(e){console.error('playwright が見つかりません（check.js と同じ準備が要ります）');process.exit(2);}const path=require('path');
+const [BASE='福岡',DIFF='normal',YEARS='16',SEED='4242']=process.argv.slice(2);
+(async()=>{
+const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage();
+const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file://'+path.join(__dirname,'play.html'));await p.waitForTimeout(1200);
+await p.exposeFunction('logOut',s=>console.log(s));
+await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
+ Math.random=(()=>{let s=+SEED;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();
+ document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e=>e.style.display='none');
+ const names=Object.keys(airports);state.selectedBase=BASE;startGame();
+ const d=difficulties[DIFF];state.difficulty=DIFF;state.cash=d.cash;state.awareness=d.aware0;state.worth0=d.cash;initRegionAware(d.aware0);
+ window.showEventCard=ev=>{if(ev.options)ev.options[ev.options.length-1].run();else if(ev.run)ev.run();};
+ window.showChapterClear=()=>{};window.showQuarterReport=()=>{state.pendingQuarter=null};window.notice=()=>{};window.radio=()=>{};
+ const all=[0,1,2,3,4,5,6],SL=DEP_SLOTS.filter((_,i)=>i%2===0);const chap=[];let rank1=null;
+ const TYPES=['Q400','ATR72','E175','A320','B738M'].filter(t=>aircraftCatalog[t]);
+ const bases=()=>[state.base,...subBases()];
+ const served=()=>{const s=new Set();state.routes.forEach(r=>{if(r.aircraftId)s.add([...new Set(routePath(r))].sort().join('|'));});return s;};
+ const cand={};
+ const probe=(org,ty)=>({type:ty,density:'std',service:'std',id:'probe'});
+ const candOf=(org,pl)=>{const k=org+pl.type;if(cand[k]&&state.week-cand[k].w<26)return cand[k].l;
+   const m=aircraftCatalog[pl.type],need=reqRunway(pl.type);
+   const l=names.filter(x=>x!==org&&geo[x]&&distanceKm(org,x)<=m.range&&parseRunway(x)>=need).map(x=>({x,n:weeklyEstimate({from:org,stops:[x],park:org,frequency:7,fare:'普通',timeBand:SL[2].k,days:all,trips:1,season:'all',matWeeks:8},pl).net}))
+     .filter(o=>o.n>0).sort((a,b)=>b.n-a.n).slice(0,30);
+   cand[k]={w:state.week,l};return l;};
+ /* 座席あたりの稼ぎがいちばん良い機種（26週ごとに選び直す） */
+ let bestType=null,btW=-99;
+ const pickType=()=>{if(bestType&&state.week-btW<26)return bestType;
+   let best=null;const sv=served();
+   TYPES.forEach(t=>{const pl=probe(state.base,t);let s=0;
+     bases().forEach(org=>{candOf(org,pl).filter(o=>!sv.has([org,o.x].sort().join('|'))).slice(0,4).forEach(o=>s+=o.n);});
+     const per=s/aircraftCatalog[t].seats;if(!best||per>best.per)best={t,per};});
+   bestType=best?best.t:'Q400';btW=state.week;return bestType;};
+ const fill=(pl,org)=>{const sv=served();let added=0;
+   for(const t of SL){let best=null;
+     for(const o of candOf(org,pl)){const x=o.x;if(sv.has([org,x].sort().join('|')))continue;
+       const wk=weeklyEstimate({from:org,stops:[x],park:org,frequency:7,fare:'普通',timeBand:t.k,days:all,trips:1,season:'all',matWeeks:8},pl);
+       if(wk.net>0&&(!best||wk.net>best.net))best={x,net:wk.net};}
+     if(!best)continue;
+     state.draft={stops:[best.x],park:org,frequency:7,fare:'普通',timeBand:t.k,season:'all',days:all,trips:1,planeId:null,pick:null};
+     try{createRoute();}catch(e){continue;}
+     const r=state.routes[state.routes.length-1];
+     if(planeRoutes(pl).some(q=>routesClash(q,r,pl.type))){state.routes.pop();continue;}
+     assignRoute(pl.id,r.id);if(!r.aircraftId){state.routes=state.routes.filter(q=>q.id!==r.id);continue;}
+     sv.add([org,best.x].sort().join('|'));added++;}
+   return added;};
+ const reserve=()=>weeklyFixedCost(1)*10;
+ const expand=()=>{for(let k=0;k<6;k++){
+     let ty=pickType();if(seatBlockWhy(seatsOfType(ty)))ty=TYPES.filter(t=>!seatBlockWhy(seatsOfType(t))).sort((a,b)=>seatsOfType(b)-seatsOfType(a))[0];
+     if(!ty)return;
+     const buy=state.cash>aircraftCatalog[ty].cost*5+reserve()*3;   /* 資金が薄いうちはリース */
+     if(!buy&&state.cash<reserve()+leaseDepositOf(ty))return;
+     const n=state.planes.length;if(buy)buyPlaneById(ty);else leasePlaneById(ty);if(state.planes.length===n)return;
+     const pl=state.planes[state.planes.length-1];let ok=0;
+     for(const org of bases().slice().reverse()){invalidateInf();ok=fill(pl,org);if(ok)break;}
+     if(!ok){if(pl.leased)returnLease(pl.id);else sellPlane(pl.id);return;}}};
+ const bad={},trail=[];expand();
+ const WEEKS=Math.round(+YEARS*52);
+ for(let w=1;w<=WEEKS;w++){
+   invalidateInf();settleWeek();maybeEvent();
+   if(w%4===0){let c;while((c=checkChapter()))chap.push([state.week,c.n]);}
+   if(state.gameOver){logOut('倒産 w'+state.week);break;}
+   const rep=state.lastWeekReport;
+   /* 直近26週の路線ごとの合計で畳む（季節で行き来する路線を残さない）。会社の直近13週の合計で増やすか決める */
+   rep.rows.forEach(r=>{(bad[r.id]=bad[r.id]||[]).push(r.net);if(bad[r.id].length>26)bad[r.id].shift();});
+   if(w%4===0)Object.keys(bad).forEach(id=>{if(String(id).startsWith('war'))return;const h=bad[id];
+     if(h.length>=26&&h.reduce((a,b)=>a+b,0)<0){state.routes=state.routes.filter(x=>String(x.id)!==id);delete bad[id];}});
+   trail.push(rep.net);if(trail.length>13)trail.shift();
+   if(w%4===0){state.planes.filter(p=>!planeRoutes(p).length).forEach(p=>{if(p.leased)returnLease(p.id);else{const o=bases().slice().reverse().find(o=>fill(p,o));if(!o)sellPlane(p.id);}});
+     if((trail.length>=13&&trail.reduce((a,b)=>a+b,0)>0)||!state.planes.length)expand();
+     const cost=nextBaseCost();
+     if(cost!=null&&fleetSeats()>=nextBaseSeats()&&state.cash>cost+weeklyFixedCost(0)*26+reserve()*2){const bs=bases();
+       const cd=names.filter(a=>!bs.includes(a)&&canDevelop(a)&&bs.every(x=>distanceKm(a,x)>400)).sort((a,b)=>airports[b].p-airports[a].p)[0];
+       if(cd){openSecondBase(cd);logOut(`拠点 w${w} ${cd}`);}}
+     if(state.week-(state.lastMergeWeek||-999)>=mergeCooldown()){const org=ownOrganicWeight();
+       const cs=Object.keys(rivals).filter(c=>!isOwned(c)&&!['JAL','ANA'].includes(c)&&carrierWeight(c)<=org&&carrierFreq(c)>0&&memberCost(c)<state.cash-weeklyFixedCost(0)*26-reserve()*2).sort((a,b)=>carrierWeight(b)-carrierWeight(a));
+       if(cs[0]&&!memberBlockedWhy(cs[0])){const c0=cs[0];allianceAction(c0,'member');logOut(`仲間 w${w}(${(w/52).toFixed(1)}y) ${c0} 重さ${Math.round(carrierWeight(c0))} 自力${Math.round(org)}`);}}
+     /* ── 強い手：ホテル・提携・幹線の奪い合い ── */
+     const fixed26=weeklyFixedCost(0)*26;
+     if(w%13===0&&state.cash>HOTEL.cost+fixed26+reserve()*2){
+       const cs=[...new Set(state.routes.filter(r=>flying(r)).flatMap(r=>routePath(r)))].filter(c=>!hotelAt(c)).map(c=>({c,n:hotelWeek(c).net})).sort((a,b)=>b.n-a.n);
+       if(cs[0]&&cs[0].n>3e6){buildHotel(cs[0].c);logOut(`ホテル w${w} ${cs[0].c} 見込み${(cs[0].n/1e6).toFixed(1)}M`);}}
+     if(w%26===0){const fl=state.routes.filter(r=>flying(r));
+       if(fl.length>=10&&!activeDeals('card').length)signDeal('card');
+       if(fl.length>=10&&!dealOn('rail',state.base))signDeal('rail',state.base);
+       fl.filter(r=>townEligible(r)&&!dealOn('town',r.id)&&!String(r.id).startsWith('war')).slice(0,3).forEach(r=>signDeal('town',r.id));}
+     if(w%13===0&&!Object.keys(state.trunkWar||{}).some(k=>!state.trunkWar[k].won)&&state.cash>(DIFF==='hard'?60e8:120e8)){
+       let best=null;
+       [state.base,...subBases()].forEach(org=>{Object.keys(airports).forEach(d=>{if(d===org||!geo[d]||distanceKm(org,d)>aircraftCatalog.A320.range)return;
+         const rf=routeCompetitors(org,d).reduce((a,x)=>a+x.frequency,0);if(rf<16||rf>30)return;
+         if(state.routes.some(r=>String(r.id).startsWith('war')&&routePath(r).includes(d)&&routePath(r).includes(org)))return;
+         if(!best||rf<best.rf)best={org,d,rf};});});
+       if(best){const n=Math.ceil(best.rf*0.6);
+         if(seatRoom()>=n*180){let made=0;
+           for(let i=0;i<n;i++){const k0=state.planes.length;leasePlaneById('A320');if(state.planes.length===k0)break;const pl=state.planes[state.planes.length-1];
+             state.routes.push({id:'war'+w+'_'+i,from:best.org,stops:[best.d],park:best.org,frequency:7,fare:'普通',timeBand:DEP_SLOTS[i%16].k,days:all,trips:1,season:'all',matWeeks:0,aircraftId:pl.id});made++;}
+           state.fleetSetup=null;invalidateInf();logOut(`⚔ w${w} ${best.org}—${best.d}（他社${best.rf}便）に${made}便`);}}}
+     Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
+     const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）`);}
+     if(w%52===0){const own=ownOrganicWeight();
+       logOut(`${(w/52).toFixed(0)}年 cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
+     if(rank1&&w>rank1+8)break;}
+ }
+ logOut('chap '+JSON.stringify(chap));
+},[BASE,DIFF,YEARS,SEED]);
+console.log('errors',errs.slice(0,5));await b.close();})();
