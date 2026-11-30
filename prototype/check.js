@@ -709,6 +709,7 @@ const SCAN = () => {
     /* ホテルと業務提携（2026-11-30） */
     const biz = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal'; state.cash = 1e12; state.weather = null;
+      state.chapter = 2;                                   /* ホテル・提携は第3章から（2026-12-01） */
       const keepCap = seatCap; seatCap = () => 1e9;
       const all = [0, 1, 2, 3, 4, 5, 6];
       const mk = (to, ty, band, mat) => { leasePlaneById(ty); const pl = state.planes[state.planes.length - 1];
@@ -731,7 +732,6 @@ const SCAN = () => {
       thin.aircraftId = null; const cash0 = state.cash; invalidateInf(); settleWeek();
       const repaid = d.end <= state.week && (state.lastWeekReport.deals || 0) < 0;
       /* 選ぶ札にメリットとデメリット */
-      state.chapter = 2;                                   /* ホテル・提携は第3章から開く */
       state.panelView = 'promo'; state.mdSel = Object.assign({}, state.mdSel, { promo: 'deal' }); render();
       const dealPC = { pro: document.querySelectorAll('#panel .pc-pro').length, con: document.querySelectorAll('#panel .pc-con').length };
       state.mdSel.promo = 'hotel'; thin.aircraftId = state.planes[2].id; render();
@@ -739,6 +739,13 @@ const SCAN = () => {
       seatCap = keepCap;
       return { resort, city, paid, v, back, tFull, tThin, got, repaid, dealPC, hotelPC };
     });
+    const lock = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12;
+      const n0 = Object.keys(state.hotels || {}).length; buildHotel('福岡'); signDeal('card');
+      return { hotel: Object.keys(state.hotels || {}).length - n0, deals: (state.deals || []).length, locked: bizLocked() };
+    });
+    check('ホテル・提携　第1章では建てられない・結べない（第3章から）', lock.locked && lock.hotel === 0 && lock.deals === 0,
+      `ホテル ${lock.hotel}・提携 ${lock.deals}`);
     check('ホテル　観光地のほうがビジネス都市より稼ぐ', biz.resort > biz.city, `宮古 ${Math.round(biz.resort / 1e6)}M/週・仙台 ${Math.round(biz.city / 1e6)}M/週`);
     check('ホテル　建てると建設費、売ると値打ちの6割が戻る', biz.paid === 1200000000 && biz.back === biz.v && biz.v < biz.paid,
       `建設 ${biz.paid / 1e8}億・売却 ${(biz.back / 1e8).toFixed(1)}億`);
