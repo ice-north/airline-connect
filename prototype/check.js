@@ -686,13 +686,14 @@ const SCAN = () => {
           boostSeen = true; scoreDuringBoost = carrierScores()['JAL']; }
         const wr = state.trunkWar[k]; if (wr && wr.won && !wonWeek) wonWeek = w; }
       const left = routeCompetitors('新千歳', '福岡').length, jal1 = carrierScores()['JAL'];
+      const won = state.trunkWar[k] || {}, bonus = state.seatBonus || 0;
       const jalLeg1 = routeCompetitors('新千歳', '福岡').filter(r => r.carrier === 'JAL').reduce((s2, r) => s2 + r.frequency, 0);
       /* 降りると、大手が少しずつ戻ってくる */
       state.routes = []; invalidateInf();
       for (let w = 0; w < 30; w++) { invalidateInf(); settleWeek(); }
       const back = routeCompetitors('新千歳', '福岡').reduce((s2, r) => s2 + r.frequency, 0);
       seatCap = keepCap;
-      return { smallTrunk, thinW, fullW, worst, wonWeek, left, jal0, jal1, jalLeg0, jalLeg1, scoreDuringBoost, back };
+      return { smallTrunk, thinW, fullW, worst, wonWeek, left, jal0, jal1, jalLeg0, jalLeg1, scoreDuringBoost, back, bonus, wonBonus: won.seatBonus || 0 };
     });
     check('幹線　1日1便で大きな幹線に入ると赤字', war.smallTrunk < 0, `新千歳—羽田 1便 ${Math.round(war.smallTrunk / 1e6)}M/週`);
     check('幹線　他社8便以下の区間にはSカーブが効かない', war.thinW === 0 && war.fullW === 1, `4便 ${war.thinW}・30便 ${war.fullW}`);
@@ -702,6 +703,7 @@ const SCAN = () => {
       `JAL 開始 ${war.jal0} → 対抗増便中 ${war.scoreDuringBoost}`);
     check('幹線　奪った区間の大手の便は0になる（順位表は便数で数える）', war.jalLeg0 > 0 && war.jalLeg1 === 0,
       `JAL 新千歳—福岡 1日${war.jalLeg0}便 → ${war.jalLeg1}便`);
+    check('幹線　奪い取ると、その区間の機体の座席ぶん枠が増える', war.bonus > 0 && war.bonus === war.wonBonus, `座席の枠 +${war.bonus}席`);
     check('幹線　降りると大手が戻ってくる', war.back > 0, `30週後 他社 1日${war.back}便`);
 
     /* ホテルと業務提携（2026-11-30） */
@@ -835,6 +837,21 @@ const SCAN = () => {
       return Math.round(diff / (home + nightCost(pl, '仙台') * 7) * 100);
     });
     check('拠点　小型機の外泊は、本社に帰す場合の利益の1〜2割を食う', night >= 10 && night <= 20, `Q400 仙台⇄高知：外泊で利益の${night}%`);
+
+    /* パイロット養成所（2026-12-01）：次の4月から毎年の枠が5割増え、拡張は養成所が要る */
+    const acad = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal'; state.cash = 1e12;
+      state.week = 30; const c0 = seatCap();
+      buyUpgrade('facility', 'academy2'); const blocked = (state.facilities || []).includes('academy2');
+      buyUpgrade('facility', 'academy1');
+      const same = seatCap();
+      state.week = 30 + 52; const next = seatCap();
+      state.week = 30 + 104; const after2 = seatCap();
+      return { c0, same, next, after2, blocked, y: difficultyOf().seatYear };
+    });
+    check('施設　パイロット養成所は次の4月から毎年の枠を5割増やす（拡張は養成所が要る）',
+      !acad.blocked && acad.same === acad.c0 && acad.next - acad.c0 === acad.y * 1.5 && acad.after2 - acad.next === acad.y * 1.5,
+      `枠 ${acad.c0} → 買った年 ${acad.same} → 翌年 ${acad.next} → 翌々年 ${acad.after2}（毎年の枠 ${acad.y}）`);
 
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();

@@ -2848,7 +2848,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -3568,7 +3568,12 @@
       maintBase:{name:'整備基地',icon:'🔧',desc:'全機の整備費をさらに18%低減。',cost:220000000,effect:{maintMult:0.82}},
       training:{name:'乗員訓練センター',icon:'🎓',desc:'定時率が上がり、品質+4・ブランド+8。',cost:180000000,effect:{qualityAdd:4,brandAdd:8}},
       /* ラウンジは空港ごとに建てるものへ移した（空港タブ）。ここからは外してある */
-      hq:{name:'本社ビル',icon:'🏢',desc:'会社の信用が大きく向上。ブランド+16。',cost:300000000,effect:{brandAdd:16}}
+      hq:{name:'本社ビル',icon:'🏢',desc:'会社の信用が大きく向上。ブランド+16。',cost:300000000,effect:{brandAdd:16}},
+      /* 2026-12-01：後半の大型投資。ふつう15年目で780億円・むずかしい28年目で579億円が手元に余っていた。
+         お金を「座席の枠」＝成長の速さに変える。買った次の4月から、毎年増える枠が段ごとに5割増える
+         （さかのぼって一気には増えない）。日本一までの年数に効くので、入れたあと sim.js で測り直した */
+      academy1:{name:'パイロット養成所',icon:'👨‍✈️',desc:'自前で乗員を育てる。次の4月から、毎年増える座席の枠が+50%。',cost:15000000000,effect:{},seatYearAdd:0.5},
+      academy2:{name:'パイロット養成所（拡張）',icon:'🛫',desc:'養成所を倍に。次の4月から、毎年増える座席の枠がさらに+50%。（養成所が要ります）',cost:40000000000,effect:{},seatYearAdd:0.5,needs:'academy1'}
     };
     /* ── 2026-10-27：株式と株主優待 ──
        「A列車で行こうDS」のように、よその業種の株を持つと優待が効く。
@@ -4707,7 +4712,14 @@
         const war=state.trunkWar[k];
         war.share=sp;
         if(!comps.length){
-          if(!war.won){war.won=state.week;news.push(`🏆 ${a}—${b} 線を奪い取りました！ 大手はもう飛んでいません`);}
+          if(!war.won){war.won=state.week;
+            /* 2026-12-01：奪い取ったら、その区間を飛んでいた機体の座席ぶんを以後の枠に上乗せ。
+               空白路線に使っていた座席を幹線に回して赤字に耐える「賭け」に、勝ったときの見返りを付ける。
+               強いボットでも座席の枠を空白路線で使い切り、奪い合いが一度も起きなかった */
+            const ids=new Set(state.routes.filter(r=>flying(r)&&routeLegs(r).some(([f,t])=>key(f,t)===k)).map(r=>r.aircraftId));
+            const add=state.planes.filter(p=>ids.has(p.id)).reduce((s2,p)=>s2+cabinConfig(p).effSeats,0);
+            state.seatBonus=(state.seatBonus||0)+add;war.seatBonus=add;
+            news.push(`🏆 ${a}—${b} 線を奪い取りました！ 大手はもう飛んでいません。座席の枠 +${add}席`);}
           war.fare=1;return;}
         /* 一度始まった戦いは、自社の取り分が WAR_KEEP を割るまで続く。
            12%の線だけで出入りすると、取り分が11〜13%を行き来して大手が下げては戻すを繰り返し、膠着した */
@@ -5784,7 +5796,12 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        席数は「いまの仕様の実際の席数」（高密度にすると増える）で数える。
        「はじめての1年」は仕組みを覚える場なので数えない。 */
     function fiscalYear(w){return Math.floor(((w==null?state.week:w)-1)/52)+1;}
-    function seatCap(){const d=difficultyOf();return (d.seatInit||240)+(d.seatYear||240)*fiscalYear();}
+    function seatCap(){const d=difficultyOf(),y=d.seatYear||240,fy=fiscalYear();
+      /* パイロット養成所：買った年度の次の4月から、1年ごとに y×割合 ずつ上乗せ */
+      let extra=0;(state.facilities||[]).forEach(id=>{const it=facilityCatalog[id];if(!it||!it.seatYearAdd)return;
+        const fyB=fiscalYear((state.assetBought||{})[id]||state.week);extra+=Math.max(0,fy-fyB)*y*it.seatYearAdd;});
+      /* 幹線を奪い取ったとき、その区間を飛んでいた機体の座席ぶん（trunkWarTurn） */
+      return Math.round((d.seatInit||240)+y*fy+extra+(state.seatBonus||0));}
     function fleetSeats(){return state.planes.reduce((s,p)=>s+cabinConfig(p).effSeats,0);}
     function seatsOfType(type){return cabinConfig({type,density:'std',service:'std'}).effSeats;}
     function seatRoom(){return seatCap()-fleetSeats();}
@@ -8068,7 +8085,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       return `<p style="font-size:14px;color:var(--muted);margin:4px 0 8px">${isEquip?'会社全体の運航に効く強化です（各1つまで）。':'拠点・会社を強くする施設です（各1つまで）。'}</p>`+Object.entries(cat).map(([id,it])=>{const price=buildPrice(it.cost),have=owned.includes(id),afford=state.cash>=price;return `<div class="shop-item${have?' owned':''}"><div class="shop-ic">${it.icon}</div><div class="shop-info"><b>${it.name}</b><span>${it.desc}</span><span class="shop-price">${yen(price)}${price<it.cost?`<i class="shop-yutai">🏗 優待 −${Math.round((1-price/it.cost)*100)}%</i>`:''}</span></div><button class="mini-btn buy-item" data-kind="${kind}" data-id="${id}" ${have||!afford?'disabled':''}>${have?'導入済み':afford?'購入':'資金不足'}</button></div>`;}).join('');
     }
     /* 2026-10-27：建設会社の優待（buildCostMult）はここ。表示も同じ buildPrice を通す */
-    function buyUpgrade(kind,id){const isEquip=kind==='equip',cat=isEquip?equipmentCatalog:facilityCatalog,owned=isEquip?state.equipment:state.facilities,it=cat[id];if(!it||owned.includes(id))return;
+    function buyUpgrade(kind,id){const isEquip=kind==='equip',cat=isEquip?equipmentCatalog:facilityCatalog,owned=isEquip?state.equipment:state.facilities,it=cat[id];if(!it||owned.includes(id))return;if(it.needs&&!owned.includes(it.needs))return notice(`先に「${cat[it.needs].name}」が要ります。`);
       const price=buildPrice(it.cost);
       if(state.cash<price)return notice(`購入まであと ${yen((price-state.cash))} 必要です。`);state.cash-=price;owned.push(id);
       /* 現金が資産に変わるだけ。費用ではないので、買った週を覚えて償却していく */
