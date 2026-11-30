@@ -766,6 +766,30 @@ const SCAN = () => {
     check('重さ　路線100本でもタブの描画は0.5秒以内', perf.fleet < 500 && perf.routes < 500 && perf.company < 500,
       `機材 ${perf.fleet}ms・航路 ${perf.routes}ms・会社 ${perf.company}ms`);
 
+    /* はじめての1年（2026-11-30）。できごとを入れ替えたら、5通り中1〜2回が運で赤字になっていた。
+       選ぶ札は全部「断る」（いちばん厳しい遊び方）で、案内どおりの形を1年まわす */
+    const tut = [];
+    for (const seed of [1, 3, 5, 8, 9]) {
+      tut.push(await page.evaluate(seed => {
+        let sd = seed * 7919; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
+        window.showTutorialBrief = () => {};
+        window.showEventCard = ev => { if (ev.options) ev.options[ev.options.length - 1].run(); else if (ev.run) ev.run(); };
+        startTutorial(); document.querySelectorAll('.event-modal').forEach(e => e.remove());
+        state.selectedBase = TUTORIAL.base; startGame(); state.cash = TUTORIAL.cash;
+        buyPlaneById(TUTORIAL.plane); state.fleetSetup = null; const pl = state.planes[0];
+        TUTORIAL.routes.forEach((rt, i) => {
+          state.draft = { stops: [rt.to], park: state.base, frequency: rt.days.length, fare: '普通', timeBand: DEP_SLOTS[2 + i * 4].k,
+            season: 'all', days: rt.days, trips: 1, planeId: null, pick: null };
+          createRoute(); assignRoute(pl.id, state.routes[state.routes.length - 1].id); });
+        try { tutFillRest(); } catch (e) {}
+        state.tutorial.done = true;
+        let res = null; for (let w = 0; w < 60 && !res; w++) { invalidateInf(); settleWeek(); maybeEvent(); res = checkTutorial(); }
+        return res ? Math.round(res.sum / 1e5) / 10 : null;
+      }, seed));
+    }
+    check('案内　はじめての1年は、運が悪くてもクリアできる（全部断る・5通り）', tut.every(x => x != null && x > 0),
+      tut.map(x => (x == null ? '判定なし' : (x > 0 ? '+' : '') + x + 'M')).join(' / '));
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }

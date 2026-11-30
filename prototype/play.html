@@ -7088,7 +7088,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const c=evCtx();if(!c.rows.length)return null;
       const recent=state.evRecent||[];
       const ok=[];
+      /* 2026-11-30：「はじめての1年」では悪い札（燃料高・臨時整備・欠航の振替）を出さない。
+         できごと無しなら5通りとも黒字（+9〜30M）なのに、悪い札が混ざると運の悪い年に赤字で落ちた（5回中1〜2回）。
+         前の札は平均で年2,000万円ほどの臨時収入になっていて、それが余裕になっていた。
+         仕組みを覚える場で「運で落ちる」のは避け、良いことも起きる、を見せる */
+      const TUT_BAD=new Set(['fuel','maint','wxcare']);
       EVENT_DEFS.forEach(d=>{
+        if(isTutorial()&&TUT_BAD.has(d.id))return;
         if(recent.some(e=>e.id===d.id&&state.week-e.week<EV_GAP))return;
         let t=null;try{t=d.when(c);}catch(e){t=null;}
         if(t)ok.push({d,t});
@@ -7097,7 +7103,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       let pick=null;
       if(fest&&Math.random()<0.85)pick=fest;
       else{
-        if(Math.random()>=0.33)return null;
+        if(Math.random()>=(isTutorial()?0.45:0.33))return null;   /* はじめての1年は少し多め（良い札だけなので） */
         const pool=ok.filter(o=>o.d.w>0),tot=pool.reduce((s,o)=>s+o.d.w,0);if(!tot)return null;
         let r=Math.random()*tot;pick=pool.find(o=>(r-=o.d.w)<0)||pool[pool.length-1];
       }
