@@ -825,6 +825,17 @@ const SCAN = () => {
       `${tips.seat || '出ない'} → 2度目 ${tips.again || 'なし'}`);
     check('案内　はじめての1年の最中は札を出さない', tips.inTut === null, tips.inTut || '');
 
+    /* 外泊の重さ（2026-11-30）。企画書：小型機の外泊が日利の1〜2割を食う。直す前は4.5%だった */
+    const night = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '仙台'; startGame(); state.difficulty = 'normal'; state.cash = 1e11; state.weather = null;
+      const pl = { type: 'Q400', density: 'std', service: 'std', id: 'n' }, all = [0, 1, 2, 3, 4, 5, 6];
+      const r = { id: 'n', from: '仙台', stops: ['高知'], park: '仙台', frequency: 7, fare: '普通', timeBand: DEP_SLOTS[2].k, days: all, trips: 1, season: 'all', matWeeks: 16 };
+      const home = weeklyEstimate(r, pl).net;
+      const diff = (nightCost(pl, '高知') - nightCost(pl, '仙台')) * 7;
+      return Math.round(diff / (home + nightCost(pl, '仙台') * 7) * 100);
+    });
+    check('拠点　小型機の外泊は、本社に帰す場合の利益の1〜2割を食う', night >= 10 && night <= 20, `Q400 仙台⇄高知：外泊で利益の${night}%`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }

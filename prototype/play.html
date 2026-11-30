@@ -4026,7 +4026,13 @@
     function landingFee(airport,model){return Math.round((model?.mtow||40)*LANDING_PER_TON*airportFeeRate(airport)*congestionMult(airport));}
     function isRemoteAirport(name){return airportFeeRate(name)<=0.6;}            /* 離島・小規模＝使用料が減免されている空港 */
     function nightRate(name){if(name===state.base)return 1;if(isSubBase(name))return 2;
-      for(const c in (state.alliances||{}))if(state.alliances[c]==='member'&&(carrierHub[c]||[]).indexOf(name)>=0)return 2;/* 仲間の拠点は第2拠点あつかい */if(name==='羽田')return 10;if(['伊丹','福岡','新千歳','那覇','中部','関西','成田'].includes(name))return 6;const spec=airportSpecs[name]||'';return /3,000|3,500|4,000/.test(spec)?5:4;}
+      for(const c in (state.alliances||{}))if(state.alliances[c]==='member'&&(carrierHub[c]||[]).indexOf(name)>=0)return 2;/* 仲間の拠点は第2拠点あつかい */
+      /* 2026-11-30：本社・拠点以外は3倍（AWAY_NIGHT_MULT）。企画書の目安は「小型機の外泊が日利の1〜2割を食う」。
+         測ると、Q400が高知で外泊しても週45万円＝路線の利益の4.5%で、高知泊と仙台泊の利益がほぼ同じだった。
+         「機は夜、拠点へ帰したくなる」が数字に出ていなかった。乗員のホテルと日当・出先の整備・駐機料を合わせた水準 */
+      const away=r=>r*AWAY_NIGHT_MULT;
+      if(name==='羽田')return away(10);if(['伊丹','福岡','新千歳','那覇','中部','関西','成田'].includes(name))return away(6);const spec=airportSpecs[name]||'';return away(/3,000|3,500|4,000/.test(spec)?5:4);}
+    const AWAY_NIGHT_MULT=3;
     const NIGHTLY_HANGAR=20000; // 夜間格納の基準額（rate=1・opFactor=1のとき）
     function nightCost(plane,name){const baseMult=(name===state.base)?companyMods().baseNightMult:1;
       return Math.round(NIGHTLY_HANGAR*(aircraftCatalog[plane?.type]?.opFactor||1)*nightRate(name)*baseMult);}
