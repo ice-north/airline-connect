@@ -299,7 +299,7 @@ const SCAN = () => {
       const picks = [...document.querySelectorAll('#wide .md-pick .md-item')];
       const out = { n: picks.length, inSide: document.querySelectorAll('#panel .md-pick').length, bodies: [] };
       /* 7つとも押して、右の欄が切り替わり、はみ出さないか（ホテル・業務提携は 2026-11-30 に足した） */
-      ['ad', 'route', 'bank', 'stock', 'own', 'hotel', 'deal'].forEach(k => {
+      ['ad', 'route', 'bank', 'stock', 'own', 'intl', 'hotel', 'deal'].forEach(k => {
         const b = document.querySelector(`#wide .md-pick [data-k="${k}"]`);
         if (!b) { out.bodies.push(k + ':札がない'); return; }
         b.click();
@@ -311,7 +311,7 @@ const SCAN = () => {
       });
       return out;
     });
-    check('企画タブ　選択肢は地図の下にある', promo.n === 7 && promo.inSide === 0,
+    check('企画タブ　選択肢は地図の下にある', promo.n === 8 && promo.inSide === 0,
       '下に' + promo.n + '個・右に' + promo.inSide + '個');
     check('企画タブ　押すと右の欄に中身が出る', promo.bodies.every(x => x.includes('✓')),
       promo.bodies.join(' / '));
@@ -909,6 +909,33 @@ const SCAN = () => {
     });
     check('地図　奪い合いは赤、奪い取った区間は金、選んだ空港から近くの空白へ点線', mapv.war === 1 && mapv.won === 1 && mapv.blank > 0 && mapv.blank <= 12,
       `奪い合い ${mapv.war}・奪取 ${mapv.won}・空白 ${mapv.blank}`);
+
+    /* 国際線（2026-12-01） */
+    const intl = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'easy'; state.cash = 1e12; window.showEventCard = () => {};
+      leasePlaneById('Q400'); leasePlaneById('A320'); state.fleetSetup = null;
+      const q = state.planes[0], a = state.planes[1];
+      const noBranch = (startIntlRoute('ソウル', '福岡', a.id), intlRouteCount());
+      openIntlBranch('ソウル'); openIntlBranch('ホノルル');
+      const notS = (startIntlRoute('ソウル', '仙台', a.id), intlRouteCount());
+      const small = (startIntlRoute('ソウル', '福岡', q.id), intlRouteCount());
+      const far = (startIntlRoute('ホノルル', '福岡', a.id), intlRouteCount());
+      const self0 = carrierScores()['自社'];
+      startIntlRoute('ソウル', '福岡', a.id); const ok = intlRouteCount();
+      const self1 = carrierScores()['自社'];
+      state.routes.push({ id: 'dom', from: '福岡', stops: ['対馬'], park: '福岡', frequency: 7, fare: '普通', timeBand: DEP_SLOTS[2].k, days: [0,1,2,3,4,5,6], trips: 1, season: 'all', matWeeks: 0 });
+      assignRoute(a.id, 'dom'); const blocked = !state.routes.find(r => r.id === 'dom').aircraftId;
+      const aw0 = intlAware('ソウル');
+      for (let w = 0; w < 4; w++) { invalidateInf(); settleWeek(); }
+      return { noBranch, notS, small, far, ok, self0, self1, blocked, aw0, aw1: intlAware('ソウル'), rep: state.lastWeekReport.intl };
+    });
+    check('国際線　支店・Sランクの空港・150席以上・航続距離がそろわないと就航できない',
+      intl.noBranch === 0 && intl.notS === 0 && intl.small === 0 && intl.far === 0 && intl.ok === 1,
+      `支店なし${intl.noBranch}・Sでない${intl.notS}・小型機${intl.small}・航続不足${intl.far} → そろえて${intl.ok}`);
+    check('国際線　国内の順位表には数えず、決算に出て、現地の知名度が育つ',
+      intl.self0 === intl.self1 && intl.rep !== undefined && intl.rep !== 0 && intl.aw1 > intl.aw0,
+      `自社の点数 ${intl.self0}→${intl.self1}・決算 ${Math.round((intl.rep || 0) / 1e6)}M・知名度 ${intl.aw0}→${intl.aw1}`);
+    check('国際線　国際線の機体は国内線に載せられない', intl.blocked, '');
 
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
