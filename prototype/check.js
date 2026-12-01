@@ -899,6 +899,17 @@ const SCAN = () => {
     check('節目　届いた週に1度だけ祝う（帯は閉じなくていい）', book.ms.filter(x => x === 'r10').length === 1 && book.banner,
       `届いた節目 ${book.ms.join(',')}`);
 
+    /* 地図で戦況と空白（2026-12-01） */
+    const mapv = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '新千歳'; startGame(); state.cash = 1e11;
+      state.trunkWar = { [key('新千歳', '羽田')]: { fare: 1, pain: {}, cuts: {}, won: 5, share: 1 }, [key('新千歳', '福岡')]: { fare: 0.7, pain: {}, cuts: {}, share: 0.15 } };
+      state.panelView = 'airport'; state.selected = '旭川'; render();
+      const r = { war: document.querySelectorAll('.war-leg').length, won: document.querySelectorAll('.won-leg').length, blank: document.querySelectorAll('.blank-leg').length };
+      state.trunkWar = {}; return r;
+    });
+    check('地図　奪い合いは赤、奪い取った区間は金、選んだ空港から近くの空白へ点線', mapv.war === 1 && mapv.won === 1 && mapv.blank > 0 && mapv.blank <= 12,
+      `奪い合い ${mapv.war}・奪取 ${mapv.won}・空白 ${mapv.blank}`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }

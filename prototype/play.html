@@ -25,6 +25,11 @@
       min-width:32px;min-height:32px;padding:0 6px;margin:-6px -4px -6px 2px}
     .chip-arrow{color:var(--muted);font-size:14px}
     .route-row .kind{display:inline-block;padding:1px 7px;border-radius:10px;font-size:14px;margin-right:6px;background:#ffffff1c;color:#dff8fc;vertical-align:middle}
+    .blank-leg,.war-leg,.won-leg{position:absolute;transform-origin:0 50%;pointer-events:none;z-index:2}
+    .blank-leg{height:0;border-top:2px dotted #2a9fd6aa}
+    .war-leg{height:0;border-top:4px dashed #e8433a;z-index:4;animation:warPulse 1.1s ease-in-out infinite}
+    .won-leg{height:5px;background:linear-gradient(90deg,#ffe27a,#d9a21b);box-shadow:0 0 8px #ffd23d;border-radius:3px;z-index:4}
+    @keyframes warPulse{0%,100%{opacity:1}50%{opacity:.35}}
     .multi-leg{position:absolute;height:2px;transform-origin:0 50%;background:linear-gradient(90deg,var(--cyan),#7286ff);box-shadow:0 0 8px var(--cyan);z-index:3}
     #mainTiles{overflow:visible;will-change:transform;backface-visibility:hidden}
     /* タイル整備範囲外（外洋）を海色で埋めてシームレスに見せる */
@@ -6024,6 +6029,21 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       {const legend=document.querySelector('.route-legend');if(legend){const cs=[...new Set(selRivals.map(r=>r.carrier))];legend.innerHTML=cs.length?cs.map(c=>`<span style="color:${rivals[c].color}"><i style="border-color:${rivals[c].color}"></i>${c}</span>`).join(''):'<span style="color:#405964">空港をクリックすると乗り入れ他社を表示</span>';}}
       // 商圏（集客圏）の円：選択空港＋65km圏で競合する空港を重ねて描き、奪い合いを可視化
       if(state.selected&&state.panelView==='airport'&&geo[state.selected]){const sel=state.selected,group=[sel,...Object.keys(airports).filter(a=>a!==sel&&geo[a]&&distanceKm(sel,a)<65)];group.forEach(a=>{const rad=catchmentRadius(a),mpp=156543.034*Math.cos(geo[a][0]*Math.PI/180)/Math.pow(2,mainView.z),pxr=(rad*1000)/mpp,p=point(mapEl,a,mainView,MR),circle=document.createElement('div');circle.className='catchment'+(a===sel?' me':'');circle.title=`${a} 集客圏 半径約${rad}km`;circle.style.cssText=`left:${p.x}px;top:${p.y}px;width:${pxr*2}px;height:${pxr*2}px`;rhold.appendChild(circle);});}
+      /* ── 2026-12-01：地図で戦況と空白を見せる ──
+         ・空港の画面でその空港を選んでいるとき、どの会社も飛んでいない近くの行き先へ薄い点線（最大12）。
+           黒字かどうかは出さない（2026-10-26 に「おすすめが正解を出していた」として外した経緯）。
+           企画書「空白は本当に空いて見せる」
+         ・幹線の奪い合い：戦っている区間は赤い点線が点滅、奪い取った区間は金色 */
+      const seg=(f,t,cls,title)=>{const a=point(mapEl,f,mainView,MR),b=point(mapEl,t,mainView,MR),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;
+        const el=document.createElement('i');el.className=cls;if(title)el.title=title;el.style.cssText=`left:${a.x}px;top:${a.y}px;width:${len}px;transform:rotate(${ang}deg)`;rhold.appendChild(el);};
+      if(state.selected&&state.panelView==='airport'&&!drawMode&&geo[state.selected]&&state.base){
+        const sel=state.selected,mine=new Set();state.routes.filter(r=>r.aircraftId).forEach(r=>routeLegs(r).forEach(([f,t])=>{if(f===sel)mine.add(t);if(t===sel)mine.add(f);}));
+        Object.keys(airports).filter(d=>d!==sel&&geo[d]&&!mine.has(d)&&!routeCompetitors(sel,d).length&&distanceKm(sel,d)<=900)
+          .sort((x,y)=>distanceKm(sel,x)-distanceKm(sel,y)).slice(0,12)
+          .forEach(d=>seg(sel,d,'blank-leg',`${sel}—${d}：どの会社も飛んでいない`));
+      }
+      Object.keys(state.trunkWar||{}).forEach(k=>{const w=state.trunkWar[k],[f,t]=k.split('-');if(!geo[f]||!geo[t])return;
+        seg(f,t,w.won?'won-leg':'war-leg',w.won?`${f}—${t}：奪い取った区間`:`${f}—${t}：大手と奪い合い中（取り分${Math.round((w.share||0)*100)}%）`);});
       state.routes.forEach(r=>{const legs=routeLegs(r);legs.forEach(([f,t])=>{const a=point(mapEl,f,mainView,MR),b=point(mapEl,t,mainView,MR),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;const line=document.createElement('i');line.className='multi-leg';line.style.opacity=flying(r)?'1':r.aircraftId?'.4':'.28';line.style.cssText+=`left:${a.x}px;top:${a.y}px;width:${len}px;transform:rotate(${ang}deg)`;rhold.appendChild(line)});});
       if(drawMode&&state.draft.stops.length){const home=state.draft.park||state.base,path=[home,...state.draft.stops,home];for(let i=0;i<path.length-1;i++){if(path[i]===path[i+1])continue;const a=point(mapEl,path[i],mainView,MR),b=point(mapEl,path[i+1],mainView,MR),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;const line=document.createElement('i');line.className='draft-leg';line.style.cssText=`left:${a.x}px;top:${a.y}px;width:${len}px;transform:rotate(${ang}deg)`;rhold.appendChild(line);}}
       if(rhold.innerHTML!==rhost.innerHTML){rhost.innerHTML='';while(rhold.firstChild)rhost.appendChild(rhold.firstChild);}
