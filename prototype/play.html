@@ -455,6 +455,19 @@
     .tr-svg.off{opacity:.7}
     .cc-trophy{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,#fff6d0,#fff);text-align:left}
     .cc-trophy p{margin:0;font-size:14px}.cc-trophy small{font-size:14px;color:var(--muted)}
+    .celebrate{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;pointer-events:none;animation:celIn .35s ease-out}
+    .celebrate span{background:linear-gradient(90deg,#fff3c4,#fff);border:2px solid #ffd23d;border-radius:999px;padding:8px 16px;font-weight:700;color:#7a5a06;font-size:14px;box-shadow:0 6px 18px #0002;white-space:nowrap}
+    .celebrate i{font-style:normal;margin-right:6px}.celebrate.out{opacity:0;transition:opacity .5s}
+    @keyframes celIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+    .yb-chart{width:100%;height:70px;background:#f6fbfe;border-radius:10px}
+    .yb-axis{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin:2px 2px 8px}
+    .yb-year{border:1.5px solid #e1ecf2;border-radius:12px;padding:8px 10px;margin:6px 0;background:#fff}
+    .yb-year.now{border-color:#bfe0f2;background:#f7fcff}
+    .yb-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}.yb-head span{color:#1f7a3d;font-weight:600}
+    .yb-year small{display:block;font-size:14px;color:var(--muted);margin:2px 0 4px}
+    .yb-year ul{margin:0;padding:0;list-style:none}.yb-year li{font-size:14px;padding:2px 0;display:flex;gap:6px}
+    .yb-year li i{font-style:normal}.yb-year li em{margin-left:auto;font-style:normal;color:var(--muted)}
+    .yb-quiet{font-size:14px;color:var(--muted);margin:0}
     .tip-card p{text-align:left;line-height:1.6}
     .deal-card{margin:8px 0;padding:10px 12px;border:1.5px solid #d8e9f2;border-radius:12px;background:#fff}
     .deal-card.on{background:#f3fbf4;border-color:#bfe3c6}
@@ -2869,6 +2882,7 @@
       if(state.cash<cost)return notice(`第${n}拠点の開設費 ${yen(cost)} が不足しています。`);
       state.cash-=cost;
       if(!state.secondBase)state.secondBase=name;else state.moreBases=(state.moreBases||[]).concat([name]);
+      logEvent('🏢',`${name}に第${n}拠点`);
       invalidateInf();notice(`${name} を第${n}拠点に開設。夜間格納費が ×2 に下がり、ここ発着の路線を組めます。`);sfx.launch();radio('base');render();}
     function secondBaseHtml(name){
       if(name===state.base)return '';
@@ -2884,7 +2898,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -4745,6 +4759,7 @@
             const want=needSeats*(byC0[c]/bigF)/seatsOf(c);
             const n=Math.round(Math.max(byC0[c]*WAR_BOOST,Math.min(byC0[c],want))),ck=c+'|'+k;
             state.rivalCut[ck]=(state.rivalCut[ck]||0)-n;state.trunkWar[k].cuts[c]=-n;up.push(`${c}+${n}`);});
+          logEvent('⚔',`${a}—${b} 線で大手と奪い合い`);
           news.push(`⚔ ${a}—${b} 線で自社の取り分が${Math.round(sp*100)}%に。大手が受けて立ちます${up.length?`（対抗増便 ${up.join('・')}便/日）`:''}`);
           invalidateInf();}
         const war=state.trunkWar[k];
@@ -4757,7 +4772,7 @@
             const ids=new Set(state.routes.filter(r=>flying(r)&&routeLegs(r).some(([f,t])=>key(f,t)===k)).map(r=>r.aircraftId));
             const add=state.planes.filter(p=>ids.has(p.id)).reduce((s2,p)=>s2+cabinConfig(p).effSeats,0);
             state.seatBonus=(state.seatBonus||0)+add;war.seatBonus=add;
-            news.push(`🏆 ${a}—${b} 線を奪い取りました！ 大手はもう飛んでいません。座席の枠 +${add}席`);}
+            news.push(`🏆 ${a}—${b} 線を奪い取りました！ 大手はもう飛んでいません。座席の枠 +${add}席`);logEvent('🏆',`${a}—${b} 線を奪い取った`);}
           war.fare=1;return;}
         /* 一度始まった戦いは、自社の取り分が WAR_KEEP を割るまで続く。
            12%の線だけで出入りすると、取り分が11〜13%を行き来して大手が下げては戻すを繰り返し、膠着した */
@@ -6355,6 +6370,58 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        now:()=>{const r=ranking();return `いま ${r.selfRank}位 / ${r.n}社（シェア ${r.selfShare}%）`;},
        done:()=>ranking().selfRank===1}
     ];
+    /* ── 2026-12-01：会社の年鑑と、節目の祝い ──
+       > 面白くなりそうな点の 4（節目の演出）・5（会社の年鑑）
+       15〜30年遊ぶので、終わったときに「自分の会社の歴史」が読めるようにする。
+       出来事は logEvent で今年の欄に積み、年度末（第52週）に1年ぶんのまとめと一緒に yearbook へ移す。
+       週の記録（history）は52週しか残さないので、年のまとめは別に持つ。
+       節目は札（モーダル）にしない。札は1年に約25枚出ていて多すぎたので、閉じなくていい帯を数秒出す。 */
+    function logEvent(ic,text){if(isTutorial())return;(state.yearEvents=state.yearEvents||[]).push({w:state.week,ic,t:text});}
+    const MILESTONES=[
+      {id:'r10',ic:'🛫',t:'路線10本',f:()=>flyingRouteCount()>=10},{id:'r30',ic:'🛫',t:'路線30本',f:()=>flyingRouteCount()>=30},
+      {id:'r50',ic:'🛫',t:'路線50本',f:()=>flyingRouteCount()>=50},{id:'r100',ic:'🛫',t:'路線100本',f:()=>flyingRouteCount()>=100},
+      {id:'p10',ic:'✈',t:'機体10機',f:()=>state.planes.length>=10},{id:'p30',ic:'✈',t:'機体30機',f:()=>state.planes.length>=30},{id:'p50',ic:'✈',t:'機体50機',f:()=>state.planes.length>=50},
+      {id:'a20',ic:'🗾',t:'20空港に就航',f:()=>servedAirports()>=20},{id:'a40',ic:'🗾',t:'40空港に就航',f:()=>servedAirports()>=40},{id:'a60',ic:'🗾',t:'60空港に就航',f:()=>servedAirports()>=60},
+      {id:'x1',ic:'👥',t:'乗客100万人',f:()=>(state.paxTotal||0)>=1e6},{id:'x10',ic:'👥',t:'乗客1,000万人',f:()=>(state.paxTotal||0)>=1e7},{id:'x100',ic:'👥',t:'乗客1億人',f:()=>(state.paxTotal||0)>=1e8},
+      {id:'top3',ic:'🥉',t:'初めて全国トップ3に',f:()=>state.week%4===0&&ranking().selfRank<=3},{id:'top2',ic:'🥈',t:'全国2位に',f:()=>state.week%4===0&&ranking().selfRank<=2},
+      {id:'intl',ic:'🌏',t:'初めての国際線',f:()=>typeof intlRouteCount==='function'&&intlRouteCount()>0}
+    ];
+    function flyingRouteCount(){return state.routes.filter(r=>r.aircraftId).length;}
+    /* 週の決算の中で呼ぶ。新しく届いた節目を返す（画面の祝いは advanceWeek の側で出す） */
+    function checkMilestones(){
+      if(isTutorial())return [];
+      const got=state.milestones||(state.milestones={}),out=[];
+      MILESTONES.forEach(m=>{if(got[m.id])return;let ok=false;try{ok=m.f();}catch(e){}
+        if(ok){got[m.id]=state.week;out.push(m);logEvent(m.ic,m.t);}});
+      return out;
+    }
+    function celebrate(list){
+      if(!list||!list.length)return;
+      const old=byId('celebrate');if(old)old.remove();
+      const el=document.createElement('div');el.id='celebrate';el.className='celebrate';
+      el.innerHTML=list.map(m=>`<span><i>${m.ic}</i>${m.t}！</span>`).join('');
+      document.body.appendChild(el);sfx.chime();
+      setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),600);},4200);
+    }
+    /* 年度末：1年ぶんのまとめを yearbook へ */
+    function closeYear(fy){
+      const y=state.yAcc||{revenue:0,net:0,pax:0},r=ranking();
+      (state.yearbook=state.yearbook||[]).push({fy,share:r.selfShare,rank:r.selfRank,n:r.n,revenue:Math.round(y.revenue),net:Math.round(y.net),pax:Math.round(y.pax),
+        planes:state.planes.length,routes:flyingRouteCount(),cash:Math.round(state.cash),events:(state.yearEvents||[]).slice(0,30)});
+      state.yearEvents=[];state.yAcc={revenue:0,net:0,pax:0};
+    }
+    function yearbookHtml(){
+      const book=(state.yearbook||[]).slice(),cur={fy:fiscalYear(),share:ranking().selfShare,rank:ranking().selfRank,events:state.yearEvents||[],now:true,
+        revenue:(state.yAcc||{}).revenue||0,net:(state.yAcc||{}).net||0,planes:state.planes.length,routes:flyingRouteCount()};
+      const pts=book.map(b=>b.share).concat([cur.share]);
+      const mx=Math.max(1,...pts)*1.15,W=300,H=70,step=pts.length>1?W/(pts.length-1):W;
+      const line=pts.map((v,i)=>`${Math.round(i*step)},${Math.round(H-v/mx*(H-8)-4)}`).join(' ');
+      const chart=pts.length>1?`<svg class="yb-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="シェアの推移"><polyline points="${line}" fill="none" stroke="#1f9fe0" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="yb-axis"><span>1年目</span><span>シェア 最大${mx.toFixed(1)}%</span><span>${cur.fy}年目</span></div>`:'';
+      const card=b=>`<div class="yb-year${b.now?' now':''}"><div class="yb-head"><b>${b.fy}年目${b.now?'（ここまで）':''}</b><span>シェア ${b.share}%・${b.rank}位</span></div>`
+        +`<small>売上 ${yen(b.revenue)}・純益 ${b.net>=0?'+':'−'}${yen(Math.abs(b.net))}・機体${b.planes}・路線${b.routes}</small>`
+        +(b.events&&b.events.length?`<ul>${b.events.map(e=>`<li><i>${e.ic}</i>${e.t}<em>${calendarOf(e.w).month}</em></li>`).join('')}</ul>`:'<p class="yb-quiet">大きな出来事はありませんでした</p>')+`</div>`;
+      return `<p class="dev-note">📖 1年ごとのシェアと出来事。年度末（3月）に1年ぶんが綴じられます。</p>${chart}`+card(cur)+book.slice().reverse().map(card).join('');
+    }
     /* ── 2026-12-01：日本一のトロフィー（金・銀・銅の飛行機） ──
        > それぞれをクリアすると、金銀銅の飛行機トロフィーが手に入るようにするのはどうでしょう
        イージー＝銅・ふつう＝銀・むずかしい＝金。1回のゲームではなく「あなたの記録」なので、
@@ -6438,8 +6505,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       let ok=false;try{ok=ch.done();}catch(e){ok=false;}
       if(!ok)return null;
       (state.clearLog=state.clearLog||[]).push({n:ch.n,week:state.week});
+      logEvent(ch.ic||'🎉',`${ch.n} クリア`);
       state.cleared.push(ch.n);state.chapter++;
-      if(state.chapter>=chapters.length){state.won=true;state._trophy=awardTrophy();}
+      if(state.chapter>=chapters.length){state.won=true;state._trophy=awardTrophy();
+        logEvent('👑','日本一');if(state._trophy&&state._trophy.fresh)logEvent('🏆',`${state._trophy.t.n}の飛行機トロフィー`);}
       return ch;
     }
     /* いまのペースが何を意味するか。「停滞している」のか「積み上がる途中」なのかを見せる。
@@ -8320,7 +8389,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         if(cur==='member')return notice(`${c} はもう仲間です。`);
         const why=memberBlockedWhy(c);if(why)return notice(why+'。');
         const cost=memberCost(c);if(state.cash<cost)return notice(`${c} を仲間にするには ${yen(cost)} 必要です。`);
-        state.cash-=cost;state.alliances[c]='member';state.lastMergeWeek=state.week;
+        state.cash-=cost;state.alliances[c]='member';state.lastMergeWeek=state.week;logEvent('🤝',`${c}を仲間に`);
         /* 2026-10-28：持っていた株は会社ごと自分のものになるので、ここで消す（払い戻しはしない） */
         const had=carrierUnits(c);settleCarrierShares(c,'member');
         notice(`${c} が仲間になりました！毎週の収入とお客さんが自社に加わります。`
@@ -9014,7 +9083,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(!state.routes.some(r=>flying(r)&&routePath(r).includes(city)))return notice(`${city}に自社便が飛んでいません。`);
       if(state.cash<HOTEL.cost)return notice(`建設費 ${yen(HOTEL.cost)} が不足しています。`);
       state.cash-=HOTEL.cost;if(!state.hotels)state.hotels={};
-      state.hotels[city]={week:state.week,paid:HOTEL.cost};
+      state.hotels[city]={week:state.week,paid:HOTEL.cost};logEvent('🏨',`${city}にホテル開業`);
       sfx.launch();notice(`${city}に自社ホテル（${HOTEL.rooms}室）を開業しました。`);invalidateInf();render();
     }
     function sellHotel(city){
@@ -9084,7 +9153,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(kind==='town'){const r=routeById(target);if(!r||!townEligible(r))return notice('就航支援は、地方・小規模の空港を含む路線が対象です。');}
       const d={id:'d'+Date.now()+Math.floor(Math.random()*1000),kind,target:target||'*',start:state.week,end:state.week+k.weeks};
       if(kind==='rail')d.fee=railFeeAt(target);
-      if(!state.deals)state.deals=[];state.deals.push(d);
+      if(!state.deals)state.deals=[];state.deals.push(d);logEvent(k.ic,`${k.n.replace(/（.*）/,'')}と提携`);
       sfx.launch();notice(`${k.ic} ${k.n}と契約しました（${Math.round(k.weeks/52*10)/10}年）。`);invalidateInf();render();
     }
     function cancelDeal(id){
@@ -9267,6 +9336,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         {k:'fleet',ic:'✈', label:'保有機材',    sub:`${state.planes.length}機・就航便と時刻`,body:()=>fleet},
         /* 2026-10-27：「🤝 提携・買収」はここから外し、企画タブの〔📈 証券〕へ移した。
            ここに残すと入口が2つになる。会社タブに残るのは**読む情報**だけ。 */
+        {k:'book', ic:'📖',label:'会社の年鑑',  sub:`${(state.yearbook||[]).length+1}年ぶん・出来事${(state.yearEvents||[]).length}`,body:()=>yearbookHtml()},
         {k:'world',ic:'🛫',label:'他社の動き',  sub:'社風と最近の出来事',body:()=>rivalWorldHtml()},
         {k:'res',  ic:'🔬',label:'調査部門',    sub:'見込みの精度',body:()=>researchHtml()},
         {k:'assets',ic:'🛠',label:'導入済みの設備',sub:`機材${state.equipment.length}・施設${state.facilities.length}`,
@@ -10476,7 +10546,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         {const b2=byId('advanceWeekBtn');if(b2){b2.disabled=false;b2.textContent=WEEK_BTN_LABEL;}}
         saveGame();
         maybeGameOver();
-        if(!state.gameOver)setTimeout(maybeTip,60);   /* 2026-11-30：決算やできごとの札が出ていなければ、はじめての場面を1枚 */
+        if(!state.gameOver)setTimeout(maybeTip,60);
+        if(state._newMilestones&&state._newMilestones.length){celebrate(state._newMilestones);state._newMilestones=null;}   /* 2026-11-30：決算やできごとの札が出ていなければ、はじめての場面を1枚 */
       },900);
     }
     /* ── 2026-10-16：四半期の収支レポート ──
@@ -10587,7 +10658,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...tickAirportDev(),...checkPromotions(),...trunkWarTurn(),...dw.news];
       const fareMoved=applyFarePolicy(true);   /* 搭乗率連動のときだけ、毎週すこし動かす */
       if(fareMoved)devNews.push(`💴 来週の需要予報から ${fareMoved}路線の運賃を決めました`);
-      const w=state.week;state.week++;const depr=totalDepreciation();
+      const w=state.week;
+      /* 2026-12-01：年鑑のための年の積み上げ・乗客の累計・節目 */
+      state.paxTotal=(state.paxTotal||0)+passengers;
+      {const y=state.yAcc||(state.yAcc={revenue:0,net:0,pax:0});y.revenue+=revenue;y.net+=net;y.pax+=passengers;}
+      state._newMilestones=checkMilestones();
+      if(weekOfYear(w)===52)closeYear(fiscalYear(w));
+      state.week++;const depr=totalDepreciation();
       /* 2026-10-28：株価は週が変わるときに動かす。
          いま見ている値段で買った直後に数字が変わるのを避ける */
       moveStockPrices();

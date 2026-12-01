@@ -880,6 +880,25 @@ const SCAN = () => {
     check('トロフィー　セーブを消しても残り、タイトルの棚に出る（はじめての1年では出ない）',
       tro.kept && tro.inTut === null && tro.shelf.cells === 3 && tro.shelf.on === 1, `棚 ${tro.shelf.on}/${tro.shelf.cells}`);
 
+    /* 年鑑と節目（2026-12-01） */
+    const book = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'easy'; state.cash = 1e11; window.showEventCard = () => {};
+      const all = [0, 1, 2, 3, 4, 5, 6];
+      for (let i = 0; i < 10; i++) { leasePlaneById('Q400'); const pl = state.planes[state.planes.length - 1];
+        state.routes.push({ id: 'yb' + i, from: '福岡', stops: [['宮古','対馬','奄美','種子島','福江','屋久島','石垣','徳之島','壱岐','天草'][i] || '宮古'], park: '福岡',
+          frequency: 7, fare: '普通', timeBand: DEP_SLOTS[i % 16].k, days: all, trips: 1, season: 'all', matWeeks: 16, aircraftId: pl.id }); }
+      state.fleetSetup = null; openSecondBase('那覇');
+      let ms = [];
+      for (let w = 0; w < 53; w++) { invalidateInf(); settleWeek(); if (state._newMilestones) ms = ms.concat(state._newMilestones.map(m => m.id)); }
+      celebrate([{ ic: '🛫', t: '路線10本' }]); const banner = !!document.getElementById('celebrate');
+      const b0 = state.yearbook[0] || {};
+      return { books: state.yearbook.length, ev: (b0.events || []).map(e => e.t), ms, banner, pax: state.paxTotal };
+    });
+    check('年鑑　年度末に1年ぶんが綴じられ、出来事が残る', book.books === 1 && book.ev.some(t => /拠点/.test(t)) && book.ev.some(t => /路線10本/.test(t)),
+      `${book.books}冊・出来事 ${book.ev.join('・')}`);
+    check('節目　届いた週に1度だけ祝う（帯は閉じなくていい）', book.ms.filter(x => x === 'r10').length === 1 && book.banner,
+      `届いた節目 ${book.ms.join(',')}`);
+
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }
