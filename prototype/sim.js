@@ -36,7 +36,9 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
  window.showEventCard=ev=>{if(ev.options)ev.options[ev.options.length-1].run();else if(ev.run)ev.run();};
  window.showChapterClear=()=>{};window.showQuarterReport=()=>{state.pendingQuarter=null};window.notice=()=>{};window.radio=()=>{};
  const all=[0,1,2,3,4,5,6],SL=DEP_SLOTS.filter((_,i)=>i%2===0);const chap=[];let rank1=null;
- const TYPES=['Q400','ATR72','E175','A320','B738M'].filter(t=>aircraftCatalog[t]);
+ /* 2026-12-04：中古機（CRJ700・E170・E190・A320ceo・737-800）も選ぶ。新造機だけだとリース料が売上の2〜3割を食い、
+    むずかしいの結末が乱数しだい（買収できるかどうか）になっていた。上手な人は安い機体を使う */
+ const TYPES=['Q400','ATR72','E175','A320','B738M','CRJ7','E170','E190','A320C','B737','A321C'].filter(t=>aircraftCatalog[t]);
  const bases=()=>[state.base,...subBases()];
  const served=()=>{const s=new Set();state.routes.forEach(r=>{if(r.aircraftId)s.add([...new Set(routePath(r))].sort().join('|'));});return s;};
  const cand={};
@@ -52,7 +54,8 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
    let best=null;const sv=served();
    TYPES.forEach(t=>{const pl=probe(state.base,t);let s=0;
      bases().forEach(org=>{candOf(org,pl).filter(o=>!sv.has([org,o.x].sort().join('|'))).slice(0,4).forEach(o=>s+=o.n);});
-     const per=s/aircraftCatalog[t].seats;if(!best||per>best.per)best={t,per};});
+     /* 上位4路線の稼ぎ（1機あたり約2路線ぶん）からリース料を引いて、座席あたりで比べる */
+     const per=(s/2-leaseFeeOf(t))/aircraftCatalog[t].seats;if(!best||per>best.per)best={t,per};});
    bestType=best?best.t:'Q400';btW=state.week;return bestType;};
  const fill=(pl,org)=>{const sv=served();let added=0;
    for(const t of SL){let best=null;

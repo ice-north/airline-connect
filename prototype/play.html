@@ -460,6 +460,7 @@
     .tr-svg.off{opacity:.7}
     .cc-trophy{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,#fff6d0,#fff);text-align:left}
     .cc-trophy p{margin:0;font-size:14px}.cc-trophy small{font-size:14px;color:var(--muted)}
+    .ev-toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:flex-start;max-width:min(92vw,440px);background:#fff;border:2px solid #9cc7ff;border-radius:14px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px;cursor:pointer;transition:opacity .5s}.ev-toast.good{border-color:#8fd19e}.ev-toast.bad{border-color:#f3a3a3}.ev-toast i{font-style:normal;font-size:24px}.ev-toast b{display:block}.ev-toast small{color:var(--muted);line-height:1.4}.ev-toast.out{opacity:0}
     .celebrate{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;pointer-events:none;animation:celIn .35s ease-out}
     .celebrate span{background:linear-gradient(90deg,#fff3c4,#fff);border:2px solid #ffd23d;border-radius:999px;padding:8px 16px;font-weight:700;color:#7a5a06;font-size:14px;box-shadow:0 6px 18px #0002;white-space:nowrap}
     .celebrate i{font-style:normal;margin-right:6px}.celebrate.out{opacity:0;transition:opacity .5s}
@@ -4110,12 +4111,16 @@
     const BASE_TIERS=[
       /* 最初は SS 1.8/3.0・S 1.4/2.0・A 1.2/1.5・C 0.85/0.8。むずかしいで福岡（S）を本社にすると、
          本社経費が 1.05×1.4≒1.5倍になり、11年たっても伸びず資金が尽きかけた。一段ゆるめた */
-      {min:1000,k:'SS',label:'国内最大の空港',oh:1.5,night:2.5},
-      {min:400,k:'S',label:'国際拠点級',oh:1.2,night:1.5},
-      {min:150,k:'A',label:'主要空港',oh:1.1,night:1.25},
-      {min:50,k:'B',label:'地方拠点',oh:1.0,night:1.0},
-      {min:0,k:'C',label:'地方・小規模の空港',oh:0.9,night:0.8}
+      {min:1000,k:'SS',label:'国内最大の空港',oh:1.5,night:2.5,home:1.0},
+      {min:400,k:'S',label:'国際拠点級',oh:1.2,night:1.5,home:1.0},
+      {min:150,k:'A',label:'主要空港',oh:1.1,night:1.25,home:1.04},
+      {min:50,k:'B',label:'地方拠点',oh:1.0,night:1.0,home:1.08},
+      {min:0,k:'C',label:'地方・小規模の空港',oh:0.9,night:0.8,home:1.12}
     ];
+    /* 2026-12-04：本社の格がお金（経費・格納）にしか効かず、シェアには差が出なかった。
+       小さな空港の本社は「地元の会社」として選ばれやすい：本社に発着する区間の需要に home を掛ける。
+       大きな空港（S・SS）は大手の本丸なので上乗せなし。はじめての1年は掛けない */
+    function homeMult(from,to){if(!state.base||(from!==state.base&&to!==state.base))return 1;if(typeof isTutorial==='function'&&isTutorial())return 1;return baseTier().home||1;}
     /* 本社えらびの「開幕作戦の材料」。どれも開業の時点の姿で数える */
     let _bpCache={};
     function baseProfile(name){
@@ -4139,6 +4144,7 @@
         +row('地元の大手',p.home.length?p.home.join('・'):'なし',p.home.length?'本拠を守るので、満席が続くと対抗増便されやすい':'')
         +row('発着枠の空き',`${p.free}%`,p.free<20?'混んでいて、時間帯を選ぶ':'')
         +row('本社の費用',`経費 ×${t.oh}・夜間格納 ×${t.night}`,t.label+(t.oh>1?'。家賃も格納も高い':t.oh<1?'。安いが需要は小さい':''))
+        +row('地元の支持',t.home>1?`本社発着の需要 +${Math.round((t.home-1)*100)}%`:'上乗せなし',t.home>1?'地元の会社として選ばれやすい':'大手の本丸なので、地元びいきは効かない')
         +row('天候',p.wx)
         +`</div>`;
     }
@@ -5660,7 +5666,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const stopsN=routeStops(route).length;
         const circuitBonus=stopsN>=3?1.15:stopsN===2?1.10:1; /* 巡回は乗り継ぎ客を拾える */
         /* 運賃を除いた、この市場の素の大きさ（1日あたり） */
-        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to);
+        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to);
         /* ── 2026-11-29：同じ区間を飛ぶ自社の別路線と、客を分け合う ──
            それまでシェアは「この路線の便数 対 他社の便数」だけで出していて、
            同じ区間に別の路線を置くと、市場がまるごと1つずつ配られていた。
@@ -7356,6 +7362,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        需要を動かす札は eventMult を通して見込みにも決算にも同じ形で入る。
        選ぶ札には、比べられる数字を両方の選択肢に出す。 */
     const EV_GAP=8;                                   /* 同じ札は8週あけて出す */
+    /* 2026-12-04：1年に約25回ポップアップが出て、チャーター・スポンサーは年4回くり返していた。選ぶ札は半年あける */
+    const EV_GAP_ID={charter:26,sponsor:26};
     const evRev=x=>x.rev!=null?x.rev:Math.max(0,x.net||0);   /* 古いセーブの決算には rev が無い */
     const evSum=(rows,f)=>rows.reduce((s,x)=>s+(f(x)||0),0);
     const evNames=rows=>{const n=[...new Set(rows.map(x=>x.name))];return n.slice(0,2).join('・')+(n.length>2?` ほか${n.length-2}路線`:'');};
@@ -7532,7 +7540,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const TUT_BAD=new Set(['fuel','maint','wxcare']);
       EVENT_DEFS.forEach(d=>{
         if(isTutorial()&&TUT_BAD.has(d.id))return;
-        if(recent.some(e=>e.id===d.id&&state.week-e.week<EV_GAP))return;
+        if(recent.some(e=>e.id===d.id&&state.week-e.week<(EV_GAP_ID[d.id]||EV_GAP)))return;
         let t=null;try{t=d.when(c);}catch(e){t=null;}
         if(t)ok.push({d,t});
       });
@@ -7544,10 +7552,18 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const pool=ok.filter(o=>o.d.w>0),tot=pool.reduce((s,o)=>s+o.d.w,0);if(!tot)return null;
         let r=Math.random()*tot;pick=pool.find(o=>(r-=o.d.w)<0)||pool[pool.length-1];
       }
-      state.evRecent=recent.filter(e=>state.week-e.week<EV_GAP).concat([{id:pick.d.id,week:state.week}]);
-      return pick.d.build(pick.t,c);
+      state.evRecent=recent.filter(e=>state.week-e.week<(EV_GAP_ID[e.id]||EV_GAP)).concat([{id:pick.d.id,week:state.week}]);
+      const ev=pick.d.build(pick.t,c);if(ev)ev.kind=pick.d.id;return ev;
     }
-    function showEventCard(ev){const old=document.getElementById('eventModal');if(old)old.remove();const isChoice=!!ev.options;if(!isChoice&&ev.run)ev.run();const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='eventModal';wrap.innerHTML=`<div class="event-card ${ev.good===false?'bad':ev.good?'good':''}"><div class="event-ic">${ev.ic}</div><h3>${ev.title}</h3><p>${ev.desc}</p><div class="event-btns">${isChoice?ev.options.map((o,i)=>`<button class="${i?'alt':''}" data-opt="${i}">${o.label}</button>`).join(''):'<button data-opt="ok">なるほど！</button>'}</div></div>`;document.body.appendChild(wrap);sfx[ev.good===false?'buzz':'chime']();wrap.querySelectorAll('button').forEach((b,i)=>b.addEventListener('click',()=>{if(isChoice&&ev.options[i])ev.options[i].run();sfx.pop();wrap.remove();render();}));}
+    /* 選ぶところのない札（燃料高・臨時整備・学会・TV…）は、2回目からは手を止めない通知にする。1回目は読んでもらう */
+    function eventToast(ev){const old=byId('evToast');if(old)old.remove();
+      const el=document.createElement('div');el.id='evToast';el.className=`ev-toast ${ev.good===false?'bad':ev.good?'good':''}`;
+      el.innerHTML=`<i>${ev.ic}</i><div><b>${ev.title}</b><small>${String(ev.desc||'').replace(/<br\s*\/?>/g,' ')}</small></div>`;
+      el.addEventListener('click',()=>el.remove());document.body.appendChild(el);sfx[ev.good===false?'buzz':'chime']();
+      setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),600);},7000);}
+    function showEventCard(ev){const isChoice=!!ev.options;
+      if(!isChoice&&ev.kind){const seen=state.evSeen||(state.evSeen={});if(seen[ev.kind]){if(ev.run)ev.run();eventToast(ev);render();return;}seen[ev.kind]=1;}
+      const old=document.getElementById('eventModal');if(old)old.remove();if(!isChoice&&ev.run)ev.run();const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='eventModal';wrap.innerHTML=`<div class="event-card ${ev.good===false?'bad':ev.good?'good':''}"><div class="event-ic">${ev.ic}</div><h3>${ev.title}</h3><p>${ev.desc}</p><div class="event-btns">${isChoice?ev.options.map((o,i)=>`<button class="${i?'alt':''}" data-opt="${i}">${o.label}</button>`).join(''):'<button data-opt="ok">なるほど！</button>'}</div></div>`;document.body.appendChild(wrap);sfx[ev.good===false?'buzz':'chime']();wrap.querySelectorAll('button').forEach((b,i)=>b.addEventListener('click',()=>{if(isChoice&&ev.options[i])ev.options[i].run();sfx.pop();wrap.remove();render();}));}
     /* 四半期レポートの中身。週次の決算カードと同じ読み口にして、
        「現金の増減」と「会計上の損益」を分けて出す */
     function quarterReportHtml(m){
@@ -7593,6 +7609,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          同じz:30のレポートが重なって出ていた。
          「期末の資金 ¥…」を見せてから倒産画面、という順になるので出さない。 */
       if(!m||state.gameOver)return;
+      /* 2026-12-04：年4回のポップアップは多い。1年目（読み方を覚える）と年度末だけ開き、ほかは押すと開く通知にする */
+      if(!state._qOpen&&state.week>52&&m.to%52!==0){
+        eventToast({ic:m.ic,title:`${m.label}（${m.span}）の収支 ${m.net>=0?'+':'−'}${yen(Math.abs(Math.round(m.net)))}`,desc:'押すと内訳を開きます',good:m.net>=0});
+        const t=byId('evToast');if(t)t.addEventListener('click',()=>{state._qOpen=1;try{showQuarterReport();}finally{state._qOpen=0;}});
+        maybeEvent();render();return;}
       const old=document.getElementById('quarterModal');if(old)old.remove();
       const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='quarterModal';
       wrap.innerHTML=`<div class="event-card month-report"><div class="event-ic">${m.ic}</div>

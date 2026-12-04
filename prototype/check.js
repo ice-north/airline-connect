@@ -970,6 +970,33 @@ const SCAN = () => {
       return { notCounted, shown, nightIn, returned };
     });
     check('国際線　機体は国内の座席の枠に数えず、国際線の枠に入る', iv.notCounted, '');
+    await page.reload(); await page.waitForTimeout(800);   /* ほかの項目が showEventCard を差し替えているので元に戻す */
+    const pop = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame();
+      const ev = { ic: '⛽', title: '燃料価格が高騰', desc: 'テスト', good: false, kind: 'fuel' };
+      showEventCard(Object.assign({}, ev)); const m1 = !!document.getElementById('eventModal'); document.getElementById('eventModal')?.remove();
+      showEventCard(Object.assign({}, ev)); const m2 = !!document.getElementById('eventModal'), t2 = !!document.getElementById('evToast');
+      const ch = { ic: '✈', title: 'チャーター', desc: 'x', kind: 'charter', options: [{ label: 'a', run() {} }] };
+      showEventCard(ch); showEventCard(ch); const choice = !!document.getElementById('eventModal'); document.getElementById('eventModal')?.remove();
+      /* 四半期：2年目の途中は通知、年度末は開く */
+      window.showQuarterReport0 = showQuarterReport; for (let i = 0; i < 14 && !state.lastQuarterReport; i++) settleWeek(); document.getElementById('quarterModal')?.remove(); document.getElementById('evToast')?.remove();
+      const qm = Object.assign({}, state.lastQuarterReport, { from: 53, to: 65 });
+      state.week = 66; state.lastQuarterReport = qm; showQuarterReport(); const qMid = !!document.getElementById('quarterModal');
+      state.lastQuarterReport = Object.assign({}, qm, { from: 92, to: 104 }); state.week = 105; showQuarterReport(); const qEnd = !!document.getElementById('quarterModal');
+      document.getElementById('quarterModal')?.remove();
+      return { m1, m2, t2, choice, qMid, qEnd };
+    });
+    check('ポップアップ　選ぶところのない札は2回目から通知に・選ぶ札は開く・四半期は年度末だけ開く',
+      pop.m1 && !pop.m2 && pop.t2 && pop.choice && !pop.qMid && pop.qEnd, JSON.stringify(pop));
+    const home = await page.evaluate(() => {
+      const r = {};
+      for (const b of ['旭川', '福岡']) { resetGame(); state.selectedBase = b; startGame(); state.tutorialRun = false;
+        const d = Object.keys(airports).find(x => x !== b && geo[x] && distanceKm(b, x) > 300);
+        r[b] = { tier: baseTier().k, home: homeMult(b, d), other: homeMult(d, '那覇' === d ? '石垣' : '那覇') }; }
+      return r;
+    });
+    check('本社の格　小さな空港の本社は本社発着の需要に上乗せ・大きな空港は上乗せなし',
+      home['旭川'].home > 1 && home['旭川'].other === 1 && home['福岡'].home === 1, JSON.stringify(home));
     check('国際線　機体は「待機中」でなく国際線として見え、収支に売上が出る', iv.shown, '');
     check('国際線　見込みに夜間格納を含める・運休して国内の枠を超える借り機は返す', iv.nightIn && iv.returned, `夜間格納 ${iv.nightIn}・返却 ${iv.returned}`);
 
