@@ -921,21 +921,57 @@ const SCAN = () => {
       const small = (startIntlRoute('ソウル', '福岡', q.id), intlRouteCount());
       const far = (startIntlRoute('ホノルル', '福岡', a.id), intlRouteCount());
       const self0 = carrierScores()['自社'];
-      startIntlRoute('ソウル', '福岡', a.id); const ok = intlRouteCount();
+      const noFrame = (startIntlRoute('ソウル', '福岡', a.id), intlRouteCount());
+      buyIntlTraining();
+      startIntlRoute('ソウル', '福岡', a.id); const ok = intlRouteCount() - noFrame;
       const self1 = carrierScores()['自社'];
       state.routes.push({ id: 'dom', from: '福岡', stops: ['対馬'], park: '福岡', frequency: 7, fare: '普通', timeBand: DEP_SLOTS[2].k, days: [0,1,2,3,4,5,6], trips: 1, season: 'all', matWeeks: 0 });
       assignRoute(a.id, 'dom'); const blocked = !state.routes.find(r => r.id === 'dom').aircraftId;
       const aw0 = intlAware('ソウル');
       for (let w = 0; w < 4; w++) { invalidateInf(); settleWeek(); }
-      return { noBranch, notS, small, far, ok, self0, self1, blocked, aw0, aw1: intlAware('ソウル'), rep: state.lastWeekReport.intl };
+      return { noBranch, notS, small, far, noFrame, ok, self0, self1, blocked, aw0, aw1: intlAware('ソウル'), rep: state.lastWeekReport.intl };
     });
     check('国際線　支店・Sランクの空港・150席以上・航続距離がそろわないと就航できない',
-      intl.noBranch === 0 && intl.notS === 0 && intl.small === 0 && intl.far === 0 && intl.ok === 1,
-      `支店なし${intl.noBranch}・Sでない${intl.notS}・小型機${intl.small}・航続不足${intl.far} → そろえて${intl.ok}`);
+      intl.noBranch === 0 && intl.notS === 0 && intl.small === 0 && intl.far === 0 && intl.noFrame === 0 && intl.ok === 1,
+      `支店なし${intl.noBranch}・Sでない${intl.notS}・小型機${intl.small}・航続不足${intl.far}・枠なし${intl.noFrame} → そろえて${intl.ok}`);
     check('国際線　国内の順位表には数えず、決算に出て、現地の知名度が育つ',
       intl.self0 === intl.self1 && intl.rep !== undefined && intl.rep !== 0 && intl.aw1 > intl.aw0,
       `自社の点数 ${intl.self0}→${intl.self1}・決算 ${Math.round((intl.rep || 0) / 1e6)}M・知名度 ${intl.aw0}→${intl.aw1}`);
     check('国際線　国際線の機体は国内線に載せられない', intl.blocked, '');
+
+    /* 2026-12-04：機体の番号の重なり・国際線の機体の見え方・国際線の枠 */
+    const ids = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12; window.showEventCard = () => {};
+      ['ATR72', 'ATR72', 'ATR72'].forEach(t => { buyPlaneById(t); state.fleetSetup = null; });
+      sellPlane(state.planes[0].id); leasePlaneById('ATR72'); state.fleetSetup = null;
+      const uniq = new Set(state.planes.map(p => p.id)).size === state.planes.length;
+      const n0 = state.planes.length; const lp = state.planes[state.planes.length - 1]; if (lp.leased) returnLease(lp.id); else sellPlane(lp.id); const one = n0 - state.planes.length;
+      /* 古いセーブの重なりは読み込みで付け直す */
+      state.planes.push(Object.assign({}, state.planes[0])); saveGame(); loadGame();
+      const fixed = new Set(state.planes.map(p => p.id)).size === state.planes.length;
+      return { uniq, one, fixed };
+    });
+    check('機体　番号が重ならない（売る・返すと2機消える、を防ぐ）・古いセーブの重なりも直す', ids.uniq && ids.one === 1 && ids.fixed,
+      `新しい番号が重ならない ${ids.uniq}・1機売って減ったのは ${ids.one}機・読み込みで直る ${ids.fixed}`);
+    const iv = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12; state.week = 300; window.showEventCard = () => {};
+      openIntlBranch('ソウル'); buyIntlTraining();
+      const fs0 = fleetSeats(); leaseIntlPlane('ソウル', '福岡', 'A320C');
+      const pl = state.planes.find(p => p.intlRoute);
+      const notCounted = !!pl && fleetSeats() === fs0 && intlSeats() === cabinConfig(pl).effSeats;
+      state.panelView = 'fleet'; render();
+      const txt = document.body.innerText;
+      const shown = !planeFree(pl) && /国際線/.test(txt) && planePL(pl).rev > 0 && planeWeeklyOutlook(pl).rev > 0;
+      const w = intlWeek(state.intlRoutes[0], pl), nightIn = w.night > 0 && w.netN === w.net - w.night;
+      /* 国内の枠を埋めてから運休すると、借りた機体は返す（国内の上限の抜け道にしない） */
+      while (seatRoom() >= 74) { const n = state.planes.length; leasePlaneById('ATR72'); state.fleetSetup = null; if (state.planes.length === n) break; }
+      const before = state.planes.length; stopIntlRoute(state.intlRoutes[0].id);
+      const returned = state.planes.length === before - 1 && seatRoom() >= -74;
+      return { notCounted, shown, nightIn, returned };
+    });
+    check('国際線　機体は国内の座席の枠に数えず、国際線の枠に入る', iv.notCounted, '');
+    check('国際線　機体は「待機中」でなく国際線として見え、収支に売上が出る', iv.shown, '');
+    check('国際線　見込みに夜間格納を含める・運休して国内の枠を超える借り機は返す', iv.nightIn && iv.returned, `夜間格納 ${iv.nightIn}・返却 ${iv.returned}`);
 
     check('お金・できごと　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();

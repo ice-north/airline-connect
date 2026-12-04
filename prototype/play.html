@@ -2928,6 +2928,8 @@
     function readSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return null;const d=JSON.parse(raw);return (d&&d.state&&d.state.base)?d:null;}catch(e){return null;}}
     function applyState(src){Object.keys(state).forEach(k=>{delete state[k];});Object.assign(state,JSON.parse(JSON.stringify(DEFAULT_STATE)),src||{});}
     function loadGame(){const d=readSave();if(!d)return false;try{applyState(d.state);
+      {const iS=state.planes.filter(p=>p.intlRoute).reduce((t,p)=>t+cabinConfig(p).effSeats,0);if(iS>(state.intlSeatLv||0)*400)state.intlSeatLv=Math.ceil(iS/400);}/* 2026-12-04 以前の国際線は枠なしで就航できた */
+      {const nf=fixPlaneIds();if(nf)setTimeout(()=>notice(`同じ番号の機体が${nf}機あったので、番号を付け直しました（その機体は待機中になっています）。`),800);}
       /* 2026-11-05：8マス時代のセーブは、マス番号を倍にすると同じ時刻になる
          （旧1＝08:30 → 新2＝08:30。旧7＝20:30 → 新14＝20:30） */
       if(!(d.v>=2)){
@@ -4162,6 +4164,9 @@
     function routePath(route){const p=route.park||state.base;
       return isOneWay(route)?[p,...routeStops(route)]:[p,...routeStops(route),p];}
     function routeLegs(route){const path=routePath(route),legs=[];for(let i=0;i<path.length-1;i++)if(path[i]!==path[i+1])legs.push([path[i],path[i+1]]);return legs;}
+    /* 国内線にも国際線にも載っていない＝遊休。国際線の機体を「待機中」と出していた（2026-12-04） */
+    function planeFree(p){return !planeRoutes(p).length&&!(p&&p.intlRoute);}
+    function intlRouteOfPlane(p){return p&&p.intlRoute?(state.intlRoutes||[]).find(r=>r.id===p.intlRoute)||null:null;}
     function planePark(plane){if(plane&&plane.intlRoute&&plane.intlOrigin)return plane.intlOrigin;const r=activeRouteOf(plane);return r?(r.park||state.base):state.base;}
     const geo={'旭川':[43.6708,142.4475],'新千歳':[42.7752,141.6923],'仙台':[38.1397,140.9169],'羽田':[35.5494,139.7798],'中部':[34.8584,136.8054],'伊丹':[34.7855,135.4380],'高知':[33.5461,133.6695],'福岡':[33.5859,130.4510],'鹿児島':[31.8012,130.7190],'那覇':[26.1958,127.6450]};
     Object.assign(airports,{
@@ -5398,7 +5403,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        機体は手持ちの遊んでいる機（無ければ最小機）で試算する。 */
     function airportGapsHtml(name){
       if(!geo[name])return '<p class="asset-empty">この空港の位置データがありません。</p>';
-      const idle=state.planes.filter(function(p){return !planeRoutes(p).length;});
+      const idle=state.planes.filter(function(p){return planeFree(p);});
       const plane=idle[0]||state.planes[0]||{type:'BN2',density:'std',service:'std'};
       const m=aircraftCatalog[plane.type],need=reqRunway(plane.type);
       const mineTo={};state.routes.forEach(function(r){const p=routePath(r);
@@ -5860,13 +5865,14 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const fyB=fiscalYear((state.assetBought||{})[id]||state.week);extra+=Math.max(0,fy-fyB)*y*it.seatYearAdd;});
       /* 幹線を奪い取ったとき、その区間を飛んでいた機体の座席ぶん（trunkWarTurn） */
       return Math.round((d.seatInit||240)+y*fy+extra+(state.seatBonus||0));}
-    function fleetSeats(){return state.planes.reduce((s,p)=>s+cabinConfig(p).effSeats,0);}
+    function fleetSeats(){return state.planes.reduce((s,p)=>s+(p.intlRoute?0:cabinConfig(p).effSeats),0);}  /* 国際線の機体は国際線の枠（intlSeatCap） */
     function seatsOfType(type){return cabinConfig({type,density:'std',service:'std'}).effSeats;}
     function seatRoom(){return seatCap()-fleetSeats();}
     /* 買う・借りる操作が座席で止められたとき（ここだけ「💡」の札を出す。seatBlockWhy は描画でも呼ばれるので出さない） */
     function seatGuard(type){const w=seatBlockWhy(seatsOfType(type));if(w)setTimeout(()=>tipOnce('seat'),50);return w;}
     function seatBlockWhy(add){
       if(typeof isTutorial==='function'&&isTutorial())return null;
+      if(state._intlLease)return null;   /* leaseIntlPlane：国際線の枠で判定済み */
       const room=seatRoom();if(add<=room)return null;
       return `持てる座席はあと${Math.max(0,room)}席（${add}席ぶんは入りません）。乗員と整備の体制が育つと、毎年4月に${difficultyOf().seatYear}席ぶん増えます`;
     }
@@ -5988,11 +5994,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       {const aw=byId('advanceWeekBtn');if(aw){aw.hidden=!state.base||!!state.gameOver;
         if(!byId('settleLock')&&aw.disabled){aw.disabled=false;aw.textContent=WEEK_BTN_LABEL;}}}
       {const c=calendarOf(state.week);
-      byId('date').innerHTML=`${c.ic} ${c.year}年目 ${c.month} 第${c.weekOfMonth}週${c.event?`<em>${c.event}</em>`:''}<small>通算${state.week}週</small>`;}byId('cash').textContent=yen(state.cash);byId('fleet').textContent=`${state.planes.filter(p=>p.assigned).length} / ${state.planes.length}`;{const ne=byId('netWeek'),ns=byId('netStat'),R=state.lastWeekReport;if(ne){if(!R){ne.textContent='—';if(ns)ns.className='';}else{const v=Math.round(R.net);ne.textContent=(v>=0?'+':'')+yen(v);if(ns)ns.className=v>=0?'pos':'neg';}}}{const be=byId('brand');if(be){const ba=companyMods().brandAdd;be.textContent=Math.round(state.brand)+(ba?`(+${ba})`:'');}}{const flying=state.routes.filter(r=>r.aircraftId),idle=state.planes.filter(p=>!p.assigned),fs=byId('flightStatus');
+      byId('date').innerHTML=`${c.ic} ${c.year}年目 ${c.month} 第${c.weekOfMonth}週${c.event?`<em>${c.event}</em>`:''}<small>通算${state.week}週</small>`;}byId('cash').textContent=yen(state.cash);byId('fleet').textContent=`${state.planes.filter(p=>p.assigned||p.intlRoute).length} / ${state.planes.length}`;{const ne=byId('netWeek'),ns=byId('netStat'),R=state.lastWeekReport;if(ne){if(!R){ne.textContent='—';if(ns)ns.className='';}else{const v=Math.round(R.net);ne.textContent=(v>=0?'+':'')+yen(v);if(ns)ns.className=v>=0?'pos':'neg';}}}{const be=byId('brand');if(be){const ba=companyMods().brandAdd;be.textContent=Math.round(state.brand)+(ba?`(+${ba})`:'');}}{const flying=state.routes.filter(r=>r.aircraftId),idle=state.planes.filter(p=>!p.assigned&&!p.intlRoute),fs=byId('flightStatus');
       fs.innerHTML=!state.base?'まずは<b>本社にする空港</b>を選びましょう'
         :!state.planes.length?'「機材」タブで<b>飛行機を1機買いましょう</b>'
-        :!flying.length?'待機中：<b>「航路」タブで路線を作り、機体を載せる</b>'
-        :`運航中 <b>${flying.length}路線</b>／週<b>${flying.reduce((s,r)=>s+r.frequency,0)}便</b>`
+        :!flying.length&&!intlRouteCount()?'待機中：<b>「航路」タブで路線を作り、機体を載せる</b>'
+        :`運航中 <b>${flying.length}路線</b>／週<b>${flying.reduce((s,r)=>s+r.frequency,0)}便</b>${intlRouteCount()?`＋国際線 <b>${intlRouteCount()}路線</b>`:''}`
           +(idle.length?`　<span class="idle-warn">⚠ 遊休機 ${idle.length}機</span>`:'');}applyTutTabs();
       renderMap();renderPanel();renderTutorial();renderShop();renderPlanePicker();renderFleetModal();renderChapterBar();scheduleSave()}
     function renderMap(){refreshMainMap();renderOverlay();}
@@ -6259,7 +6265,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       state.routes.filter(r=>flying(r)).forEach(r=>{
         const u=upgradeHint(r);if(!u)return;
         if(!u.owned&&state.cash<u.cost)return;
-        const idleSame=state.planes.find(p=>p.type===u.type&&!planeRoutes(p).length);
+        const idleSame=state.planes.find(p=>p.type===u.type&&planeFree(p));
         const b=idleSame?feasibleBand(r,idleSame.id):probeBand(r,u.type);
         if(b==null)return;                              /* 大きい機体が枠に入らないなら勧めない */
         out.push({t:'upsize',r:r.id,id:u.type,b,ic:'⬆',title:`${routeName(r)} を ${u.name} に大型化する`,
@@ -6290,7 +6296,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         if(!invaded)return;
         const wk=weeklyEstimate(r,pl),cur=aircraftCatalog[pl.type];
         if(wk.perDay.load<55){
-          const idleSmall=state.planes.filter(p=>!planeRoutes(p).length&&aircraftCatalog[p.type].seats<cur.seats)
+          const idleSmall=state.planes.filter(p=>planeFree(p)&&aircraftCatalog[p.type].seats<cur.seats)
             .sort((a,b)=>aircraftCatalog[b.type].seats-aircraftCatalog[a.type].seats)[0];
           if(idleSmall)out.push({t:'swap',p:idleSmall.id,r:r.id,ic:'🪶',title:`${routeName(r)} を ${aircraftCatalog[idleSmall.type].name} に載せ替える`,sub:`競合に市場を割られました（搭乗${wk.perDay.load}%）。小さい機体なら席が埋まって黒字に戻ります。`,score:1300000});
           else{
@@ -6301,7 +6307,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         }
         if((pl.service||'std')!=='full')out.push({t:'svc',p:pl.id,ic:'🍱',title:`${pl.id} のサービスを上げて差別化`,sub:'競合と同じ条件では勝てません。品質を上げるとシェアが戻ります。',score:600000});
       });
-      const idles=state.planes.filter(p=>!planeRoutes(p).length),frees=state.routes.filter(r=>!r.aircraftId);
+      const idles=state.planes.filter(p=>planeFree(p)),frees=state.routes.filter(r=>!r.aircraftId);
       const idle=idles[0];
       /* 遊休機と空き路線の組は、実際に入る時間帯まで見つけてから勧める。
          1機目×1本目を決め打ちにしていたので、その組が枠に入らないと提案が空回りしていた */
@@ -6318,7 +6324,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       else if(idle&&frees.length)out.push({t:'newroute',ic:'🗺️',title:`${routeName(frees[0])} を引き直す`,
         sub:'どの時間帯でも発着枠が取れません。別の空港へ、または便数を減らして引き直しましょう',score:850000});
       else if(idle)out.push({t:'newroute',ic:'🗺️',title:`${idle.id} の行き先を決める`,sub:'遊休機が1機。空白路線を1本ひきましょう',score:850000});
-      if(!state.planes.some(p=>!planeRoutes(p).length)){
+      if(!state.planes.some(p=>planeFree(p))){
         const cheap=Object.entries(aircraftCatalog).sort((a,b)=>a[1].cost-b[1].cost)[0],none=!state.planes.length;
         if(cheap&&state.cash>=cheap[1].cost*(none?1:1.4))out.push({t:'buy',id:cheap[0],ic:'✈️',title:none?`${cheap[1].name} を買う`:`${cheap[1].name} を買って路線を増やす`,sub:`${yen(cheap[1].cost)}／小さな空港にも降りられます`,score:none?2000000:700000});
       }
@@ -6450,7 +6456,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const maint=(6000+seats*180+bh*(4000+seats*90)+km*seats*varSeatKmOf(type)*0.42)*maintFactorOf(plane);
       const nav=km*seats*varSeatKmOf(type)*0.58;
       const cost=fuel+fees+crew+maint+nav,legs=2*(route.freq||7);
-      return{pax:pax*legs,load:seats?Math.round(pax/seats*100):0,rev:Math.round(rev*legs),cost:Math.round(cost*legs),net:Math.round((rev-cost)*legs),
+      /* 夜間格納は週の決算で機体ごとに引かれる（ここの cost には入れない＝二重に引かない）。
+         見込みの表示は night を引いた netN を使う。本社以外の空港に泊めると3倍なので、羽田発の787で週1,000万円以上ちがった */
+      const night=Math.round(nightCost(plane,route.from)*7);
+      return{netN:Math.round((rev-cost)*legs)-night,night,fuel:Math.round(fuel*legs),fees:Math.round((fees+nav)*legs),crew:Math.round(crew*legs),maint:Math.round(maint*legs),
+        pax:pax*legs,load:seats?Math.round(pax/seats*100):0,rev:Math.round(rev*legs),cost:Math.round(cost*legs),net:Math.round((rev-cost)*legs),
         km,fare,share:Math.round(share*100),rf,demand:Math.round(D),bh};
     }
     function intlBranchOpen(city){return !!(state.intlBranches||{})[city];}
@@ -6467,6 +6477,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(!p)return notice('機体を選んでください。');
       if(!intlPlaneOk(p,km))return notice(`${p.id}は国際線に使えません（${INTL_MIN_SEATS}席以上・航続${Math.round(km*1.05).toLocaleString()}km以上が要ります）。`);
       if(planeRoutes(p).length||p.intlRoute)return notice(`${p.id}はほかの路線に載っています。`);
+      if(cabinConfig(p).effSeats>intlSeatRoom())return notice(`国際線の枠はあと${Math.max(0,intlSeatRoom())}席です（${p.id}は${cabinConfig(p).effSeats}席）。企画タブの〔🌏 国際線〕で「国際線の乗員訓練」をすると広がります。`);
       const r={id:'intl'+Date.now()+Math.floor(Math.random()*1000),city,from,planeId,freq:7,since:state.week};
       state.intlRoutes=(state.intlRoutes||[]).concat([r]);p.intlRoute=r.id;p.intlOrigin=from;
       if(!(state.intlRoutes.length>1))logEvent('🌏',`初めての国際線 ${from}—${city}`);else logEvent('🌏',`${from}—${city} 就航`);
@@ -6475,7 +6486,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function stopIntlRoute(id){
       const r=(state.intlRoutes||[]).find(x=>x.id===id);if(!r)return;
       const p=state.planes.find(x=>x.id===r.planeId);if(p){delete p.intlRoute;delete p.intlOrigin;}
-      state.intlRoutes=state.intlRoutes.filter(x=>x.id!==id);notice(`${r.from}—${r.city} を運休しました。`);render();
+      state.intlRoutes=state.intlRoutes.filter(x=>x.id!==id);
+      /* 国際線の枠で借りた機体が国内の枠に戻ると、国内の上限を超えることがある（＝枠の抜け道）。借りた機体は返す */
+      if(p&&p.leased&&seatRoom()<0){returnLease(p.id);notice(`${r.from}—${r.city} を運休し、国内の座席の枠に空きがないので ${p.id} をリース返却しました。`);return;}
+      notice(`${r.from}—${r.city} を運休しました。${p&&seatRoom()<0?`国内の座席の枠を超えているので、枠に空きができるまで機体は買い足せません。`:''}`);render();
     }
     /* 週の決算で呼ぶ。知名度も育てる */
     function intlSettle(){
@@ -6486,12 +6500,47 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       state.intlRoutes=(state.intlRoutes||[]).filter(r=>state.planes.some(x=>x.id===r.planeId));
       return{rev,cost,pax,rows};
     }
+    /* ── 2026-12-04：国際線は国内とは別の座席の枠で ──
+       国内と同じ枠を使わせると、強いボットで国際線12本・週+5億円のかわりに国内の旅客が半分で止まり、
+       ノーマル17年でも日本一に届かなかった（国際線を選ぶと損）。座席の枠を国内線で使い切る遊び方では、始めることもできなかった。
+       国際線の機体は国内の枠に数えず（fleetSeats）、国際線の枠は「国際線の乗員訓練」をお金で買って広げる。
+       終盤に余るお金の使い道にもなる（国内の順位には効かないので、日本一までの年数は変わらない）。 */
+    const INTL_SEAT_STEP=400,INTL_TRAIN_BASE=3000000000,INTL_TRAIN_MULT=1.5;
+    function intlSeatCap(){return (state.intlSeatLv||0)*INTL_SEAT_STEP;}
+    function intlSeats(){return state.planes.filter(p=>p.intlRoute).reduce((t,p)=>t+cabinConfig(p).effSeats,0);}
+    function intlSeatRoom(){return intlSeatCap()-intlSeats();}
+    function intlTrainCost(){return Math.round(INTL_TRAIN_BASE*Math.pow(INTL_TRAIN_MULT,state.intlSeatLv||0)/1e8)*1e8;}
+    function buyIntlTraining(){const c=intlTrainCost();if(state.cash<c)return notice(`国際線の乗員訓練に ${yen(c)} が要ります。`);
+      state.cash-=c;state.intlSeatLv=(state.intlSeatLv||0)+1;logEvent('🎓',`国際線の乗員訓練（枠 ${intlSeatCap()}席）`);sfx.cash();
+      notice(`国際線の枠が ${intlSeatCap().toLocaleString()}席 になりました。`);render();}
+    /* 国際線のために機体を借りて、そのまま就航させる（国内の座席の枠は使わない） */
+    function leaseIntlPlane(city,from,type){
+      if(!intlBranchOpen(city))return notice(`先に${city}支店を開いてください。`);
+      const seats=seatsOfType(type);if(seats>intlSeatRoom())return notice(`国際線の枠はあと${Math.max(0,intlSeatRoom())}席です（${seats}席ぶんは入りません）。「国際線の乗員訓練」で広げられます。`);
+      state._intlLease=1;const n0=state.planes.length;try{leasePlaneById(type);}finally{state._intlLease=0;}
+      if(state.planes.length===n0)return;
+      const pl=state.planes[state.planes.length-1];state.fleetSetup=null;
+      startIntlRoute(city,from,pl.id);
+      if(!pl.intlRoute)returnLease(pl.id);
+    }
+    /* 現地の知名度を一時的に a にして fn を測る（見込みの「半年ほどで」と機種えらびに使う） */
+    function withIntlAware(city,v,fn){const a=state.intlAware||(state.intlAware={}),had=Object.prototype.hasOwnProperty.call(a,city),old=a[city];
+      a[city]=v;try{return fn();}finally{if(had)a[city]=old;else delete a[city];}}
+    function intlBestType(city,from){return withIntlAware(city,Math.max(intlAware(city),50),()=>intlBestType_(city,from));}
+    function intlBestType_(city,from){const km=intlKm(from,city);let best='A320',bv=-Infinity;
+      Object.keys(aircraftCatalog).forEach(t=>{const sts=seatsOfType(t),m=aircraftCatalog[t];if(sts<INTL_MIN_SEATS||sts>INTL_SEAT_STEP||(m.range||0)<km*1.05)return;
+        const w=intlWeek({city,from,freq:7},{type:t,density:'std',service:'std',id:'probe'});if(!w)return;const v=w.netN-leaseFeeOf(t);if(v>bv){bv=v;best=t;}});
+      return best;}
     function promoIntlHtml(){
       const origins=intlOrigins(),sel=state.intlPick||{},rs=state.intlRoutes||[];
-      const idle=state.planes.filter(p=>!planeRoutes(p).length&&!p.intlRoute);
-      const runHtml=rs.map(r=>{const p=state.planes.find(x=>x.id===r.planeId),w=p?intlWeek(r,p):null;
-        return `<div class="deal-card on"><div class="dc-head"><b>🌏 ${r.from}—${r.city}</b><span class="${w&&w.net>=0?'up':'down'}">${w?(w.net>=0?'+':'−')+yen(Math.abs(w.net))+'/週':''}</span></div>
-          <small>${p?`${p.id}（${(aircraftCatalog[p.type]||{}).name}）`:''}・搭乗 ${w?w.load:0}%・取り分 ${w?w.share:0}%（他社 1日${w?w.rf:0}便）・現地の知名度 ${Math.round(intlAware(r.city))}</small>
+      const idle=state.planes.filter(p=>planeFree(p));
+      const room=intlSeatRoom(),cap=intlSeatCap(),tc=intlTrainCost();
+      const frame=`<div class="deal-card"><div class="dc-head"><b>🎓 国際線の枠</b><span>${intlSeats().toLocaleString()} / ${cap.toLocaleString()}席</span></div>
+          <small>国際線の機体は<b>国内の座席の枠に数えません</b>。かわりに国際線の枠に入ります。国際線の乗員訓練を1回するごとに ${INTL_SEAT_STEP}席 増えます（787-8なら1機、737なら2機ぶん）。</small>
+          <button class="mini-btn intl-train" ${state.cash>=tc?'':'disabled'}>${state.cash>=tc?`国際線の乗員訓練（${yen(tc)}）`:`資金不足（${yen(tc)}）`}</button></div>`;
+      const runHtml=rs.map(r=>{const p=state.planes.find(x=>x.id===r.planeId),w=p?intlWeek(r,p):null,v=w?w.netN-(p.leased?p.leaseFee:0):0;
+        return `<div class="deal-card on"><div class="dc-head"><b>🌏 ${r.from}—${r.city}</b><span class="${w&&v>=0?'up':'down'}">${w?(v>=0?'+':'−')+yen(Math.abs(v))+'/週':''}</span></div>
+          <small>${p?`${p.id}（${(aircraftCatalog[p.type]||{}).name}）`:''}・搭乗 ${w?w.load:0}%・取り分 ${w?w.share:0}%（他社 1日${w?w.rf:0}便）・現地の知名度 ${Math.round(intlAware(r.city))}<br>夜間格納${p&&p.leased?'・リース料':''}を引いた額です</small>
           <button class="mini-btn intl-stop" data-r="${r.id}">運休する</button></div>`;}).join('');
       const cities=Object.keys(INTL_CITIES).map(city=>{const c=INTL_CITIES[city];
         const okO=origins.filter(o=>intlKm(o,city)>0)
@@ -6499,22 +6548,31 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           .sort((x,y)=>(y===state.base)-(x===state.base)||effectivePopulation(y)-effectivePopulation(x));
         const from=sel[city]&&okO.includes(sel[city])?sel[city]:okO[0];
         const km=from?intlKm(from,city):0;
-        const fits=idle.filter(p=>intlPlaneOk(p,km));
-        const probeType=km*1.05<=6300?'A320':'B787';
-        const w=from?intlWeek({city,from,freq:7},{type:probeType,density:'std',service:'std',id:'probe'}):null;
+        const fits=idle.filter(p=>intlPlaneOk(p,km)&&cabinConfig(p).effSeats<=room);
+        /* 試算の機種は決め打ち（A320／787）だったが、767・777 などリース料の安い機体のほうがずっと割がいい。
+           航続が足り、国際線の枠1回ぶん（${INTL_SEAT_STEP}席）に収まる機種のうち、知名度が育ったあとの見込みが最も良いもの */
+        const probeType=from?intlBestType(city,from):'A320';
+        const probe={type:probeType,density:'std',service:'std',id:'probe',leased:true,leaseFee:leaseFeeOf(probeType)};
+        const w=from?intlWeek({city,from,freq:7},probe):null;
+        /* 就航したばかりは現地の知名度が低く、どこも赤字に見えた。半年ほど飛んだあと（知名度50）の見込みも並べる */
+        const w2=from?withIntlAware(city,Math.max(intlAware(city),50),()=>intlWeek({city,from,freq:7},probe)):null;
+        const lf=leaseFeeOf(probeType),now=w?w.netN-lf:0,later=w2?w2.netN-lf:0;
         const open=intlBranchOpen(city);
         const oSel=okO.length>1?`<label class="dc-pick">出発<select class="intl-from" data-city="${city}">${okO.map(o=>`<option${o===from?' selected':''}>${o}</option>`).join('')}</select></label>`:'';
         const pSel=open&&fits.length?`<label class="dc-pick">機体<select class="intl-plane" data-city="${city}">${fits.map(p=>`<option value="${p.id}">${p.id} ${(aircraftCatalog[p.type]||{}).name}（${cabinConfig(p).effSeats}席）</option>`).join('')}</select></label>`:'';
+        const sp=seatsOfType(probeType),dep=leaseDepositOf(probeType);
+        const leaseBtn=open&&from?`<button class="mini-btn intl-lease" data-city="${city}" data-from="${from}" data-type="${probeType}" ${sp<=room&&state.cash>=dep?'':'disabled'}>${sp>room?`国際線の枠が足りません（${sp}席）`:state.cash<dep?'保証金が足りません':`${(aircraftCatalog[probeType]||{}).name}を借りて就航（保証金 ${yen(dep)}）`}</button>`:'';
         const btn=!from?'<p class="mr-empty">Sランクの空港が要ります</p>'
           :!open?`<button class="mini-btn intl-branch" data-city="${city}" ${state.cash>=c.branch?'':'disabled'}>${state.cash>=c.branch?`海外支店を開く（${yen(c.branch)}）`:'資金不足'}</button>`
-          :fits.length?`<button class="mini-btn intl-start" data-city="${city}" data-from="${from}">就航する（1日1往復）</button>`
-          :`<p class="mr-empty">空いている機体のうち、${INTL_MIN_SEATS}席以上・航続${Math.round(km*1.05).toLocaleString()}km以上のものがありません</p>`;
+          :(fits.length?`<button class="mini-btn intl-start" data-city="${city}" data-from="${from}">持っている機体で就航（1日1往復）</button>`:'')+leaseBtn;
+        const sgn=v=>(v>=0?'+':'−')+yen(Math.abs(v));
         return `<div class="deal-card"><div class="dc-head"><b>${city}（${c.code}）</b><span>${from?`${from}から ${km.toLocaleString()}km`:''}</span></div>
           ${oSel}${pSel}
-          ${w?prosCons([`見込み ${probeType==='A320'?'A320（180席）':'787（240席）'}で ${w.net>=0?'+':'−'}${yen(Math.abs(w.net))}/週・搭乗${w.load}%`,`運賃 ${yen(w.fare)}（片道）と高い`,`国内線の順位とは別に稼げる`],
-            [`他社が1日${w.rf}便。少ない便では客が取れない（取り分${w.share}%）`,`現地の知名度は${Math.round(intlAware(city))}から（飛ぶほど育つ）`,`${INTL_MIN_SEATS}席以上・航続${Math.round(km*1.05).toLocaleString()}km以上の機体と、支店の開設費 ${yen(c.branch)}`,`座席の枠を使う（国内の伸びに回せなくなる）`]):''}
+          ${w?prosCons([`見込み（${(aircraftCatalog[probeType]||{}).name}・${seatsOfType(probeType)}席をリース）：はじめ ${sgn(now)}/週 → 半年ほどで ${sgn(later)}/週`,`運賃 ${yen(w.fare)}（片道）と高い`,`国内の座席の枠を使わない（国際線の枠を使う）`],
+            [`他社が1日${w.rf}便。少ない便では客が取れない（取り分${w.share}%）`,`現地の知名度は${Math.round(intlAware(city))}から（飛ぶほど育つ）`,`${INTL_MIN_SEATS}席以上・航続${Math.round(km*1.05).toLocaleString()}km以上の機体と、支店の開設費 ${yen(c.branch)}`,`国内線の全国ランキングには数えない`]):''}
           ${btn}</div>`;}).join('');
-      return `<p class="dev-note">🌏 主要な海外都市と、<b>Sランクの空港</b>（いま ${origins.join('・')||'なし'}）を結べます。<b>${INTL_MIN_SEATS}席以上</b>で航続距離の足りる機体と、都市ごとの<b>海外支店</b>が要ります。国内線の全国ランキングには数えません。</p>`
+      return `<p class="dev-note">🌏 主要な海外都市と、<b>Sランクの空港</b>（いま ${origins.join('・')||'なし'}）を結べます。<b>${INTL_MIN_SEATS}席以上</b>で航続距離の足りる機体と、都市ごとの<b>海外支店</b>、<b>国際線の枠</b>が要ります。国内線の全国ランキングには数えません。</p>`
+        +frame
         +(rs.length?`<h3 class="step-title">就航中の国際線</h3>${runHtml}`:'')
         +`<h3 class="step-title">海外の都市</h3>${cities}`;
     }
@@ -7631,7 +7689,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        「地図のどこを押せばいいか分からない」を、ボタン3つに畳む。 */
     function suggestDests(n){
       const base=state.base;if(!base||!geo[base])return [];
-      const owned=state.planes.filter(p=>!planeRoutes(p).length);
+      const owned=state.planes.filter(p=>planeFree(p));
       const plane=owned[0]||state.planes[0]||{type:'BN2',density:'std',service:'std'};
       const m=aircraftCatalog[plane.type],need=reqRunway(plane.type);
       const used=new Set();state.routes.forEach(r=>routeStops(r).forEach(s=>used.add(s)));
@@ -7757,7 +7815,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       return top;
     }
     function destPickerHtml(){
-      const list=suggestDests(3),plane=state.planes.filter(p=>!planeRoutes(p).length)[0]||state.planes[0];
+      const list=suggestDests(3),plane=state.planes.filter(p=>planeFree(p))[0]||state.planes[0];
       const ref=plane?`${aircraftCatalog[plane.type].name} で`:'小型機で';
       /* 2026-10-26：「順位ではない」は、おすすめを性格別にした以上いちばん先に
          伝わっていないといけない。下の注記に置いたら折り返しより下で切れていた
@@ -7874,6 +7932,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        （路線カードの「路線利益」は夜間格納まで引いた数字なので、そことは意味が違う。
          同じ機体に2本積むと夜間格納を二重に引くことになるため、ここでは分けている） */
     function planeWeeklyOutlook(p){
+      {const ir=intlRouteOfPlane(p);if(ir){const w=intlWeek(ir,p),lease=p.leased?p.leaseFee:0;
+        return {rev:w.rev,oc:w.cost,night:w.night,lease,gross:w.net,net:w.net-w.night-lease,n:1,intl:ir};}}
       let rev=0,oc=0,n=0;
       planeRoutes(p).forEach(r=>{
         if(!routeActive(r))return;                       /* 運休中は費用も収入もゼロ */
@@ -7891,6 +7951,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const held=planeRoutes(p).slice().sort((a,b)=>slotDef(a.timeBand).dep-slotDef(b.timeBand).dep);
       const money=v=>`${v>=0?'+':'−'}${yen(Math.abs(Math.round(v)))}`;
       const ol=planeWeeklyOutlook(p);
+      if(!held.length&&ol.intl){const ir=ol.intl;
+        return `<div class="fl-idle">🌏 国際線 <b>${ir.from}—${ir.city}</b>（1日1往復）　<small>「企画」タブの〔🌏 国際線〕で運休・変更できます</small></div>`
+          +`<div class="fl-sum ${ol.net>=0?'pos':'neg'}"><span>週の見込み</span><b>${money(ol.net)}</b><small>運航の稼ぎ ${money(ol.gross)}　−　夜間格納 ${yen(Math.round(ol.night))}${ol.lease?`　−　リース料 ${yen(Math.round(ol.lease))}`:''}</small></div>`;}
       if(!held.length)return `<div class="fl-idle">💤 待機中　<small>「航路」タブの路線カードで「機材をえらぶ」から積めます</small></div>`
         +`<div class="fl-sum neg"><span>週の見込み</span><b>${money(ol.net)}</b><small>飛ばさなくても 夜間格納 ${yen(Math.round(ol.night))}${ol.lease?`・リース料 ${yen(Math.round(ol.lease))}`:''} はかかります</small></div>`;
       return held.map(r=>{
@@ -7916,7 +7979,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     function fleetListHtml(){
       if(!state.planes.length)return '';
-      const flying=state.planes.filter(p=>planeRoutes(p).length).length;
+      const flying=state.planes.filter(p=>!planeFree(p)).length;
       const tot=state.planes.reduce((s,p)=>s+planeWeeklyOutlook(p).net,0);
       return `<h2>保有機材の一覧</h2>
         <p style="font-size:14px;color:var(--muted);margin:2px 0 6px">${state.planes.length}機（運航中 ${flying}機／待機 ${state.planes.length-flying}機）。機体ごとに、いま飛んでいる便と曜日・時刻、そして<b>週の見込み</b>です。<br>本社経費・借入利息はここに含みません（会社全体の費用です）。</p>
@@ -8006,7 +8069,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         <div class="shop-head"><b>⚙ ${p.id} の設定</b>
           <span class="shop-cash">所持金 ${yen(Math.round(state.cash))}</span>
           <button class="shop-close" id="closeFleetSetup">✕ とじる</button></div>
-        <div class="fw-sub">${m.name}｜${m.maker}｜実${cfg.effSeats}席・品質${cfg.quality}｜${held.length?`${held.length}便を担当`:'待機中'}</div>
+        <div class="fw-sub">${m.name}｜${m.maker}｜実${cfg.effSeats}席・品質${cfg.quality}｜${held.length?`${held.length}便を担当`:p.intlRoute?'🌏 国際線に就航中':'待機中'}</div>
         <div class="shop-body">${planeSettingHtml(p)}</div>
         ${bar}</div></div>`;
       paintModal('fleetModal',html,()=>{
@@ -8161,7 +8224,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
            ・いまの仕事は箇条書き → 1行 */
         const jobs=held.length
           ? held.map(r=>`<span class="pw-job${clash.indexOf(r)>=0?' clash':''}">${routeWhen(r)}　${routeName(r)}${clash.indexOf(r)>=0?'<em>→ この便から外れます</em>':''}</span>`).join('')
-          : '<span class="pw-job free">仕事なし（遊休機）</span>';
+          : p.intlRoute?'<span class="pw-job">🌏 国際線に就航中</span>':'<span class="pw-job free">仕事なし（遊休機）</span>';
         return `<div class="pw-card${on?' on':''}${suit.ok?'':' bad'}">
           <div class="pw-top">
             <div class="pw-art">${planeArt(p.type,m)}</div>
@@ -8402,6 +8465,15 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         if(last){state.shopOpen=false;state.fleetSetup=last.id;state.fleetDraft=fleetDraftOf(last);}
       }}
     /* ローン購入：頭金だけ現金で払い、残りは機体を担保に借りる。実際の航空会社のやり方 */
+    /* 2026-12-04：機体の番号は「いまの機数＋1」だった。1機売るか返したあとに入れると、残っている機体と同じ番号になり、
+       片方を売ると2機とも消える（代金は1機分）・路線は先に見つかった方に付く、が起きていた。
+       一度使った番号は使わない（state.planeSeq）。古いセーブの重なりは読み込みで付け直す（fixPlaneIds） */
+    function newPlaneId(){const code=airlineCode().slice(0,2),used=new Set(state.planes.map(p=>p.id));
+      let n=Math.max(state.planeSeq||0,state.planes.length),id;do{n++;id=`JA${String(n).padStart(2,'0')}${code}`;}while(used.has(id));
+      state.planeSeq=n;return id;}
+    function fixPlaneIds(){const seen=new Set();let fixed=0;
+      state.planes.forEach(p=>{if(seen.has(p.id)){p.id=newPlaneId();p.assigned=null;delete p.intlRoute;delete p.intlOrigin;fixed++;}seen.add(p.id);});
+      return fixed;}
     function financePlaneById(type){
       const model=aircraftCatalog[type];if(!model)return;
       {const w=seatGuard(type);if(w)return notice(w);}
@@ -8411,7 +8483,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const roomAfter=Math.round((fleetValue()+model.cost)*0.70)+500000000-state.loan;
       if(debt>roomAfter)return notice(`借入枠が ${yen(debt-roomAfter)} 足りません。手持ちを増やすか、借入を返してください。`);
       state.cash-=down;state.loan+=debt;
-      state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});
+      state.planes.push({id:newPlaneId(),type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});
       sfx.cash();notice(`${model.name} をローンで購入（頭金 ${yen(down)}／借入 ${yen(debt)}）。利息は毎週 ${yen(Math.round(state.loan*loanRate()))} です。`);
       payPlaneBack(model.cost,model.name);
       if(state.planes.length>1)radio('buy');firstPlaneBought();render();
@@ -8422,8 +8494,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function planeCashback(cost){const r=companyMods().planeBack;if(!(r>0))return 0;return Math.round(cost*r);}
     function payPlaneBack(cost,label){const back=planeCashback(cost);if(back>0){state.cash+=back;
       notice(`✈ 桜重工の株主優待：${label} の代金から ${yen(back)} が戻りました。`);}return back;}
-    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
-    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:`JA${String(state.planes.length+1).padStart(2,'0')}${airlineCode().slice(0,2)}`,type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:newPlaneId(),type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:newPlaneId(),type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     /* 保証金は返却時に戻る（＝リースの利点は「初期費用が軽い」こと）。
        古いセーブには deposit が無いので、そのときは定価の5%で計算し直す。 */
     function leaseDeposit(p){return p.deposit!=null?p.deposit:leaseDepositOf(p.type);}
@@ -8964,12 +9036,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         return `<div class="al-row"><div class="al-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div><div class="al-info"><b>${c} ${badge(a)}</b><span>${f}往復/日${a==='member'?`　毎週 +${yen(carrierWeeklyProfit(c))}`:''}${(a!=='member'&&carrierUnits(c))?`　持株 ${(carrierStake(c)*100).toFixed(1)}%（そのぶん値引き）`:''}</span>${(a!=='member'&&why)?`<span class="al-why">${why}</span>`:''}</div><div class="al-btns">${btns}</div></div>`;}).join('');
     }
     function pnlChartHtml(){const h=state.history;if(h.length<2)return '<p style="font-size:14px;color:var(--muted)">運航を重ねると、ここに資金推移グラフが出ます。</p>';const W=290,H=96,pad=6,cashes=h.map(x=>x.cash),min=Math.min(...cashes,0),max=Math.max(...cashes,1),xf=i=>pad+i/(h.length-1)*(W-2*pad),yf=v=>H-pad-(v-min)/((max-min)||1)*(H-2*pad),pts=h.map((p,i)=>`${xf(i).toFixed(1)},${yf(p.cash).toFixed(1)}`).join(' '),zy=yf(0);return `<svg viewBox="0 0 ${W} ${H}" class="pnl-chart" preserveAspectRatio="none"><line x1="0" y1="${zy.toFixed(1)}" x2="${W}" y2="${zy.toFixed(1)}" stroke="#e0a0a0" stroke-dasharray="3 3"/><polyline points="${pts}" fill="none" stroke="#1f9fe0" stroke-width="2"/></svg><div class="chart-cap">資金推移（直近${h.length}週）</div>`;}
-    function planePL(plane){const r=activeRouteOf(plane),nightW=nightCost(plane,planePark(plane))*7,lease=plane.leased?plane.leaseFee:0;if(!r)return{plane,route:null,rev:0,fuel:0,fees:0,crew:0,maint:0,svc:0,night:nightW,lease,net:-nightW-lease};const wk=weeklyEstimate(r,plane);return{plane,route:r,rev:wk.revenue,fuel:wk.fuel,fees:wk.fees,crew:wk.crew,maint:wk.maint,svc:wk.svc,night:wk.night,lease,net:wk.net-lease};}
+    function planePL(plane){const r=activeRouteOf(plane),nightW=nightCost(plane,planePark(plane))*7,lease=plane.leased?plane.leaseFee:0;
+      {const ir=intlRouteOfPlane(plane);if(ir){const w=intlWeek(ir,plane);return{plane,route:null,intl:ir,rev:w.rev,fuel:w.fuel,fees:w.fees,crew:w.crew,maint:w.maint,svc:0,night:w.night,lease,net:w.net-w.night-lease};}}if(!r)return{plane,route:null,rev:0,fuel:0,fees:0,crew:0,maint:0,svc:0,night:nightW,lease,net:-nightW-lease};const wk=weeklyEstimate(r,plane);return{plane,route:r,rev:wk.revenue,fuel:wk.fuel,fees:wk.fees,crew:wk.crew,maint:wk.maint,svc:wk.svc,night:wk.night,lease,net:wk.net-lease};}
     function fleetPLHtml(){
       const pls=state.planes.map(planePL);const y=n=>'¥'+Math.round(n).toLocaleString();
       const T=pls.reduce((a,x)=>({rev:a.rev+x.rev,fuel:a.fuel+x.fuel,crew:a.crew+x.crew,maint:a.maint+x.maint,fees:a.fees+x.fees,svc:a.svc+x.svc,night:a.night+x.night,lease:a.lease+x.lease,net:a.net+x.net}),{rev:0,fuel:0,crew:0,maint:0,fees:0,svc:0,night:0,lease:0,net:0});
       const cell=(l,v,cls)=>`<div class="pl-cell ${cls||''}"${cls==='crewcell'?' title="パイロットと客室乗務員の給与。飛ばした時間ぶんだけかかります"':''}><span>${l}</span><b>${v}</b></div>`;
-      const rows=pls.map(x=>`<div class="pl-row${x.net<0?' neg':''}"><div class="pl-head"><b>${x.plane.id}　${aircraftCatalog[x.plane.type].name}${x.plane.leased?' <span class="lease-tag">リース</span>':''}</b><span>${x.plane.leased?`<button class="mini-btn lease-return" data-p="${x.plane.id}" style="width:auto;padding:3px 8px;font-size:14px" title="保証金 ${yen(leaseDeposit(x.plane))} が戻ります">返却 +${yen(leaseDeposit(x.plane))}</button>`:`<button class="mini-btn plane-sell" data-p="${x.plane.id}" style="width:auto;padding:3px 8px;font-size:14px" title="取得 ${yen(planePaid(x.plane))}／${planeAge(x.plane).toFixed(1)}年保有。手数料${Math.round(SELL_FEE*100)}%を引いた額が入ります">売却 +${yen(planeSellPrice(x.plane))}</button>`}${x.route?routeName(x.route):'💤 待機中'}</span></div>
+      const rows=pls.map(x=>`<div class="pl-row${x.net<0?' neg':''}"><div class="pl-head"><b>${x.plane.id}　${aircraftCatalog[x.plane.type].name}${x.plane.leased?' <span class="lease-tag">リース</span>':''}</b><span>${x.plane.leased?`<button class="mini-btn lease-return" data-p="${x.plane.id}" style="width:auto;padding:3px 8px;font-size:14px" title="保証金 ${yen(leaseDeposit(x.plane))} が戻ります">返却 +${yen(leaseDeposit(x.plane))}</button>`:`<button class="mini-btn plane-sell" data-p="${x.plane.id}" style="width:auto;padding:3px 8px;font-size:14px" title="取得 ${yen(planePaid(x.plane))}／${planeAge(x.plane).toFixed(1)}年保有。手数料${Math.round(SELL_FEE*100)}%を引いた額が入ります">売却 +${yen(planeSellPrice(x.plane))}</button>`}${x.route?routeName(x.route):x.intl?`🌏 ${x.intl.from}—${x.intl.city}`:'💤 待機中'}</span></div>
       ${x.plane.leased?'':(()=>{const v=planeValue(x.plane),paid=planePaid(x.plane),d=v-paid,wk=planeDepreciation(x.plane),floored=v<=paid*VALUE_FLOOR+1;
         return `<div class="pl-val"><span>資産価値</span><b>${yen(v)}</b><i class="${d>=0?'up':'down'}">取得比 ${d>=0?'+':'−'}${yen(Math.abs(d))}</i><small>${floored?'これ以上は下がりません（解体部品の値段）':`毎週 −${yen(wk)}（年${Math.round(deprRate(x.plane.type)*100)}%・${REAL_NEW.has(x.plane.type)?'生産中':'生産終了で下落が速い'}）`}</small></div>`;})()}<div class="pl-grid">${cell('売上',y(x.rev),'rev')}${cell('燃料','−'+y(x.fuel))}${cell('人件費','−'+y(x.crew),'crewcell')}${cell('整備','−'+y(x.maint))}${cell('空港料','−'+y(x.fees))}${cell('機内','−'+y(x.svc))}${cell('夜間格納','−'+y(x.night))}${x.lease?cell('リース料','−'+y(x.lease)):''}${cell('週次収支',(x.net>=0?'+':'')+yen(x.net),'net '+(x.net>=0?'pos':'loss'))}</div></div>`).join('');
       return `<div class="pl-sum"><div><span>全機 売上</span><b>${y(T.rev)}</b></div><div><span>全機 経費</span><b>−${y(T.fuel+T.crew+T.maint+T.fees+T.svc+T.night+T.lease)}</b></div><div class="${T.net>=0?'pos':'loss'}"><span>全機 週次収支</span><b>${T.net>=0?'+':'−'}${yen(Math.abs(Math.round(T.net)))}</b></div></div>${rows}`;
@@ -9595,6 +9668,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     /* すでにある路線に、その機体を積めるか（航続・滑走路）。下書き用の planeSuitsDraft と同じ判定 */
     function planeSuitsRoute(p,r){
+      if(p.intlRoute)return {ok:false,reason:'国際線に就航中'};
       const m=aircraftCatalog[p.type];
       const maxLeg=Math.max(0,...routeLegs(r).map(([f,t])=>distanceKm(f,t)));
       if(maxLeg>m.range)return {ok:false,reason:`航続不足 ${m.range}km`};
@@ -9808,7 +9882,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         if(!best||eff>best.eff)best={type:t,name:m.name,cost:m.cost,gain,eff,load:e.perDay.load,pay:Math.ceil(m.cost/gain)};
       });
       if(!best)return null;
-      return {...best,nowNet:now.net,nowLoad:now.perDay.load,owned:state.planes.some(p=>p.type===best.type&&!planeRoutes(p).length)};
+      return {...best,nowNet:now.net,nowLoad:now.perDay.load,owned:state.planes.some(p=>p.type===best.type&&planeFree(p))};
     }
     /* 満席を放っておくと、どの社が入ってくるか。rivalReact と同じ条件で先に見せる。
        「運びきれていない客がいるから取られる」という因果を、取られる前に読めるように。 */
@@ -9973,6 +10047,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         document.querySelectorAll('#panel .deal-target').forEach(s2=>s2.addEventListener('change',()=>{
           state.dealPick=Object.assign({},state.dealPick,{[s2.dataset.kind]:s2.value});render();}));
         document.querySelectorAll('#panel .deal-sign').forEach(b=>b.addEventListener('click',()=>signDeal(b.dataset.kind,b.dataset.target)));
+        document.querySelectorAll('#panel .intl-train').forEach(b=>b.addEventListener('click',()=>buyIntlTraining()));
+        document.querySelectorAll('#panel .intl-lease').forEach(b=>b.addEventListener('click',()=>leaseIntlPlane(b.dataset.city,b.dataset.from,b.dataset.type)));
         document.querySelectorAll('#panel .intl-branch').forEach(b=>b.addEventListener('click',()=>openIntlBranch(b.dataset.city)));
         document.querySelectorAll('#panel .intl-from').forEach(s2=>s2.addEventListener('change',()=>{state.intlPick=Object.assign({},state.intlPick,{[s2.dataset.city]:s2.value});render();}));
         document.querySelectorAll('#panel .intl-start').forEach(b=>b.addEventListener('click',()=>{const ps=document.querySelector(`#panel .intl-plane[data-city="${b.dataset.city}"]`);startIntlRoute(b.dataset.city,b.dataset.from,ps?ps.value:null);}));
@@ -10004,7 +10080,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           return sellStock(b.dataset.stk,lot);}));
         return}
       if(state.panelView==='routes'){
-        const d=state.draft,park=d.park||state.base,previewPlane=state.planes.find(p=>!p.assigned)||state.planes[0];
+        const d=state.draft,park=d.park||state.base,previewPlane=state.planes.find(p=>!p.assigned&&!p.intlRoute)||state.planes[0];
         let chips=`<span class="chip base">${park}</span>`;d.stops.forEach((n,i)=>{chips+=`<span class="chip-arrow">→</span><span class="chip">${n}<button data-rm="${i}" class="chip-x" title="外す">×</button></span>`;});chips+=`<span class="chip-arrow">→</span><span class="chip park">${park}<small>泊×${nightRate(park)}</small></span>`;
         /* 2026-10-16：days と trips を入れ忘れていた。routeDays() は days が無いと
            「便数から割り出した既定＝毎日」に落ちるため、
