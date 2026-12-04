@@ -92,7 +92,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
    if(w%4===0)Object.keys(bad).forEach(id=>{if(String(id).startsWith('war'))return;const h=bad[id];
      if(h.length>=26&&h.reduce((a,b)=>a+b,0)<0){state.routes=state.routes.filter(x=>String(x.id)!==id);delete bad[id];}});
    trail.push(rep.net);if(trail.length>13)trail.shift();
-   if(w%4===0){state.planes.filter(p=>!planeRoutes(p).length).forEach(p=>{if(p.leased)returnLease(p.id);else{const o=bases().slice().reverse().find(o=>fill(p,o));if(!o)sellPlane(p.id);}});
+   if(w%4===0){state.planes.filter(p=>planeFree(p)).forEach(p=>{if(p.leased)returnLease(p.id);else{const o=bases().slice().reverse().find(o=>fill(p,o));if(!o)sellPlane(p.id);}});
      if((trail.length>=13&&trail.reduce((a,b)=>a+b,0)>0)||!state.planes.length)expand();
      const cost=nextBaseCost();
      if(cost!=null&&fleetSeats()>=nextBaseSeats()&&state.cash>cost+weeklyFixedCost(0)*26+reserve()*2){const bs=bases();
