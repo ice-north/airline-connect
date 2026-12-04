@@ -560,7 +560,7 @@ const SCAN = () => {
     const bases = await page.evaluate(() => {
       resetGame();
       state.selectedBase = '仙台'; startGame(); state.cash = 1e11;
-      state.week = 52 * 11 + 1;                          /* 12年目：ふつうの上限 240+240×12=3,120席 */
+      state.week = 52 * 15 + 1;                          /* 16年目：ふつうの上限 240+185×16=3,200席 */
       for (let i = 0; i < 16; i++) leasePlaneById('A320'); /* 180席×16＝2,880席。第5拠点の条件（2,800席）を満たす */
       const want = ['福岡', '伊丹', '新千歳', '那覇', '中部'], paid = [];
       want.forEach(n => { const c0 = state.cash; openSecondBase(n); paid.push(Math.round((c0 - state.cash) / 1e8)); });
@@ -619,8 +619,8 @@ const SCAN = () => {
       state.fleetSetup = null; state.fleetDraft = null;
       return out;
     });
-    check('座席　1年目に持てる座席は イージー800・ふつう480・むずかしい240',
-      seats.easy.cap1 === 800 && seats.normal.cap1 === 480 && seats.hard.cap1 === 240 &&
+    check('座席　1年目に持てる座席は イージー760・ふつう425・むずかしい210',
+      seats.easy.cap1 === 760 && seats.normal.cap1 === 425 && seats.hard.cap1 === 210 &&
       ['easy', 'normal', 'hard'].every(k => seats[k].first <= seats[k].cap1),
       ['easy', 'normal', 'hard'].map(k => `${k} ${seats[k].first}/${seats[k].cap1}席（Q400 ${seats[k].n}機）`).join('・'));
     check('座席　毎年4月に増え、返すと空く',
@@ -644,7 +644,7 @@ const SCAN = () => {
     });
     check('買収　傘下を足しても、自社の路線より大きい会社は仲間にできない', !!mg.next && /自社の路線より大きい/.test(mg.why || ''),
       `${mg.next}：${mg.why}`);
-    check('買収　次の買収まで、ふつうは3年あく', mg.gap === 156 && /あと156週/.test(mg.wait || ''), mg.wait);
+    check('買収　次の買収まで、ふつうは約4年（200週）あく', mg.gap === 200 && /あと200週/.test(mg.wait || ''), mg.wait);
 
     /* 便を1本も飛ばしていない会社は仲間にできない（0円で第4章が素通りになっていた） */
     const empty = await page.evaluate(() => {
@@ -858,7 +858,7 @@ const SCAN = () => {
       return { c0, same, next, after2, blocked, y: difficultyOf().seatYear };
     });
     check('施設　パイロット養成所は次の4月から毎年の枠を5割増やす（拡張は養成所が要る）',
-      !acad.blocked && acad.same === acad.c0 && acad.next - acad.c0 === acad.y * 1.5 && acad.after2 - acad.next === acad.y * 1.5,
+      !acad.blocked && acad.same === acad.c0 && Math.abs(acad.next - acad.c0 - acad.y * 1.5) <= 1 && Math.abs(acad.after2 - acad.next - acad.y * 1.5) <= 1,
       `枠 ${acad.c0} → 買った年 ${acad.same} → 翌年 ${acad.next} → 翌々年 ${acad.after2}（毎年の枠 ${acad.y}）`);
 
     /* 日本一のトロフィー（2026-12-01）：イージー銅・ふつう銀・むずかしい金。セーブとは別に残る */
