@@ -938,6 +938,17 @@ const SCAN = () => {
       intl.self0 === intl.self1 && intl.rep !== undefined && intl.rep !== 0 && intl.aw1 > intl.aw0,
       `自社の点数 ${intl.self0}→${intl.self1}・決算 ${Math.round((intl.rep || 0) / 1e6)}M・知名度 ${intl.aw0}→${intl.aw1}`);
     check('国際線　国際線の機体は国内線に載せられない', intl.blocked, '');
+    const lh = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '羽田'; startGame(); state.cash = 1e12; window.showEventCard = () => {};
+      const n = Object.keys(INTL_CITIES).length;
+      const nyA320 = intlPlaneOk({ type: 'A320', density: 'std', service: 'std' }, intlKm('羽田', 'ニューヨーク'));
+      const nyA350 = intlPlaneOk({ type: 'A350', density: 'std', service: 'std' }, intlKm('羽田', 'ニューヨーク'));
+      openIntlBranch('ニューヨーク'); buyIntlTraining(); leaseIntlPlane('ニューヨーク', '羽田', 'A350');
+      const r = state.intlRoutes[0];
+      return { n, nyA320, nyA350, freqNY: r ? r.freq : 0, freqSeoul: intlMaxFreq('羽田', 'ソウル', 'A320') };
+    });
+    check('国際線　24都市・欧米は大型機で、1機では週4往復ほど（近距離は毎日）',
+      lh.n === 24 && !lh.nyA320 && lh.nyA350 && lh.freqNY >= 3 && lh.freqNY < 7 && lh.freqSeoul === 7, JSON.stringify(lh));
 
     /* 2026-12-04：機体の番号の重なり・国際線の機体の見え方・国際線の枠 */
     const ids = await page.evaluate(() => {
