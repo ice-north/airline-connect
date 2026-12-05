@@ -131,7 +131,10 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
      /* 2026-12-05：機齢25年を超えた機体は入れ替える（返す・売る。空いた枠は expand が埋め直す） */
      if(w%13===0)state.planes.filter(p=>airframeAge(p)>=25&&!p.intlRoute).forEach(p=>{planeRoutes(p).slice().forEach(r=>{r.aircraftId=null;});if(p.leased)returnLease(p.id);else sellPlane(p.id);});
      /* パイロット養成所：後半の余ったお金を座席の枠に変える */
-     if(w%13===0)['academy1','academy2'].forEach(id=>{const it=facilityCatalog[id];
+     /* 2026-12-05：買収の時期が近い（半年以内）ときは養成所を後回し。むずかしいで拡張（400億円）の直後に買収の時期が来て、
+        小さな会社しか買えず38年でも1位に届かなかった */
+     const mergeSoon=mergeCooldown()-(state.week-(state.lastMergeWeek||-999))<=26;
+     if(w%13===0&&!mergeSoon)['academy1','academy2'].forEach(id=>{const it=facilityCatalog[id];
        if(it&&!(state.facilities||[]).includes(id)&&(!it.needs||(state.facilities||[]).includes(it.needs))&&state.cash>it.cost+fixed26+reserve()*4){buyUpgrade('facility',id);logOut(`🎓 w${w} ${it.name}`);}});
      Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
      const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）`);}
