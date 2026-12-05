@@ -460,6 +460,7 @@
     .tr-svg.off{opacity:.7}
     .cc-trophy{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,#fff6d0,#fff);text-align:left}
     .cc-trophy p{margin:0;font-size:14px}.cc-trophy small{font-size:14px;color:var(--muted)}
+    .fw-age{font-size:13px;color:var(--muted);margin:2px 0 4px}.fw-age b.calm{color:#2a8a4a}.fw-age b.mid{color:#c07a00}.fw-age b.wild{color:#c33}.fw-age b.down{color:#c33}
     .ev-toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:flex-start;max-width:min(92vw,440px);background:#fff;border:2px solid #9cc7ff;border-radius:14px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px;cursor:pointer;transition:opacity .5s}.ev-toast.good{border-color:#8fd19e}.ev-toast.bad{border-color:#f3a3a3}.ev-toast i{font-style:normal;font-size:24px}.ev-toast b{display:block}.ev-toast small{color:var(--muted);line-height:1.4}.ev-toast.out{opacity:0}
     .celebrate{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;pointer-events:none;animation:celIn .35s ease-out}
     .celebrate span{background:linear-gradient(90deg,#fff3c4,#fff);border:2px solid #ffd23d;border-radius:999px;padding:8px 16px;font-weight:700;color:#7a5a06;font-size:14px;box-shadow:0 6px 18px #0002;white-space:nowrap}
@@ -2724,10 +2725,39 @@
     const MAINT_AGE_NEW=0.010, MAINT_AGE_OLD=0.030;   /* 1年ごとに増える割合 */
     function maintFactorOf(plane){
       if(!plane)return 1;
-      const fresh=REAL_NEW.has(plane.type);
+      const fresh=REAL_NEW.has(plane.type),age=airframeAge(plane);
       const base=fresh?MAINT_NEW:MAINT_OLD, slope=fresh?MAINT_AGE_NEW:MAINT_AGE_OLD;
-      return base*(1+slope*planeAge(plane));
+      /* 2026-12-05：15年を超えると疲労点検・腐食の手当てで急に重くなる（30年で約2倍の上乗せ） */
+      return base*(1+slope*age+MAINT_AGE_SQ*Math.pow(Math.max(0,age-15),2));
     }
+    /* ── 2026-12-05：機体の古さ ──
+       > 飛行機が壊れる、あるいは年数によって維持費が増えるといった調整はどうでしょう？
+       整備費は機齢で増えていたが、生産中で20年1.2倍・中古で20年1.8倍と弱く、30年遊んでも機体を入れ替える理由がなかった。
+       中古機も「保有してからの年数」で数えていて、買った日は0年＝「安いけれど古い」が無かった。
+       ・機齢（airframeAge）＝入ってきたときの機齢 age0 ＋ 保有年数。中古は15年落ち（開業1年目に買うものは8年落ち）
+       ・重整備：機齢6年ごとに3週間（大型機は4週間）飛べない。費用は席数と機齢で決まる
+       ・臨時整備：古い機体ほど当たりやすく、休みも長い。若い機体ばかりなら起きにくい
+       減価償却と売値は「保有してからの年数」のまま（中古の値段は買ったときの相場に入っている） */
+    const USED_AGE=15,USED_AGE_FIRST=8,HEAVY_EVERY=6,MAINT_AGE_SQ=0.004;
+    function airframeInit(type){const fresh=REAL_NEW.has(type);
+      const age0=fresh?0:(state.week<=52?USED_AGE_FIRST:USED_AGE);
+      const left=(HEAVY_EVERY-(age0%HEAVY_EVERY))||HEAVY_EVERY;
+      return {age0,nextHeavy:state.week+left*52};}
+    function airframeAge(p){return (p&&p.age0||0)+planeAge(p);}
+    function isWide(p){return ((aircraftCatalog[p.type]||{}).seats||0)>=230;}
+    function heavyWeeks(p){return isWide(p)?4:3;}
+    function heavyCost(p){const sts=(aircraftCatalog[p.type]||{}).seats||70;
+      return Math.round((2e8+sts*1.5e6)*(1+0.03*Math.max(0,airframeAge(p)-10))/1e6)*1e6;}
+    function planeDown(p,week){return !!p&&(p.downUntil||0)>(week==null?state.week:week);}
+    function breakRisk(p){const a=airframeAge(p);return 0.25+Math.pow(a/15,2);}
+    /* 毎週：重整備の時期が来た機体をドックへ */
+    function heavyCheckTurn(){const out=[];
+      state.planes.forEach(p=>{if(p.nextHeavy==null){p.nextHeavy=state.week+((HEAVY_EVERY-((p.age0||0)%HEAVY_EVERY))||HEAVY_EVERY)*52;}
+        if(state.week<p.nextHeavy)return;
+        const c=heavyCost(p),wk=heavyWeeks(p);state.cash-=c;p.downUntil=Math.max(p.downUntil||0,state.week+wk+1);   /* 決算のあとで週が進むので +1（次の週から wk 週） */p.nextHeavy=state.week+HEAVY_EVERY*52;
+        out.push(`🛠 ${p.id}（${(aircraftCatalog[p.type]||{}).name}・機齢${airframeAge(p).toFixed(0)}年）が重整備へ：${wk}週運休・${yen(c)}`);
+        logEvent('🛠',`${p.id} 重整備（機齢${airframeAge(p).toFixed(0)}年）`);});
+      return out;}
     function reqRunway(type){const m=aircraftCatalog[type];return m.runwayReq||minRunway[m.sizeClass]||2000;}
     const sizeClassLabel={commuter:'コミューター機',prop:'プロペラ機',regional:'リージョナルジェット',narrow:'小型ジェット',wide:'大型ジェット'};
     const minRunway={commuter:500,prop:1500,regional:1800,narrow:2000,wide:2500};
@@ -6523,7 +6553,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* 週の決算で呼ぶ。知名度も育てる */
     function intlSettle(){
       let rev=0,cost=0,pax=0;const rows=[];
-      (state.intlRoutes||[]).forEach(r=>{const p=state.planes.find(x=>x.id===r.planeId);if(!p)return;
+      (state.intlRoutes||[]).forEach(r=>{const p=state.planes.find(x=>x.id===r.planeId);if(!p||planeDown(p))return;
         const w=intlWeek(r,p);if(!w)return;rev+=w.rev;cost+=w.cost;pax+=w.pax;rows.push({id:r.id,name:`${r.from}—${r.city}`,net:w.net,load:w.load});
         const a=state.intlAware||(state.intlAware={});a[r.city]=Math.min(75,intlAware(r.city)+1.5);});
       state.intlRoutes=(state.intlRoutes||[]).filter(r=>state.planes.some(x=>x.id===r.planeId));
@@ -7498,15 +7528,18 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       /* 臨時整備：いちばん整備費の重い機体（生産終了で歳をとった機体）が当たりやすい。
          2026-11-22 に入れた「古い機体は整備がかさむ」を、できごとでも感じられるように */
       {id:'maint',w:2,when(c){
-          const pls=state.planes.filter(p=>planeRoutes(p).some(r=>r.aircraftId));if(!pls.length)return null;
-          const pl=pls.slice().sort((a,b)=>maintFactorOf(b)-maintFactorOf(a))[0];
+          const pls=state.planes.filter(p=>planeRoutes(p).some(r=>r.aircraftId)&&!planeDown(p));if(!pls.length)return null;
+          /* 2026-12-05：古い機体の多い会社ほど起きやすい（若い機体ばかりなら4回に1回ほどに）。当たるのも古い機体ほど */
+          const risk=pls.reduce((t,p)=>t+breakRisk(p),0)/pls.length;if(Math.random()>Math.min(1,risk))return null;
+          let r=Math.random()*pls.reduce((t,p)=>t+breakRisk(p),0);const pl=pls.find(p=>(r-=breakRisk(p))<0)||pls[0];
           return{pl,rows:c.rows.filter(x=>x.plane===pl.id)};},
         build({pl,rows}){
           const m=aircraftCatalog[pl.type]||{},old=!REAL_NEW.has(pl.type);
           const cost=evRound(Math.max(1500000,evSum(rows,x=>x.opc)*0.25*maintFactorOf(pl)));
-          return{ic:'🛠️',good:false,title:`${m.name||pl.type}が臨時整備でドック入り`,
-            desc:`安全第一。機齢${planeAge(pl).toFixed(1)}年。${old?'生産終了の機体なので、部品待ちが長引いた。':'部品はすぐ届いた。'}整備費 <b>−${yen(cost)}</b>`,
-            run(){state.cash-=cost;}};}},
+          const age=airframeAge(pl),down=age>=28?3:age>=20?2:1;
+          return{ic:'🛠️',good:false,title:`${pl.id}（${m.name||pl.type}）が故障でドック入り`,
+            desc:`安全第一。機齢${age.toFixed(0)}年。${old?'生産終了の機体なので、部品待ちが長引いた。':'部品はすぐ届いた。'}<br>整備費 <b>−${yen(cost)}</b>・<b>${down}週</b>運休${age>=20?'（古い機体は直すのに時間がかかる）':''}`,
+            run(){state.cash-=cost;pl.downUntil=Math.max(pl.downUntil||0,state.week+down);}};}},
       /* チャーター：受けると、その機体の定期便が今週1日運休する。いつも得とは限らない */
       {id:'charter',w:2,when(c){
           const by={};c.rows.forEach(x=>{(by[x.plane]=by[x.plane]||[]).push(x);});
@@ -7992,6 +8025,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const w=atWeek(previewWeek(r),()=>weeklyEstimate(r,p));
       return w.revenue-w.opcost;
     }
+    /* 機齢・次の重整備・壊れやすさ。整備中なら残りの週 */
+    function agingLineHtml(p){const a=airframeAge(p),left=Math.max(0,(p.nextHeavy||0)-state.week),r=breakRisk(p);
+      const lv=r<0.6?['低','calm']:r<1.5?['中','mid']:['高','wild'];
+      const down=planeDown(p)?`<b class="down">🛠 整備中（あと${p.downUntil-state.week}週・便は欠航）</b>　`:'';
+      return `<div class="fw-age">${down}機齢 <b>${a.toFixed(0)}年</b>　次の重整備 あと<b>${Math.ceil(left/52*10)/10}年</b>（${heavyWeeks(p)}週・約${yen(heavyCost(p))}）　壊れやすさ <b class="${lv[1]}">${lv[0]}</b>${a>=25?'　<small>そろそろ入れ替えどき</small>':''}</div>`;}
     function fleetDutyRows(p){
       const held=planeRoutes(p).slice().sort((a,b)=>slotDef(a.timeBand).dep-slotDef(b.timeBand).dep);
       const money=v=>`${v>=0?'+':'−'}${yen(Math.abs(Math.round(v)))}`;
@@ -8115,6 +8153,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           <span class="shop-cash">所持金 ${yen(Math.round(state.cash))}</span>
           <button class="shop-close" id="closeFleetSetup">✕ とじる</button></div>
         <div class="fw-sub">${m.name}｜${m.maker}｜実${cfg.effSeats}席・品質${cfg.quality}｜${held.length?`${held.length}便を担当`:p.intlRoute?'🌏 国際線に就航中':'待機中'}</div>
+        ${agingLineHtml(p)}
         <div class="shop-body">${planeSettingHtml(p)}</div>
         ${bar}</div></div>`;
       paintModal('fleetModal',html,()=>{
@@ -8414,7 +8453,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
              76席のE170が16億でE175が48億、というのが「なぜ」か分からないままだった */
           +(()=>{const fresh=REAL_NEW.has(id);
             const mf=Math.round((fresh?MAINT_NEW:MAINT_OLD)*100)-100;
-            return `<b class="${fresh?'line-new':'line-old'}">${fresh?'🏭 生産中':'🏭 生産終了（中古相場）'}</b>`
+            return `<b class="${fresh?'line-new':'line-old'}">${fresh?'🏭 生産中（新品で届く）':`🏭 生産終了（中古・${state.week<=52?USED_AGE_FIRST:USED_AGE}年落ちで届く）`}</b>`
               +`　🛠 整備費 ${mf>=0?'+':''}${mf}%${fresh?'':'（機齢でさらに増えます）'}`
               +`　🛋 客室 ${cabinLabel(id)}`
               +`　📉 価値の下落 年${Math.round(deprRate(id)*100)}%　`;})()
@@ -8528,7 +8567,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const roomAfter=Math.round((fleetValue()+model.cost)*0.70)+500000000-state.loan;
       if(debt>roomAfter)return notice(`借入枠が ${yen(debt-roomAfter)} 足りません。手持ちを増やすか、借入を返してください。`);
       state.cash-=down;state.loan+=debt;
-      state.planes.push({id:newPlaneId(),type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});
+      state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});
       sfx.cash();notice(`${model.name} をローンで購入（頭金 ${yen(down)}／借入 ${yen(debt)}）。利息は毎週 ${yen(Math.round(state.loan*loanRate()))} です。`);
       payPlaneBack(model.cost,model.name);
       if(state.planes.length>1)radio('buy');firstPlaneBought();render();
@@ -8539,8 +8578,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function planeCashback(cost){const r=companyMods().planeBack;if(!(r>0))return 0;return Math.round(cost*r);}
     function payPlaneBack(cost,label){const back=planeCashback(cost);if(back>0){state.cash+=back;
       notice(`✈ 桜重工の株主優待：${label} の代金から ${yen(back)} が戻りました。`);}return back;}
-    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:newPlaneId(),type,assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
-    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:newPlaneId(),type,assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     /* 保証金は返却時に戻る（＝リースの利点は「初期費用が軽い」こと）。
        古いセーブには deposit が無いので、そのときは定価の5%で計算し直す。 */
     function leaseDeposit(p){return p.deposit!=null?p.deposit:leaseDepositOf(p.type);}
@@ -10892,6 +10931,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       /* その週全体の出足。良い週・悪い週があり、全路線が同じ方向に少しだけ引っ張られる */
       const weekMood=Math.max(0.88,Math.min(1.12,1+gauss()*0.045));
       assigned.forEach(r=>{const pl=state.planes.find(p=>p.id===r.aircraftId);
+        /* 整備中（重整備・臨時整備）の機体の便は欠航。売上も運航費も出ない */
+        if(planeDown(pl)){cancelled+=r.frequency||0;rows.push({id:r.id,name:routeName(r),kind:routeKindLabel(r),plane:pl.id,freq:r.frequency,load:0,rev:0,pax:0,opc:0,fcLoad:0,cancelled:r.frequency||0,net:0,fcNet:0,down:1});return;}
         const fc=weeklyEstimate(r,pl);                               /* プレイヤーが見ていた予想 */
         {const nz=routeNoise(r);liveNoise={dem:nz.dem*weekMood,show:nz.show};}   /* 実際の一週間 */
         const wk=weeklyEstimate(r,pl);
@@ -10933,7 +10974,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          if(now<ceil)state.regionAware[rg]=Math.min(ceil,now+0.8*df.awGrow);
          else if(now>ceil)state.regionAware[rg]=Math.max(ceil,now-0.35);
        });
-       state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...tickAirportDev(),...checkPromotions(),...trunkWarTurn(),...dw.news];
+       state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...tickAirportDev(),...checkPromotions(),...trunkWarTurn(),...heavyCheckTurn(),...dw.news];
       const fareMoved=applyFarePolicy(true);   /* 搭乗率連動のときだけ、毎週すこし動かす */
       if(fareMoved)devNews.push(`💴 来週の需要予報から ${fareMoved}路線の運賃を決めました`);
       const w=state.week;

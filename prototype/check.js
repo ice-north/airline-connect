@@ -538,6 +538,7 @@ const SCAN = () => {
       weekOverride = state.week + 1; const next = estimateOperation(r).demand; weekOverride = null;
       state.evBoost = []; invalidateInf();
       const base = estimateOperation(r).demand;
+      weekOverride = state.week + 1; const baseNext = estimateOperation(r).demand; weekOverride = null;   /* 次の週は季節の波・祭りで変わるので、同じ週どうしで比べる */
       return {
         n: fired.length, titles: [...new Set(fired.map(f => f.t))].length,
         acctOff: acct.filter(x => x !== 0).length,
@@ -545,7 +546,7 @@ const SCAN = () => {
         badFest: fired.filter(f => /祭|まつり|どんたく|くんち|おどり/.test(f.t))
                       .filter(f => !FESTIVALS.some(x => f.t.startsWith(x.name) && x.woy.includes(f.woy))).map(f => f.t + '@' + f.woy),
         badWx: fired.filter(f => /台風で欠航|大雪で空港/.test(f.t)).filter(f => !(f.wx === 'typhoon' || f.wx === 'snow')).length,
-        boost: { base: Math.round(base), now: Math.round(now), next: Math.round(next) }
+        boost: { base: Math.round(base), now: Math.round(now), next: Math.round(next), baseNext: Math.round(baseNext) }
       };
     });
     check('お金　3年まわして、毎週の決算と資金の動きが一致する', ev.acctOff === 0, ev.acctOff + '週ずれ');
@@ -554,8 +555,8 @@ const SCAN = () => {
     check('できごと　祭りはその週・その空港でだけ出る', ev.badFest.length === 0, ev.badFest.join(' / '));
     check('できごと　振替の札は台風・大雪の週にだけ出る', ev.badWx === 0, ev.badWx + '回');
     check('できごと　需要の増し分はその週だけ効く',
-      ev.boost.now > ev.boost.base * 1.2 && Math.abs(ev.boost.next - ev.boost.base) <= ev.boost.base * 0.15,
-      `ふだん ${ev.boost.base} → 祭りの週 ${ev.boost.now} → 次の週 ${ev.boost.next}`);
+      ev.boost.now > ev.boost.base * 1.2 && Math.abs(ev.boost.next - ev.boost.baseNext) <= ev.boost.baseNext * 0.05,
+      `ふだん ${ev.boost.base} → 祭りの週 ${ev.boost.now} → 次の週 ${ev.boost.next}（増し分なしの次の週 ${ev.boost.baseNext}）`);
     /* 拠点は第5まで。開くほど高く、どの拠点も夜間×2・駐機地に選べる */
     const bases = await page.evaluate(() => {
       resetGame();
@@ -981,6 +982,21 @@ const SCAN = () => {
       return { notCounted, shown, nightIn, returned };
     });
     check('国際線　機体は国内の座席の枠に数えず、国際線の枠に入る', iv.notCounted, '');
+    const age = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e11; window.showEventCard = () => {};
+      buyPlaneById('CRJ7'); buyPlaneById('A320'); state.fleetSetup = null;
+      const [u, n] = state.planes;
+      const used = u.age0 === 8 && n.age0 === 0;
+      const older = maintFactorOf({ type: 'CRJ7', age0: 25, boughtWeek: state.week }) > maintFactorOf({ type: 'CRJ7', age0: 5, boughtWeek: state.week }) * 1.5;
+      /* 路線に載せて、重整備の週から欠航になるか */
+      state.routes.push({ id: 'hv', from: '福岡', stops: ['宮崎'], park: '福岡', frequency: 7, fare: '普通', timeBand: DEP_SLOTS[2].k, days: [0,1,2,3,4,5,6], trips: 1, season: 'all', matWeeks: 8, aircraftId: u.id });
+      state.week = u.nextHeavy; const c0 = state.cash; settleWeek();
+      const paid = c0 - state.cash > 0, down = planeDown(u);
+      settleWeek(); const row = (state.lastWeekReport.rows || []).find(r => r.id === 'hv');
+      return { used, older, down, cancelled: !!row && row.rev === 0 && row.cancelled > 0, next: u.nextHeavy - state.week };
+    });
+    check('機体の古さ　中古は年数つきで届き、古いほど整備費が重い・機齢6年ごとに重整備で欠航',
+      age.used && age.older && age.down && age.cancelled && age.next > 52 * 5, JSON.stringify(age));
     await page.reload(); await page.waitForTimeout(800);   /* ほかの項目が showEventCard を差し替えているので元に戻す */
     const pop = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame();

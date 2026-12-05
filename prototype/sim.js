@@ -128,6 +128,8 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED])=>{
            for(let i=0;i<n;i++){const k0=state.planes.length;leasePlaneById('A320');if(state.planes.length===k0)break;const pl=state.planes[state.planes.length-1];
              state.routes.push({id:'war'+w+'_'+i,from:best.org,stops:[best.d],park:best.org,frequency:7,fare:'普通',timeBand:DEP_SLOTS[i%16].k,days:all,trips:1,season:'all',matWeeks:0,aircraftId:pl.id});made++;}
            lastWar=w;state.fleetSetup=null;invalidateInf();logOut(`⚔ w${w} ${best.org}—${best.d}（他社${best.rf}便）に${made}便`);}}}
+     /* 2026-12-05：機齢25年を超えた機体は入れ替える（返す・売る。空いた枠は expand が埋め直す） */
+     if(w%13===0)state.planes.filter(p=>airframeAge(p)>=25&&!p.intlRoute).forEach(p=>{planeRoutes(p).slice().forEach(r=>{r.aircraftId=null;});if(p.leased)returnLease(p.id);else sellPlane(p.id);});
      /* パイロット養成所：後半の余ったお金を座席の枠に変える */
      if(w%13===0)['academy1','academy2'].forEach(id=>{const it=facilityCatalog[id];
        if(it&&!(state.facilities||[]).includes(id)&&(!it.needs||(state.facilities||[]).includes(it.needs))&&state.cash>it.cost+fixed26+reserve()*4){buyUpgrade('facility',id);logOut(`🎓 w${w} ${it.name}`);}});
