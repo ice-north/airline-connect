@@ -997,6 +997,14 @@ const SCAN = () => {
     });
     check('機体の古さ　中古は年数つきで届き、古いほど整備費が重い・機齢6年ごとに重整備で欠航',
       age.used && age.older && age.down && age.cancelled && age.next > 52 * 5, JSON.stringify(age));
+    const bk = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e10; window.showEventCard = () => {};
+      buyPlaneById('A320'); state.fleetSetup = null;
+      state.cash = -3e8; settleWeek(); const saved = !state.gameOver && state.cash >= 0 && state.loan > 0;
+      state.gameOver = false; state.cash = -1e12; settleWeek(); const over = !!state.gameOver;
+      state.gameOver = false; return { saved, over };
+    });
+    check('倒産　資金が少し足りないだけなら借入枠から自動で借りる・借りきれないと倒産', bk.saved && bk.over, JSON.stringify(bk));
     await page.reload(); await page.waitForTimeout(800);   /* ほかの項目が showEventCard を差し替えているので元に戻す */
     const pop = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame();

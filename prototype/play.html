@@ -10987,7 +10987,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       /* 2026-10-28：株価は週が変わるときに動かす。
          いま見ている値段で買った直後に数字が変わるのを避ける */
       moveStockPrices();
-      state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();if(state.cash<0)state.gameOver=true;
+      state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();
+      /* 2026-12-05：資金がマイナスになったら、まず借入枠から自動で借りて埋める。借りきれないときだけ倒産。
+         それまでは借入0・毎週+1.7億円の黒字の会社でも、買収の直後に4億円足りないだけで倒産していた（むずかしい20年目のボット） */
+      if(state.cash<0){const need=Math.ceil(-state.cash/1e8)*1e8;
+        if(need<=loanRoom()){state.loan+=need;state.cash+=need;logEvent('🏦',`資金不足を緊急借入 ${yen(need)} で埋めた`);
+          devNews.push(`🏦 資金がマイナスになったので、銀行から ${yen(need)} を緊急で借りました（借入 ${yen(Math.round(state.loan))}・利息は毎週かかります）`);}
+        else state.gameOver=true;}
       accumulateQuarter(state.lastWeekReport);
       rows.forEach(x=>{const r=state.routes.find(y=>y.id===x.id);if(r)r.lossStreak=x.net<0?(r.lossStreak||0)+1:0;});
       advanceOutlook();                                 /* 今週の空模様が確定し、予報が1つ先へずれる */
