@@ -434,6 +434,7 @@
     .al-info b{display:block;font-size:14px;color:#2a4657}
     .al-info span{display:block;font-size:14px;color:#405964;margin-top:1px}
     .al-note{color:#1373a6 !important}
+    .div-btn.on,.perk-btn.on{outline:3px solid #1f9fe0;background:#e8f5fd}
     .al-btn{flex:0 0 auto;width:auto !important;padding:7px 10px !important;font-size:14px !important;white-space:nowrap}
     .al-b{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:7px;font-size:14px;font-weight:500;vertical-align:middle;color:#fff}
     .al-b.own{background:#2fa35a}.al-b.eq{background:#e0a01a}.al-b.cd{background:#1f9fe0}
@@ -2649,7 +2650,7 @@
       });
       p.density=d.density;
       p.svcItems=d.svcItems.slice();
-      state.cash-=cost;
+      state.cash-=cost;taxCut(cost);
       if(cost>0)sfx.cash();else sfx.tap();
       notice(`${p.id} の設定を変更しました${cost>0?`（${yen(cost)}）`:'（費用なし）'}：${ch.map(c=>c.label).join('／')}`);
       state.fleetSetup=null;state.fleetDraft=null;
@@ -2754,7 +2755,7 @@
     function heavyCheckTurn(){const out=[];
       state.planes.forEach(p=>{if(p.nextHeavy==null){p.nextHeavy=state.week+((HEAVY_EVERY-((p.age0||0)%HEAVY_EVERY))||HEAVY_EVERY)*52;}
         if(state.week<p.nextHeavy)return;
-        const c=heavyCost(p),wk=heavyWeeks(p);state.cash-=c;p.downUntil=Math.max(p.downUntil||0,state.week+wk+1);   /* 決算のあとで週が進むので +1（次の週から wk 週） */p.nextHeavy=state.week+HEAVY_EVERY*52;
+        const c=heavyCost(p),wk=heavyWeeks(p);state.cash-=c;taxCut(c);p.downUntil=Math.max(p.downUntil||0,state.week+wk+1);   /* 決算のあとで週が進むので +1（次の週から wk 週） */p.nextHeavy=state.week+HEAVY_EVERY*52;
         out.push(`🛠 ${p.id}（${(aircraftCatalog[p.type]||{}).name}・機齢${airframeAge(p).toFixed(0)}年）が重整備へ：${wk}週運休・${yen(c)}`);
         logEvent('🛠',`${p.id} 重整備（機齢${airframeAge(p).toFixed(0)}年）`);});
       return out;}
@@ -2809,7 +2810,7 @@
       if(d.council)return notice(`${name} の利用促進協議会には参加済みです。`);
       if(!myFlightsAt(name))return notice(`${name} に就航してからでないと参加できません。`);
       if(state.cash<COUNCIL_COST)return notice(`拠出金 ${yen(COUNCIL_COST)} が あと ${yen(COUNCIL_COST-state.cash)} 足りません。`);
-      state.cash-=COUNCIL_COST;d.council=true;
+      state.cash-=COUNCIL_COST;taxCut(COUNCIL_COST);d.council=true;
       sfx.chime();notice(`${name} の利用促進協議会に参加しました。地元の機運が育ちやすくなります（×1.8）。`);
       saveGame();render();
     }
@@ -2916,7 +2917,7 @@
       if(cost==null)return notice(`拠点は第${BASE_COSTS.length+1}まで。これ以上は開けません。`);
       {const need=nextBaseSeats();if(fleetSeats()<need)return notice(`第${n}拠点は、保有座席 ${need.toLocaleString()}席から開けます（いま ${fleetSeats().toLocaleString()}席）。`);}
       if(state.cash<cost)return notice(`第${n}拠点の開設費 ${yen(cost)} が不足しています。`);
-      state.cash-=cost;
+      state.cash-=cost;taxCut(cost);
       if(!state.secondBase)state.secondBase=name;else state.moreBases=(state.moreBases||[]).concat([name]);
       logEvent('🏢',`${name}に第${n}拠点`);
       invalidateInf();notice(`${name} を第${n}拠点に開設。夜間格納費が ×2 に下がり、ここ発着の路線を組めます。`);sfx.launch();radio('base');render();}
@@ -2934,7 +2935,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -3381,7 +3382,7 @@
       if(hasHandling(name))return notice(`${name} では受託済みです。`);
       if(!canHandle(name))return notice(`${name} で受託するには、自社の便が週4便以上、他社の発着が1日20回以上必要です。`);
       if(state.cash<HANDLING_SETUP)return notice(`立ち上げ費 ${yen(HANDLING_SETUP)} に あと ${yen(HANDLING_SETUP-state.cash)} 必要です。`);
-      state.cash-=HANDLING_SETUP;
+      state.cash-=HANDLING_SETUP;taxCut(HANDLING_SETUP);
       if(!state.handling)state.handling={};
       state.handling[name]={week:state.week};
       sfx.chime();notice(`${name} で他社便の地上業務を受託しました。週 ${yen(handlingIncome(name))} の収入になります。`);
@@ -3392,7 +3393,7 @@
       if(!canDevelop(name))return notice(`${name} に就航してからでないと建てられません。`);
       const c=loungeCost(name);
       if(state.cash<c)return notice(`ラウンジの建設費 ${yen(c)} に あと ${yen(c-state.cash)} 必要です。`);
-      state.cash-=c;
+      state.cash-=c;taxCut(c);
       if(!state.lounges)state.lounges={};
       state.lounges[name]={week:state.week,paid:c};
       sfx.launch();notice(`${name} に自社ラウンジを開設しました。出張客の満足度とシェアが上がります。`);
@@ -3784,8 +3785,36 @@
     /* 外部の株主へ配る額。赤字の週は配らない（配当は利益から出すもの） */
     function ownDividend(net){
       if(!isListed()||!state.floatUnits||!(net>0))return 0;
-      return Math.round(net*ownFloatRate()*DIV_PAYOUT);
+      return Math.round(net*ownFloatRate()*divPayout());
     }
+    /* ── 2026-12-06：配当の方針・株主優待・株式交換 ──
+       > 自分の会社の上場で資金を手に入れる。そして配当や優待で吐き出す。自社株買いを実施する
+       それまで配当は黒字の50%で決め打ち、払っても見返りがなく、強いボットは一度も上場しなかった。
+       ・配当の方針（DIV_POLICIES）：多く配るほど株価の人気が上がり、配らないと下がる。
+         市場の持ち分が過半数（ACTIVIST_LINE）になると、物言う株主が「50%以上配れ」と言ってくる
+       ・株主優待（OWN_PERKS）：上場していて市場に株があるとき、運賃の割引券を配る。
+         毎週の売上の一部が費用になるかわりに、全路線の需要が上がり、株価の人気も上がる＝余ったお金を旅客に変える
+       ・株式交換：仲間にする代金の半分までを、新しく出す自社株で払える（現金が減らないかわりに株が薄まる） */
+    const DIV_POLICIES=[{v:0,n:'配らない',mood:-0.15},{v:0.3,n:'控えめ（30%）',mood:-0.05},{v:0.5,n:'ふつう（50%）',mood:0},{v:0.7,n:'手厚く（70%）',mood:0.06}];
+    const ACTIVIST_LINE=0.5;
+    function activist(){return isListed()&&ownFloatRate()>ACTIVIST_LINE;}
+    function divPayout(){const v=state.divPayout!=null?state.divPayout:DIV_PAYOUT;return activist()?Math.max(0.5,v):v;}
+    function divPolicy(){const v=divPayout();return DIV_POLICIES.reduce((b,x)=>Math.abs(x.v-v)<Math.abs(b.v-v)?x:b,DIV_POLICIES[2]);}
+    function setDivPayout(v){if(!isListed())return;if(activist()&&v<0.5)return notice('市場の持ち分が過半数なので、物言う株主が50%未満の配当を認めません。自社株を買い戻すと戻せます。');
+      state.divPayout=v;sfx.tap();notice(`配当の方針を「${divPolicy().n}」にしました。`);saveGame();render();}
+    const OWN_PERKS=[{n:'なし',cost:0,dem:0,mood:0},
+      {n:'割引券',ic:'🎫',cost:0.015,dem:0.03,mood:0.05,tx:'株主に運賃の割引券を配る'},
+      {n:'割引券＋ラウンジ',ic:'🛋',cost:0.035,dem:0.05,mood:0.09,tx:'割引券に加えて空港ラウンジに招く'}];
+    /* 優待の効き目は市場の持ち分に比例（30%で満額）。株主が少なければ配る先も少ない */
+    function perkScale(){return isListed()?Math.min(1,ownFloatRate()/0.3):0;}
+    function ownPerk(){return OWN_PERKS[state.ownPerk||0]||OWN_PERKS[0];}
+    function perkDemandMult(){return 1+ownPerk().dem*perkScale();}
+    function perkWeekCost(revenue){return Math.round(Math.max(0,revenue)*ownPerk().cost*perkScale());}
+    function setOwnPerk(i){if(!isListed())return;state.ownPerk=i;invalidateInf();sfx.tap();
+      notice(i?`株主優待「${OWN_PERKS[i].n}」を始めました。毎週の売上の${(OWN_PERKS[i].cost*perkScale()*100).toFixed(1)}%がかかり、全路線の需要が+${(OWN_PERKS[i].dem*perkScale()*100).toFixed(1)}%になります。`:'株主優待をやめました。');saveGame();render();}
+    /* 株式交換で払える上限（代金の半分）と、そのために出す株数 */
+    function swapPlan(cost){if(!isListed())return null;const px=ownPx(),half=Math.round(cost*0.5),units=Math.floor(half/(px*STOCK_UNIT));if(units<1)return null;
+      const paid=units*px*STOCK_UNIT,after=(state.floatUnits+units)/(state.shareUnits+units);return{units,paid,cash:Math.max(0,cost-paid),after};}
     /* 1週ぶんの人気の動き。先週の利益率で上下し、放っておくと1へ戻る */
     function moveOwnPrice(){
       if(!isListed())return;
@@ -3798,7 +3827,7 @@
          公開価格は帳簿より2割高く、入った現金で帳簿のほうも太るので、
          上場直後の人気は1を下回る。そこから1へ戻そうとすると、
          赤字を出していても株価がじりじり上がるという嘘になっていた。 */
-      const tgt=state.ownMood0>0?state.ownMood0:1;
+      const tgt=(state.ownMood0>0?state.ownMood0:1)*(1+divPolicy().mood+ownPerk().mood*perkScale());   /* 2026-12-06：配当の方針と優待で、人気の戻る先が動く */
       const back=(tgt-(state.ownMood>0?state.ownMood:1))*0.12;
       const noise=(Math.random()*2-1)*0.020;
       state.ownMood=Math.max(0.45,Math.min(2.2,(state.ownMood>0?state.ownMood:1)*(1+mom+brand+back+noise)));
@@ -5716,7 +5745,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const stopsN=routeStops(route).length;
         const circuitBonus=stopsN>=3?1.15:stopsN===2?1.10:1; /* 巡回は乗り継ぎ客を拾える */
         /* 運賃を除いた、この市場の素の大きさ（1日あたり） */
-        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to)*intlFeedMult(from,to);
+        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to)*intlFeedMult(from,to)*perkDemandMult();
         /* ── 2026-11-29：同じ区間を飛ぶ自社の別路線と、客を分け合う ──
            それまでシェアは「この路線の便数 対 他社の便数」だけで出していて、
            同じ区間に別の路線を置くと、市場がまるごと1つずつ配られていた。
@@ -6546,7 +6575,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function openIntlBranch(city){
       const c=INTL_CITIES[city];if(!c||intlBranchOpen(city))return;
       if(state.cash<c.branch)return notice(`${city}支店の開設費 ${yen(c.branch)} が不足しています。`);
-      state.cash-=c.branch;state.intlBranches=Object.assign({},state.intlBranches,{[city]:state.week});
+      state.cash-=c.branch;taxCut(c.branch);state.intlBranches=Object.assign({},state.intlBranches,{[city]:state.week});
       logEvent('🌏',`${city}に海外支店`);sfx.launch();notice(`${city}に海外支店を開きました。就航できます。`);render();
     }
     function startIntlRoute(city,from,planeId){
@@ -6590,7 +6619,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function intlSeatRoom(){return intlSeatCap()-intlSeats();}
     function intlTrainCost(){return Math.round(INTL_TRAIN_BASE*Math.pow(INTL_TRAIN_MULT,state.intlSeatLv||0)/1e8)*1e8;}
     function buyIntlTraining(){const c=intlTrainCost();if(state.cash<c)return notice(`国際線の乗員訓練に ${yen(c)} が要ります。`);
-      state.cash-=c;state.intlSeatLv=(state.intlSeatLv||0)+1;logEvent('🎓',`国際線の乗員訓練（枠 ${intlSeatCap()}席）`);sfx.cash();
+      state.cash-=c;taxCut(c);state.intlSeatLv=(state.intlSeatLv||0)+1;logEvent('🎓',`国際線の乗員訓練（枠 ${intlSeatCap()}席）`);sfx.cash();
       notice(`国際線の枠が ${intlSeatCap().toLocaleString()}席 になりました。`);render();}
     /* 国際線のために機体を借りて、そのまま就航させる（国内の座席の枠は使わない） */
     function leaseIntlPlane(city,from,type){
@@ -6690,6 +6719,30 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),600);},4200);
     }
     /* 年度末：1年ぶんのまとめを yearbook へ */
+    /* ── 2026-12-06：法人税 ──
+       > A列車で行こうでは、税金というのもあります
+       年度末（第52週）に、その年の利益の TAX_RATE を納める。利益＝毎週の決算の合計（株主への配当の前）から、
+       その年に使った投資・一時の支出（機体・施設・拠点・ホテル・買収・広告・重整備・できごと…＝taxCut）を引いたもの。
+       赤字の年は TAX_LOSS_YEARS 年まで繰り越して、次の黒字から引ける。
+       ねらい：後半にお金を貯め込むほど税で削られ、使った（投資した）お金は税がかからない。
+       「余ったお金をどう使うか」を考える理由にする。株や自社株買いは投資ではないので引けない */
+    const TAX_RATE=0.30, TAX_LOSS_YEARS=5;
+    function taxCut(x){if(x>0)state.yTaxCut=(state.yTaxCut||0)+x;}
+    function taxBaseNow(){return Math.round((state.yTaxGross||0)-(state.yTaxCut||0));}
+    function taxCarry(){return (state.taxLoss||[]).filter(l=>fiscalYear(state.week)-l.fy<=TAX_LOSS_YEARS).reduce((a,l)=>a+l.amt,0);}
+    /* いまの見込み（年度の途中なら、ここまでのぶん） */
+    function taxEstimate(){const base=taxBaseNow();if(base<=0)return{base,carry:taxCarry(),taxable:0,tax:0};
+      const carry=taxCarry(),taxable=Math.max(0,base-carry);return{base,carry,taxable,tax:Math.round(taxable*TAX_RATE)};}
+    function payCorpTax(fy){
+      const base=taxBaseNow();let tax=0;
+      state.taxLoss=(state.taxLoss||[]).filter(l=>fy-l.fy<TAX_LOSS_YEARS);
+      if(base<0)state.taxLoss.push({fy,amt:-base});
+      else{let left=base;state.taxLoss.sort((a,b)=>a.fy-b.fy).forEach(l=>{const u=Math.min(l.amt,left);l.amt-=u;left-=u;});
+        state.taxLoss=state.taxLoss.filter(l=>l.amt>0);tax=Math.round(left*TAX_RATE);}
+      state.cash-=tax;state.lastTax={fy,base,tax};state.taxPaid=(state.taxPaid||0)+tax;
+      state.yTaxGross=0;state.yTaxCut=0;
+      if(tax>0)logEvent('🧾',`法人税 ${yen(tax)}`);
+      return tax;}
     function closeYear(fy){
       const y=state.yAcc||{revenue:0,net:0,pax:0},r=ranking();
       (state.yearbook=state.yearbook||[]).push({fy,share:r.selfShare,rank:r.selfRank,n:r.n,revenue:Math.round(y.revenue),net:Math.round(y.net),pax:Math.round(y.pax),
@@ -7503,7 +7556,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           addBoost({aps:f.aps,mult:1.30,from:state.week,to:state.week,label:f.name});
           return{ic:f.ic,good:true,title:`${f.name}がやってきた！`,
             desc:`今週は${f.aps[0]}発着の便の需要が<b>3割増し</b>（満席の便は単価が上がります）。<br>対象：${evNames(rows)}<br>実行委員会から「機内で告知して、協賛しませんか」と声がかかった。`,
-            options:[{label:`協賛する（−${yen(cost)}・${regionName(rg)}の認知度 ${Math.round(regionAware(rg))}→${Math.round(Math.min(100,regionAware(rg)+4))}）`,run(){state.cash-=cost;bumpAware(rg,4);
+            options:[{label:`協賛する（−${yen(cost)}・${regionName(rg)}の認知度 ${Math.round(regionAware(rg))}→${Math.round(Math.min(100,regionAware(rg)+4))}）`,run(){state.cash-=cost;taxCut(cost);bumpAware(rg,4);
                 rows.forEach(x=>{if((x.r.matWeeks||0)<MAT_MAX_WEEKS)x.r.matWeeks=Math.min(MAT_MAX_WEEKS,(x.r.matWeeks||0)+3);});}},
               {label:'今回は見送る',run(){}}]};}},
       /* 季節の波：その地方の空港の需要が1〜2割増し、2週 */
@@ -7535,7 +7588,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           const ty=kind==='typhoon',cost=evRound(evSum(rows,evRev)*0.08);
           return{ic:ty?'🌀':'❄️',good:false,title:ty?'台風で欠航が出た':'大雪で空港に足止め',
             desc:`${evNames(rows)}で、乗れなかったお客さんが空港にあふれている。`+(ty?'他社便への振替を手配する？':'ホテルとバスを手配する？'),
-            options:[{label:`${ty?'他社便に振り替える':'ホテルとバスを手配する'}（−${yen(cost)}・ブランド+2）`,run(){state.cash-=cost;state.brand=Math.min(100,state.brand+2);}},
+            options:[{label:`${ty?'他社便に振り替える':'ホテルとバスを手配する'}（−${yen(cost)}・ブランド+2）`,run(){state.cash-=cost;taxCut(cost);state.brand=Math.min(100,state.brand+2);}},
               {label:'規定どおり払い戻すだけ（ブランド−2・3週のあいだ需要−6%）',run(){state.brand=Math.max(0,state.brand-2);
                 addBoost({routes:rows.map(x=>x.id),mult:0.94,from:state.week,to:state.week+2,label:'評判'});}}]};}},
       /* 燃料高：先週の運航費の7%。石油株の読みは 2026-10-28 のまま */
@@ -7544,7 +7597,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           const cost=evRound(c.opc*0.07);
           return{ic:'⛽',good:false,title:'燃料価格が高騰',
             desc:`今週の燃料代がかさんだ（運航費の7%、<b>−${yen(cost)}</b>）。石油株は上がり、航空会社の株は売られている。`,
-            run(){state.cash-=cost;shockStocks({oil:1.14+Math.random()*0.10},0.94-Math.random()*0.04,'⛽ 原油高');}};}},
+            run(){state.cash-=cost;taxCut(cost);shockStocks({oil:1.14+Math.random()*0.10},0.94-Math.random()*0.04,'⛽ 原油高');}};}},
       /* 臨時整備：いちばん整備費の重い機体（生産終了で歳をとった機体）が当たりやすい。
          2026-11-22 に入れた「古い機体は整備がかさむ」を、できごとでも感じられるように */
       {id:'maint',w:2,when(c){
@@ -7559,7 +7612,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           const age=airframeAge(pl),down=age>=28?3:age>=20?2:1;
           return{ic:'🛠️',good:false,title:`${pl.id}（${m.name||pl.type}）が故障でドック入り`,
             desc:`安全第一。機齢${age.toFixed(0)}年。${old?'生産終了の機体なので、部品待ちが長引いた。':'部品はすぐ届いた。'}<br>整備費 <b>−${yen(cost)}</b>・<b>${down}週</b>運休${age>=20?'（古い機体は直すのに時間がかかる）':''}`,
-            run(){state.cash-=cost;pl.downUntil=Math.max(pl.downUntil||0,state.week+down);}};}},
+            run(){state.cash-=cost;taxCut(cost);pl.downUntil=Math.max(pl.downUntil||0,state.week+down);}};}},
       /* チャーター：受けると、その機体の定期便が今週1日運休する。いつも得とは限らない */
       {id:'charter',w:2,when(c){
           const by={};c.rows.forEach(x=>{(by[x.plane]=by[x.plane]||[]).push(x);});
@@ -8553,7 +8606,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* 2026-10-27：建設会社の優待（buildCostMult）はここ。表示も同じ buildPrice を通す */
     function buyUpgrade(kind,id){const isEquip=kind==='equip',cat=isEquip?equipmentCatalog:facilityCatalog,owned=isEquip?state.equipment:state.facilities,it=cat[id];if(!it||owned.includes(id))return;if(it.needs&&!owned.includes(it.needs))return notice(`先に「${cat[it.needs].name}」が要ります。`);
       const price=buildPrice(it.cost);
-      if(state.cash<price)return notice(`購入まであと ${yen((price-state.cash))} 必要です。`);state.cash-=price;owned.push(id);
+      if(state.cash<price)return notice(`購入まであと ${yen((price-state.cash))} 必要です。`);state.cash-=price;taxCut(price);owned.push(id);
       /* 現金が資産に変わるだけ。費用ではないので、買った週を覚えて償却していく */
       if(!state.assetBought)state.assetBought={};state.assetBought[id]=state.week;notice(`${it.name} を導入しました。`);render();}
     function firstPlaneBought(){if(!state.tutorial.done&&state.tutorial.step===0&&state.planes.length===1)state.tutorial.step=1;
@@ -8586,7 +8639,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       /* 買った機体ぶんだけ枠が増えるので、その機体を担保に入れた状態で判定する */
       const roomAfter=Math.round((fleetValue()+model.cost)*0.70)+500000000-state.loan;
       if(debt>roomAfter)return notice(`借入枠が ${yen(debt-roomAfter)} 足りません。手持ちを増やすか、借入を返してください。`);
-      state.cash-=down;state.loan+=debt;
+      state.cash-=down;taxCut(down+debt);state.loan+=debt;
       state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});
       sfx.cash();notice(`${model.name} をローンで購入（頭金 ${yen(down)}／借入 ${yen(debt)}）。利息は毎週 ${yen(Math.round(state.loan*loanRate()))} です。`);
       payPlaneBack(model.cost,model.name);
@@ -8598,7 +8651,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function planeCashback(cost){const r=companyMods().planeBack;if(!(r>0))return 0;return Math.round(cost*r);}
     function payPlaneBack(cost,label){const back=planeCashback(cost);if(back>0){state.cash+=back;
       notice(`✈ 桜重工の株主優待：${label} の代金から ${yen(back)} が戻りました。`);}return back;}
-    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
+    function buyPlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}if(state.cash<model.cost)return notice(`購入まであと ${yen((model.cost-state.cash))} 必要です。`);state.cash-=model.cost;taxCut(model.cost);state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',boughtWeek:state.week,paid:model.cost});notice(`${model.name} を購入しました。装備を設定し、便へ配属できます。`);payPlaneBack(model.cost,model.name);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     function leasePlaneById(type){const model=aircraftCatalog[type];if(!model)return;{const w=seatGuard(type);if(w)return notice(w);}const fee=leaseFeeOf(type),deposit=leaseDepositOf(type);if(state.cash<deposit)return notice(`リース保証金 ${yen(deposit)} が不足しています。`);state.cash-=deposit;state.planes.push({id:newPlaneId(),type,...airframeInit(type),assigned:null,density:'std',service:'std',leased:true,leaseFee:fee,deposit,boughtWeek:state.week});   /* 2026-11-22：これが無いと planeAge() が開業時扱いになり、借りた瞬間から古い機体として整備費がかさむ */notice(`${model.name} をリース導入（保証金${yen(deposit)}／週${yen(fee)}）。返却すれば保証金は戻ります。`);sfx.cash();if(state.planes.length>1)radio('buy');firstPlaneBought();render();}
     /* 保証金は返却時に戻る（＝リースの利点は「初期費用が軽い」こと）。
        古いセーブには deposit が無いので、そのときは定価の5%で計算し直す。 */
@@ -8714,13 +8767,19 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(kind==='ally'){
         if(cur)return notice(`${c} とはもう提携しています。`);
         const cost=allyCost(c);if(state.cash<cost)return notice(`${c} との提携には ${yen(cost)} 必要です。`);
-        state.cash-=cost;state.alliances[c]='ally';
+        state.cash-=cost;taxCut(cost);state.alliances[c]='ally';
         notice(`${c} と提携しました。乗継のお客さんが増え、この会社は自社路線に攻めてきません。`);
       }else{
         if(cur==='member')return notice(`${c} はもう仲間です。`);
         const why=memberBlockedWhy(c);if(why)return notice(why+'。');
-        const cost=memberCost(c);if(state.cash<cost)return notice(`${c} を仲間にするには ${yen(cost)} 必要です。`);
-        state.cash-=cost;state.alliances[c]='member';state.lastMergeWeek=state.week;logEvent('🤝',`${c}を仲間に`);
+        const cost=memberCost(c),sw=kind==='swap'?swapPlan(cost):null;
+        if(kind==='swap'&&!sw)return notice('株式交換は上場してからです。');
+        const cashNeed=sw?sw.cash:cost;
+        if(state.cash<cashNeed)return notice(`${c} を仲間にするには ${yen(cashNeed)} 必要です。`);
+        state.cash-=cashNeed;taxCut(cashNeed);state.alliances[c]='member';state.lastMergeWeek=state.week;logEvent('🤝',`${c}を仲間に${sw?'（株式交換）':''}`);
+        /* 2026-12-06：株式交換。相手の株主に自社の新しい株を渡す。株が薄まったぶん少し売られる */
+        if(sw){state.shareUnits+=sw.units;state.floatUnits+=sw.units;state.ownMood=Math.max(0.45,(state.ownMood>0?state.ownMood:1)*0.97);
+          notice(`🔁 代金のうち ${yen(sw.paid)} を自社株 ${sw.units.toLocaleString()}単元で払いました。市場の持ち分は ${Math.round(ownFloatRate()*100)}%に${activist()?'（過半数：物言う株主が配当50%以上を求めます）':''}。`);}
         /* 2026-10-28：持っていた株は会社ごと自分のものになるので、ここで消す（払い戻しはしない） */
         const had=carrierUnits(c);settleCarrierShares(c,'member');
         notice(`${c} が仲間になりました！毎週の収入とお客さんが自社に加わります。`
@@ -8746,7 +8805,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const cur=researchDept();
       if(d.units<cur.units){state.research=k;sfx.tap();notice(`調査部門を「${d.label}」に縮小しました。本社経費は下がりますが、見込みは粗くなります。`);saveGame();render();return;}
       if(state.cash<d.setup)return notice(`${d.label} の立ち上げに あと ${yen(d.setup-state.cash)} 必要です。`);
-      state.cash-=d.setup;state.research=k;
+      state.cash-=d.setup;taxCut(d.setup);state.research=k;
       sfx.chime();notice(`${d.label} を設置しました（立ち上げ ${yen(d.setup)}）。以後の見込みが正確になります。`);
       saveGame();render();
     }
@@ -8951,12 +9010,18 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         ${nLease?`リース機${nLease}機は借り物なので資産に入りません。`:''}空港の滑走路延長や商業施設は自社の持ち物にならないため、資産ではなく費用として扱っています。</p>
       </div>`;
     }
+    /* 2026-12-06：法人税の見込み。年度末にいきなり引かれると、ただの罰に見える */
+    function taxBoxHtml(){const e=taxEstimate(),lt=state.lastTax,wLeft=52-weekOfYear(state.week);
+      return `<div class="money-line" style="margin-top:8px"><span class="ml-ic">🧾</span><div><b>今年の法人税の見込み ${e.tax?yen(e.tax):'なし'}</b><small>年度末（あと${wLeft}週）に、今年の利益の${Math.round(TAX_RATE*100)}%を納めます。<b>機体・施設・ホテル・拠点・買収・広告に使ったお金は利益から引かれます</b>（株・自社株買いは引けません）。</small></div></div>
+      <div class="fin-grid"><div><span>今年の決算の合計</span><b>${yen(Math.round(state.yTaxGross||0))}</b></div><div><span>引ける投資・支出</span><b>−${yen(Math.round(state.yTaxCut||0))}</b></div>
+        ${e.carry?`<div><span>繰り越した赤字</span><b>−${yen(e.carry)}</b></div>`:''}${lt?`<div><span>去年の法人税</span><b class="loss">${lt.tax?'−'+yen(lt.tax):'なし'}</b></div>`:''}</div>`;}
     function financeHtml(){const wk=state.loan?Math.round(state.loan*loanRate()):0,lease=state.planes.reduce((s,p)=>s+(p.leased?p.leaseFee:0),0);
       return `<div class="fin-box"><div class="money-line"><span class="ml-ic">🏦</span><div><b>あと ${yen(loanRoom())} まで借りられます</b><small>機体が増えると銀行がもっと貸してくれます</small></div></div>
       <div class="fin-grid"><div><span>借りている額</span><b>${yen(state.loan)}</b></div><div><span>毎週の利息</span><b class="loss">−${yen(wk)}</b></div>${lease?`<div><span>毎週のリース料</span><b class="loss">−${yen(Math.round(lease))}</b></div>`:''}
         <div><span>機体の資産価値</span><b>${yen(fleetValue())}</b></div><div><span>毎週の目減り</span><b class="loss">−${yen(state.planes.reduce((s,p)=>s+planeDepreciation(p),0))}</b></div>
         <div><span>資金＋資産</span><b>${yen(Math.round(state.cash)+fleetValue()-state.loan)}</b></div></div>
       <p style="font-size:14px;color:var(--muted);margin:6px 2px 0">機体は<b>持っているだけで値が下がります</b>（生産中の型で年${Math.round(DEPR_NEW*100)}%、生産終了なら年${Math.round(DEPR_OLD*100)}%）。借入枠はこの<b>資産価値の7割</b>なので、古い機体ばかりだと枠も痩せます。</p>
+      ${taxBoxHtml()}
       <div class="fin-ops"><button class="mini-btn fin-btn" data-fin="borrow" ${loanRoom()<loanStep()?'disabled':''}>${yen(loanStep())} 借りる</button><button class="mini-btn fin-btn" data-fin="repay" ${state.loan<=0?'disabled':''}>${yen(Math.min(state.loan,loanStep()))} 返す</button></div>
       <p style="font-size:14px;color:var(--muted);margin:7px 2px 0">利息は毎週 <b>${(loanRate()*100).toFixed(2)}%</b>。機体を買う頭金が足りないときの<b>つなぎ</b>に使いましょう。資金がマイナスになると倒産です。</p></div>`;}
     /* ── 2026-10-27：お金の窓（🏦銀行・📈証券）──
@@ -8985,7 +9050,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         <p class="stk-note">公開価格は<b>純資産 ÷ 発行済み株式 × 1.2</b>で決まります。いまなら <b>${px.toLocaleString()}円</b>／株（発行済み ${IPO_UNITS.toLocaleString()}単元）。<br>
         <b>どれだけ市場に出すか</b>で、入るお金と、毎週の配当の重さが決まります。</p>
         <div class="ipo-ops">${IPO_LOTS.map(p=>`<button class="mini-btn ipo-btn" data-ipo="${p}" ${r.ok?'':'disabled'}>
-          <b>${Math.round(p*100)}% 売り出す</b><i>${yen(px*STOCK_UNIT*Math.round(IPO_UNITS*p))} 入る</i><em>毎週の配当は黒字の ${Math.round(p*DIV_PAYOUT*100)}%</em></button>`).join('')}</div>
+          <b>${Math.round(p*100)}% 売り出す</b><i>${yen(px*STOCK_UNIT*Math.round(IPO_UNITS*p))} 入る</i><em>毎週の配当は黒字の ${Math.round(p*divPayout()*100)}%</em></button>`).join('')}</div>
         ${r.ok?'':'<p class="stk-note">条件がそろうと押せるようになります。</p>'}`;
       }
       const px=ownPx(),pv=ownPrevPx(),chg=pv?(px-pv)/pv*100:0;
@@ -9009,7 +9074,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       <p class="stk-note" style="margin-top:0">買い戻した株は消すので、<b>1株の値打ちが上がり、毎週の配当が軽くなります</b>。少し高く付きます（市場価格＋${Math.round((BUYBACK_PREM-1)*100)}%）。</p>
       <div class="ipo-ops">${BACK_LOTS.map(p=>{const n=Math.min(state.floatUnits,Math.max(1,Math.round(state.shareUnits*p))),bp=Math.round(px*BUYBACK_PREM),cost=bp*STOCK_UNIT*n;
         return `<button class="mini-btn back-btn" data-back="${p}" ${(!state.floatUnits||state.cash<cost)?'disabled':''}><b>${Math.round(p*100)}% 買い戻す</b><i>${yen(cost)} 払う</i><em>${n.toLocaleString()}単元 × ${bp.toLocaleString()}円</em></button>`;}).join('')}</div>
-      ${state.floatUnits?'':'<p class="stk-note">外部の株はすべて自社に戻りました。配当はもう要りません。</p>'}`;
+      ${state.floatUnits?'':'<p class="stk-note">外部の株はすべて自社に戻りました。配当はもう要りません。</p>'}
+      <h4 class="stk-head">💴 配当の方針</h4>
+      <p class="stk-note" style="margin-top:0">黒字の週に、もうけのこの割合を株主へ配ります（市場の持ち分ぶん）。<b>多く配るほど株価の人気が上がり</b>、配らないと下がります。${activist()?`<br><b>⚠ 市場の持ち分が${Math.round(ownFloatRate()*100)}%（過半数）なので、物言う株主が50%以上の配当を求めています。</b>`:''}</p>
+      <div class="ipo-ops">${DIV_POLICIES.map(d=>`<button class="mini-btn div-btn${divPolicy().v===d.v?' on':''}" data-div="${d.v}" ${activist()&&d.v<0.5?'disabled':''}><b>${d.n}</b><em>人気 ${d.mood>0?'+':d.mood<0?'−':'±'}${Math.round(Math.abs(d.mood)*100)}%</em></button>`).join('')}</div>
+      <h4 class="stk-head">🎫 株主優待</h4>
+      <p class="stk-note" style="margin-top:0">株主に割引券を配ります。<b>毎週の売上の一部がかかるかわりに、全路線の需要が上がり</b>、株価の人気も上がります。効き目は市場の持ち分に比例します（30%で満額・いま${Math.round(perkScale()*100)}%）。${r&&r.perk?`<br>先週の優待の費用 −${yen(r.perk)}`:''}</p>
+      <div class="ipo-ops">${OWN_PERKS.map((k,i)=>`<button class="mini-btn perk-btn${(state.ownPerk||0)===i?' on':''}" data-perk="${i}"><b>${k.ic?k.ic+' ':''}${k.n}</b>${i?`<i>売上の${(k.cost*perkScale()*100).toFixed(1)}%</i><em>需要 +${(k.dem*perkScale()*100).toFixed(1)}%</em>`:'<em>費用なし</em>'}</button>`).join('')}</div>`;
     }
     /* ── 2026-10-28：証券の窓を2枚のタブにした ──
        「他社の株を買うと優待が付く」を足したので、この窓には
@@ -9141,6 +9212,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         else{
           if(!a)btns+=`<button class="mini-btn al-btn" data-ally="${c}" data-kind="ally" ${state.cash>=ac?'':'disabled'}>提携 ${yen(ac)}</button>`;
           btns+=`<button class="mini-btn al-btn" data-ally="${c}" data-kind="member" ${(!why&&state.cash<mc)||why?'disabled':''}>仲間 ${yen(mc)}</button>`;
+          {const sp=isListed()?swapPlan(mc):null;   /* 2026-12-06：株式交換（代金の半分まで自社株で） */
+           if(sp)btns+=`<button class="mini-btn al-btn" data-ally="${c}" data-kind="swap" ${why||state.cash<sp.cash?'disabled':''} title="代金の半分 ${yen(sp.paid)} を自社株 ${sp.units.toLocaleString()}単元で払う。市場の持ち分 ${Math.round(ownFloatRate()*100)}%→${Math.round(sp.after*100)}%">株式交換 現金${yen(sp.cash)}＋株</button>`;}
         }
         /* 2026-10-21：押せない理由を黙っていると、ただ壊れたボタンに見える */
         return `<div class="al-row"><div class="al-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div><div class="al-info"><b>${c} ${badge(a)}</b><span>${f}往復/日${a==='member'?`　毎週 +${yen(carrierWeeklyProfit(c))}`:''}${(a!=='member'&&carrierUnits(c))?`　持株 ${(carrierStake(c)*100).toFixed(1)}%（そのぶん値引き）`:''}</span>${(a!=='member'&&!why&&mergePremium(c)>0)?`<span class="al-why">⬆ 格上の買収：自社の路線より ${Math.round((carrierWeight(c)/ownOrganicWeight()-1)*100)}% 大きいので、割増 +${Math.round(mergePremium(c)*100)}%</span>`:''}${(a!=='member'&&why)?`<span class="al-why">${why}</span>`:''}</div><div class="al-btns">${btns}</div></div>`;}).join('');
@@ -9213,7 +9286,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const cost=preAdCost(dest,kind);
       if(state.cash<cost)return notice(`${k.label} に あと ${yen(cost-state.cash)} 必要です。`);
       const cur=(state.preAds||{})[dest];
-      state.cash-=cost;
+      state.cash-=cost;taxCut(cost);
       if(!state.preAds)state.preAds={};
       const add=cur&&preAdOf(dest)?preAdOf(dest).mat:0;
       state.preAds[dest]={week:state.week,kind,mat:Math.min(MAT_MAX_WEEKS,add+k.mat)};
@@ -9251,20 +9324,20 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     function promoAction(act,routeId){
       /* 2026-10-27：テレビ局の優待（adCostMult）はこの4つに効く。表示も adPrice を通す */
-      if(act==='ad'){const cost=adPrice(40000000);if(nationalAware()>=100)return notice('全国の認知度はすでに最大です。');if(state.cash<cost)return notice(`広告費 ${yen(cost)} が不足しています。`);state.cash-=cost;bumpAware(null,8);notice(`全国広告を展開。どの地域でも認知度 +8（全国平均 ${Math.round(nationalAware())}）。`);render();return;}
+      if(act==='ad'){const cost=adPrice(40000000);if(nationalAware()>=100)return notice('全国の認知度はすでに最大です。');if(state.cash<cost)return notice(`広告費 ${yen(cost)} が不足しています。`);state.cash-=cost;taxCut(cost);bumpAware(null,8);notice(`全国広告を展開。どの地域でも認知度 +8（全国平均 ${Math.round(nationalAware())}）。`);render();return;}
       /* 地域広告：狙った地域だけ、全国広告より安く大きく上げられる。
          幹線に入る前に、その地域で名前を売っておく手が打てる。 */
       if(act==='regad'){const rg=routeId,cost=adPrice(REG_AD_COST);
         if(!REGIONS[rg])return;
         if(regionAware(rg)>=100)return notice(`${regionName(rg)} の認知度はすでに最大です。`);
         if(state.cash<cost)return notice(`広告費 ${yen(cost)} が不足しています。`);
-        state.cash-=cost;bumpAware(rg,14);
+        state.cash-=cost;taxCut(cost);bumpAware(rg,14);
         notice(`${regionName(rg)} で集中広告。${regionName(rg)}の認知度が ${Math.round(regionAware(rg))} に。`);render();return;}
       const r=state.routes.find(x=>x.id===routeId);if(!r)return;
       /* 路線の販促は、その路線がつなぐ両方の地域に効く */
       const rgsOf=rt=>{const s=[];routePath(rt).forEach(ap=>{const g=regionOf(ap);if(s.indexOf(g)<0)s.push(g);});return s;};
-      if(act==='campaign'){const cost=adPrice(15000000);if(state.cash<cost)return notice(`キャンペーン費 ${yen(cost)} が不足しています。`);state.cash-=cost;r.matWeeks=Math.min(MAT_MAX_WEEKS,(r.matWeeks||0)+5);rgsOf(r).forEach(g=>bumpAware(g,1));notice(`${routeName(r)} のキャンペーンで路線認知度が上昇。`);render();return;}
-      if(act==='event'){const cost=adPrice(35000000);if(state.cash<cost)return notice(`イベント費 ${yen(cost)} が不足しています。`);state.cash-=cost;r.matWeeks=Math.min(MAT_MAX_WEEKS,(r.matWeeks||0)+9);rgsOf(r).forEach(g=>bumpAware(g,3));notice(`${routeName(r)} で就航イベント／タイアップを実施。沿線の認知度が大きく上昇。`);render();return;}
+      if(act==='campaign'){const cost=adPrice(15000000);if(state.cash<cost)return notice(`キャンペーン費 ${yen(cost)} が不足しています。`);state.cash-=cost;taxCut(cost);r.matWeeks=Math.min(MAT_MAX_WEEKS,(r.matWeeks||0)+5);rgsOf(r).forEach(g=>bumpAware(g,1));notice(`${routeName(r)} のキャンペーンで路線認知度が上昇。`);render();return;}
+      if(act==='event'){const cost=adPrice(35000000);if(state.cash<cost)return notice(`イベント費 ${yen(cost)} が不足しています。`);state.cash-=cost;taxCut(cost);r.matWeeks=Math.min(MAT_MAX_WEEKS,(r.matWeeks||0)+9);rgsOf(r).forEach(g=>bumpAware(g,3));notice(`${routeName(r)} で就航イベント／タイアップを実施。沿線の認知度が大きく上昇。`);render();return;}
     }
     const REG_AD_COST=12000000;
     /* ── 2026-11-16：企画タブを「下で選んで、右で読む」形に組み直した ──
@@ -9417,7 +9490,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(hotelAt(city))return notice(`${city}にはもうホテルがあります。`);
       if(!state.routes.some(r=>flying(r)&&routePath(r).includes(city)))return notice(`${city}に自社便が飛んでいません。`);
       if(state.cash<HOTEL.cost)return notice(`建設費 ${yen(HOTEL.cost)} が不足しています。`);
-      state.cash-=HOTEL.cost;if(!state.hotels)state.hotels={};
+      state.cash-=HOTEL.cost;taxCut(HOTEL.cost);if(!state.hotels)state.hotels={};
       state.hotels[city]={week:state.week,paid:HOTEL.cost};logEvent('🏨',`${city}にホテル開業`);
       sfx.launch();notice(`${city}に自社ホテル（${HOTEL.rooms}室）を開業しました。`);invalidateInf();render();
     }
@@ -9494,7 +9567,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function cancelDeal(id){
       const d=(state.deals||[]).find(x=>x.id===id);if(!d)return;
       const fee=dealCancelFee(d);if(state.cash<fee)return notice(`違約金 ${yen(fee)} が不足しています。`);
-      state.cash-=fee;d.end=state.week;d.told=1;sfx.tap();notice(`${DEALS[d.kind].ic} 契約を解約しました（違約金 ${yen(fee)}）。`);invalidateInf();render();
+      state.cash-=fee;taxCut(fee);d.end=state.week;d.told=1;sfx.tap();notice(`${DEALS[d.kind].ic} 契約を解約しました（違約金 ${yen(fee)}）。`);invalidateInf();render();
     }
 
     /* ── 画面：メリット・デメリットを並べる札 ── */
@@ -10178,6 +10251,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           doIPO(+b.dataset.ipo);}));
         document.querySelectorAll('#panel .issue-btn').forEach(b=>b.addEventListener('click',()=>issueShares(+b.dataset.add)));
         document.querySelectorAll('#panel .back-btn').forEach(b=>b.addEventListener('click',()=>buyBackShares(+b.dataset.back)));
+        document.querySelectorAll('#panel .div-btn').forEach(b=>b.addEventListener('click',()=>setDivPayout(+b.dataset.div)));
+        document.querySelectorAll('#panel .perk-btn').forEach(b=>b.addEventListener('click',()=>setOwnPerk(+b.dataset.perk)));
         document.querySelectorAll('#panel .c-lotb').forEach(b=>b.addEventListener('click',()=>{
           const n=+b.dataset.clot;if(state.cLot===n)return;state.cLot=n;sfx.tap();render();}));
         document.querySelectorAll('#panel .cst-btn').forEach(b=>b.addEventListener('click',()=>{
@@ -10979,7 +11054,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const hotel=hotelsWeekTotal();                 /* 2026-11-30：自社ホテル */
       const it=intlSettle(),intl=it.rev-it.cost;     /* 2026-12-01：国際線。国内の旅客（順位表）には数えない */
       const dw=dealsWeek(passengers),deals=dw.net;   /* 2026-11-30：業務提携の補助金・負担金・手数料 */
-      const gross=revenue-opcost-night-lease-interest-overhead+ally+handling+divid+hotel+deals+intl;
+      const perk=perkWeekCost(revenue);            /* 2026-12-06：自社の株主優待 */
+      const gross=revenue-opcost-night-lease-interest-overhead+ally+handling+divid+hotel+deals+intl-perk;
       const shDiv=ownDividend(gross);
       const net=Math.round(gross-shDiv);state.cash+=net;const asg=state.planes.filter(p=>p.assigned),avgQ=asg.length?asg.reduce((s,p)=>s+cabinConfig(p).quality,0)/asg.length:40,avgLoad=rows.length?rows.reduce((s,x)=>s+x.load,0)/rows.length:0,/* 運賃が読みやすい会社ほど信用される。全路線の安定度の平均で ±6 */
       flying2=state.routes.filter(r=>flying(r)),stead=flying2.length?flying2.reduce((s,r)=>s+fareSteadiness(r),0)/flying2.length:1,
@@ -11007,13 +11083,17 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       /* 2026-12-01：年鑑のための年の積み上げ・乗客の累計・節目 */
       state.paxTotal=(state.paxTotal||0)+passengers;
       {const y=state.yAcc||(state.yAcc={revenue:0,net:0,pax:0});y.revenue+=revenue;y.net+=net;y.pax+=passengers;}
+      state.yTaxGross=(state.yTaxGross||0)+gross;
       state._newMilestones=checkMilestones();
-      if(weekOfYear(w)===52)closeYear(fiscalYear(w));
+      if(weekOfYear(w)===52){const fy=fiscalYear(w),b0=taxBaseNow(),tax=payCorpTax(fy);
+        devNews.push(tax>0?`🧾 年度末の法人税 ${yen(tax)}（今年の利益 ${yen(b0)} の${Math.round(TAX_RATE*100)}%${b0-tax/TAX_RATE>1?'、繰り越した赤字を引いたあと':''}）。投資に使ったお金は利益から引かれています`
+          :b0<0?`🧾 今年は赤字（${yen(-b0)}）なので法人税はありません。この赤字は${TAX_LOSS_YEARS}年まで繰り越して、黒字の年に引けます`:`🧾 今年の法人税はありません（繰り越した赤字で相殺）`);
+        closeYear(fy);}
       state.week++;const depr=totalDepreciation();
       /* 2026-10-28：株価は週が変わるときに動かす。
          いま見ている値段で買った直後に数字が変わるのを避ける */
       moveStockPrices();
-      state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();
+      state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,perk,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();
       /* 2026-12-05：資金がマイナスになったら、まず借入枠から自動で借りて埋める。借りきれないときだけ倒産。
          それまでは借入0・毎週+1.7億円の黒字の会社でも、買収の直後に4億円足りないだけで倒産していた（むずかしい20年目のボット） */
       if(state.cash<0){const need=Math.ceil(-state.cash/1e8)*1e8;

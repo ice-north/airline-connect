@@ -967,6 +967,58 @@ const SCAN = () => {
     check('国際線　24都市・欧米は大型機で、1機では週4往復ほど（近距離は毎日）',
       lh.n === 24 && !lh.nyA320 && lh.nyA350 && lh.freqNY >= 3 && lh.freqNY < 7 && lh.freqSeoul === 7, JSON.stringify(lh));
 
+    /* 2026-12-06：法人税・配当の方針・株主優待・株式交換 */
+    const fin = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12; window.showEventCard = () => {}; state.tutorialRun = false;
+      const fy = fiscalYear(state.week);
+      /* 利益100億・投資20億 → 24億 */
+      state.yTaxGross = 100e8; state.yTaxCut = 20e8; state.taxLoss = [];
+      const t1 = payCorpTax(fy);
+      /* 赤字10億は繰り越し、翌年の黒字30億から引く → 6億 */
+      state.yTaxGross = -10e8; state.yTaxCut = 0; const t2 = payCorpTax(fy + 1), carry = taxCarry();
+      state.yTaxGross = 30e8; state.yTaxCut = 0; const t3 = payCorpTax(fy + 2);
+      /* 機体を買うと、その代金が引ける */
+      state.yTaxCut = 0; const t = Object.keys(aircraftCatalog).find(k => aircraftCatalog[k].cost > 0 && !seatGuard(k));
+      buyPlaneById(t); const cutPlane = state.yTaxCut, price = aircraftCatalog[t].cost;
+      /* 株を買っても引けない */
+      const c0 = state.yTaxCut; buyStock(Object.keys(stockCatalog)[0], 1); const cutStock = state.yTaxCut - c0;
+      /* 年度末の決算で実際に引かれる */
+      state.yTaxGross = 0; state.yTaxCut = 0; state.taxLoss = []; state.lastTax = null;
+      while (weekOfYear(state.week) !== 52) { state.yTaxGross += 1e8; state.week++; }
+      const before = { g: state.yTaxGross }; settleWeek(); const paid = state.lastTax;
+      /* 上場・優待・配当 */
+      const unlisted = { perk: perkDemandMult(), cost: perkWeekCost(1e9) };
+      state.shareUnits = IPO_UNITS; state.floatUnits = IPO_UNITS * 0.3; state.listed = true; state.ownMood = 1; state.ownMood0 = 1;
+      state.ownPerk = 2; const perkOn = { mult: perkDemandMult(), cost: perkWeekCost(1e9) };
+      state.floatUnits = IPO_UNITS * 0.15; const perkHalf = perkDemandMult();
+      state.ownPerk = 0; const perkOff = perkDemandMult();
+      state.floatUnits = IPO_UNITS * 0.3;
+      state.divPayout = 0; const div0 = ownDividend(10e8); state.divPayout = 0.7; const div7 = ownDividend(10e8);
+      state.floatUnits = IPO_UNITS * 0.6; state.divPayout = 0; const divAct = ownDividend(10e8), actBlock = activist();
+      /* 株式交換：代金の半分を株で */
+      state.floatUnits = IPO_UNITS * 0.3; state.divPayout = 0.5; state.lastMergeWeek = -9999; state.alliances = {};
+      const tgt = Object.keys(rivals).filter(c => !['JAL', 'ANA'].includes(c) && carrierFreq(c) > 0).sort((a, b) => carrierWeight(a) - carrierWeight(b))[0];
+      window.ownOrganicWeight = () => 1e9;
+      const cost = memberCost(tgt), plan = swapPlan(cost), cash0 = state.cash, fl0 = state.floatUnits;
+      allianceAction(tgt, 'swap');
+      return { t1, t2, t3, carry, cutPlane, price, cutStock, paidTax: paid && paid.tax, gross: before.g, unlisted, perkOn, perkHalf, perkOff, div0, div7, divAct, actBlock,
+        swap: { member: state.alliances[tgt] === 'member', cashUsed: Math.round(cash0 - state.cash), planCash: plan.cash, cost, addUnits: state.floatUnits - fl0, units: plan.units } };
+    });
+    check('税金　利益から投資を引いた額の30%・赤字は繰り越して翌年の黒字から引く',
+      fin.t1 === 24e8 && fin.t2 === 0 && fin.carry === 10e8 && fin.t3 === 6e8, `${fin.t1 / 1e8}億・赤字の年 ${fin.t2}・繰越 ${fin.carry / 1e8}億・翌年 ${fin.t3 / 1e8}億`);
+    check('税金　機体の代金は引ける・株は引けない・年度末の決算で納める',
+      fin.cutPlane === fin.price && fin.cutStock === 0 && Math.abs(fin.paidTax - Math.round(fin.gross * 0.3)) < fin.gross * 0.02,
+      `機体 ${fin.cutPlane / 1e8}億/${fin.price / 1e8}億・株 ${fin.cutStock}・納税 ${Math.round(fin.paidTax / 1e8)}億（決算の合計 ${Math.round(fin.gross / 1e8)}億）`);
+    check('株主優待　上場して市場に株があるときだけ・持ち分30%で満額・需要が上がり売上の一部がかかる',
+      fin.unlisted.perk === 1 && fin.unlisted.cost === 0 && Math.abs(fin.perkOn.mult - 1.05) < 1e-9 && fin.perkOn.cost === 35e6
+      && Math.abs(fin.perkHalf - 1.025) < 1e-9 && fin.perkOff === 1, JSON.stringify({ on: fin.perkOn, half: fin.perkHalf }));
+    check('配当の方針　0%なら配らない・70%は多く配る・市場の持ち分が過半数だと50%未満にできない',
+      fin.div0 === 0 && fin.div7 === Math.round(10e8 * 0.3 * 0.7) && fin.actBlock && fin.divAct === Math.round(10e8 * 0.6 * 0.5),
+      `0%→${fin.div0}・70%→${fin.div7 / 1e6}M・過半数で0%→${fin.divAct / 1e6}M`);
+    check('株式交換　代金の半分までを自社株で払い、現金はそのぶん少なくて済む',
+      fin.swap.member && fin.swap.cashUsed === fin.swap.planCash && fin.swap.cashUsed >= fin.swap.cost * 0.5 && fin.swap.cashUsed < fin.swap.cost && fin.swap.addUnits === fin.swap.units,
+      `代金 ${Math.round(fin.swap.cost / 1e8)}億 → 現金 ${Math.round(fin.swap.cashUsed / 1e8)}億＋株 ${fin.swap.units}単元`);
+
     /* 2026-12-06：国際線の乗り継ぎ客。国際線を飛ばす空港の国内線の需要が上がる（1日1往復＝+3%、最大+15%） */
     const feed = await page.evaluate(() => {
       resetGame(); state.selectedBase = '羽田'; startGame(); state.cash = 1e12; window.showEventCard = () => {}; state.tutorialRun = false;
