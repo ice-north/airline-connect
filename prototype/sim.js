@@ -17,7 +17,7 @@
    ・ホテル（見込み週+3M超）・カード会社・拠点の鉄道・自治体の支援を使う
    ・資金に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける（5年に1回まで）。
      入れる機数は取り分13%に届く最小（14機まで）。座席の枠が足りなければ、座席あたりの稼ぎが
-     いちばん悪い借り物の機体を返して空ける（保有座席の WAR_GIVE＝4割まで）
+     いちばん悪い機体を返す・売って空ける（保有座席の WAR_GIVE＝4割まで）
    ・切り替え：WAR=0 で奪い合いをしない。INTL=1 で国際線も使う（例：INTL=1 node prototype/sim.js 福岡 normal 18）
    ・後半の余ったお金でパイロット養成所を買う
    1年ごとに1行と、日本一になった週を出す。100本・50機くらいまで、1年あたり数十秒。
@@ -130,11 +130,11 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE])=>{
          if(!n){lastWar=w-130;}else{
          /* 枠が足りなければ、座席あたりの稼ぎがいちばん悪い借り物の機体を返して空ける（幹線に賭ける） */
          if(seatRoom()<n*180){const per=p=>{const rs=planeRoutes(p);if(!rs.length)return -1e18;return rs.reduce((a2,r)=>{const w=weeklyEstimate(r,p);return a2+w.net;},0)/cabinConfig(p).effSeats;};
-           const cand=state.planes.filter(p=>p.leased&&!planeRoutes(p).some(r=>String(r.id).startsWith('war'))).sort((x,y)=>per(x)-per(y));
+           const cand=state.planes.filter(p=>!p.intlRoute&&!planeRoutes(p).some(r=>String(r.id).startsWith('war'))).sort((x,y)=>per(x)-per(y));
            let room=seatRoom();const give=[];for(const p of cand){if(room>=n*180)break;give.push(p);room+=cabinConfig(p).effSeats;}
            /* 賭けに回すのは保有座席の4分の1まで（全部返して賭けると、負けたとき立て直せない） */
            const gave=give.reduce((a2,p)=>a2+cabinConfig(p).effSeats,0);
-           if(room>=n*180&&gave<=fleetSeats()*WAR_GIVE){give.forEach(p=>{const ids=planeRoutes(p).map(r=>r.id);returnLease(p.id);state.routes=state.routes.filter(r=>!ids.includes(r.id));});invalidateInf();}}
+           if(room>=n*180&&gave<=fleetSeats()*WAR_GIVE){give.forEach(p=>{const ids=planeRoutes(p).map(r=>r.id);ids.forEach(id=>{const r=state.routes.find(x=>x.id===id);if(r)r.aircraftId=null;});if(p.leased)returnLease(p.id);else sellPlane(p.id);state.routes=state.routes.filter(r=>!ids.includes(r.id));});invalidateInf();}}
          if(seatRoom()>=n*180){let made=0;
            for(let i=0;i<n;i++){const k0=state.planes.length;leasePlaneById('A320');if(state.planes.length===k0)break;const pl=state.planes[state.planes.length-1];
              state.routes.push({id:'war'+w+'_'+i,from:best.org,stops:[best.d],park:best.org,frequency:7,fare:'普通',timeBand:DEP_SLOTS[i%16].k,days:all,trips:1,season:'all',matWeeks:0,aircraftId:pl.id});made++;}
