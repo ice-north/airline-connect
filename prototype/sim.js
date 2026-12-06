@@ -18,7 +18,7 @@
    ・資金に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける（5年に1回まで）。
      入れる機数は取り分13%に届く最小（14機まで）。座席の枠が足りなければ、座席あたりの稼ぎが
      いちばん悪い機体を返す・売って空ける（保有座席の WAR_GIVE＝4割まで）
-   ・切り替え：WAR=0 で奪い合いをしない。INTL=1 で国際線も使う（例：INTL=1 node prototype/sim.js 福岡 normal 18）
+   ・切り替え：WAR=0 で奪い合いをしない。INTL=1 で国際線も使う。FIN=1 で上場・株主優待・株式交換も使う（例：INTL=1 node prototype/sim.js 福岡 normal 18）
    ・後半の余ったお金でパイロット養成所を買う
    1年ごとに1行と、日本一になった週を出す。100本・50機くらいまで、1年あたり数十秒。
    ─────────────────────────────────────────────────────────────── */
@@ -26,13 +26,13 @@
 let chromium;try{({chromium}=require('playwright'));}catch(e){console.error('playwright が見つかりません（check.js と同じ準備が要ります）');process.exit(2);}const path=require('path');
 const [BASE='福岡',DIFF='normal',YEARS='16',SEED='4242']=process.argv.slice(2);
 /* 2026-12-06：遊び方の切り替え。WAR=0 で幹線の奪い合いをしない、INTL=1 で国際線も使う */
-const WAR=process.env.WAR!=='0',INTL=process.env.INTL==='1',WAR_GIVE=+(process.env.WAR_GIVE||0.4);
+const WAR=process.env.WAR!=='0',INTL=process.env.INTL==='1',FIN=process.env.FIN==='1',WAR_GIVE=+(process.env.WAR_GIVE||0.4);
 (async()=>{
 const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+path.join(__dirname,'play.html'));await p.waitForTimeout(1200);
 await p.exposeFunction('logOut',s=>console.log(s));
-await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE])=>{
+await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
  Math.random=(()=>{let s=+SEED;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();
  document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e=>e.style.display='none');
  const names=Object.keys(airports);state.selectedBase=BASE;startGame();
@@ -103,8 +103,11 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE])=>{
        const cd=names.filter(a=>!bs.includes(a)&&canDevelop(a)&&bs.every(x=>distanceKm(a,x)>400)).sort((a,b)=>airports[b].p-airports[a].p)[0];
        if(cd){openSecondBase(cd);logOut(`拠点 w${w} ${cd}`);}}
      if(state.week-(state.lastMergeWeek||-999)>=mergeCooldown()){const org=ownOrganicWeight();
-       const cs=Object.keys(rivals).filter(c=>!isOwned(c)&&!['JAL','ANA'].includes(c)&&carrierWeight(c)<=org*(typeof MERGE_STRETCH==='number'?MERGE_STRETCH:1)&&carrierFreq(c)>0&&memberCost(c)<state.cash-weeklyFixedCost(0)*26-reserve()*2).sort((a,b)=>carrierWeight(b)-carrierWeight(a));
-       if(cs[0]&&!memberBlockedWhy(cs[0])){const c0=cs[0];allianceAction(c0,'member');logOut(`仲間 w${w}(${(w/52).toFixed(1)}y) ${c0} 重さ${Math.round(carrierWeight(c0))} 自力${Math.round(org)}${carrierWeight(c0)>org?' 格上':''}`);}}
+       /* FIN=1：上場していれば、市場の持ち分が過半数にならない範囲で株式交換を使う */
+       const swapOf=c=>{if(!FIN||!isListed())return null;const sp=swapPlan(memberCost(c));return sp&&sp.after<=0.5?sp:null;};
+       const needOf=c=>{const sp=swapOf(c);return sp?sp.cash:memberCost(c);};
+       const cs=Object.keys(rivals).filter(c=>!isOwned(c)&&!['JAL','ANA'].includes(c)&&carrierWeight(c)<=org*(typeof MERGE_STRETCH==='number'?MERGE_STRETCH:1)&&carrierFreq(c)>0&&needOf(c)<state.cash-weeklyFixedCost(0)*26-reserve()*2).sort((a,b)=>carrierWeight(b)-carrierWeight(a));
+       if(cs[0]&&!memberBlockedWhy(cs[0])){const c0=cs[0];allianceAction(c0,swapOf(c0)?'swap':'member');logOut(`仲間 w${w}(${(w/52).toFixed(1)}y) ${c0} 重さ${Math.round(carrierWeight(c0))} 自力${Math.round(org)}${carrierWeight(c0)>org?' 格上':''}`);}}
      /* ── 強い手：ホテル・提携・幹線の奪い合い ── */
      const fixed26=weeklyFixedCost(0)*26;
      if(w%13===0&&state.cash>HOTEL.cost+fixed26+reserve()*2){
@@ -151,6 +154,11 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE])=>{
              leaseIntlPlane(b.c,org,b.t);logOut(`🌏 w${w} ${org}—${b.c}（${b.t}）見込み${(b.v/1e6).toFixed(1)}M 本数${intlRouteCount()}`);}}}
        (state.intlRoutes||[]).forEach(r=>{const p=state.planes.find(x=>x.id===r.planeId);if(p&&state.week-r.since>52){const w2=intlWeek(r,p);if(w2.netN-(p.leased?p.leaseFee:0)<0)stopIntlRoute(r.id);}});
      }
+     /* 2026-12-06：FIN=1 のとき、上場（3年目から・30%）・配当は控えめ（30%）・株主優待（お金が余れば手厚く） */
+     if(FIN&&w%13===0){
+       if(!isListed()&&state.week>156&&ipoReady().ok){doIPO(0.3);logOut(`🏛 w${w} 上場 ${(state.ipoRaised/1e8).toFixed(0)}億`);}
+       if(isListed()){if(!activist()&&state.divPayout!==0.3)state.divPayout=0.3;
+         const want=state.cash>fixed26*4+reserve()*8?2:1;if((state.ownPerk||0)!==want){state.ownPerk=want;invalidateInf();}}}
      /* 2026-12-05：機齢25年を超えた機体は入れ替える（返す・売る。空いた枠は expand が埋め直す） */
      if(w%13===0)state.planes.filter(p=>airframeAge(p)>=25&&!p.intlRoute).forEach(p=>{planeRoutes(p).slice().forEach(r=>{r.aircraftId=null;});if(p.leased)returnLease(p.id);else sellPlane(p.id);});
      /* パイロット養成所：後半の余ったお金を座席の枠に変える */
@@ -162,9 +170,9 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE])=>{
      Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
      const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）`);}
      if(w%52===0){const own=ownOrganicWeight();
-       logOut(`${(w/52).toFixed(0)}年 ${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
+       logOut(`${(w/52).toFixed(0)}年 ${state.lastTax&&state.lastTax.tax?`税${(state.lastTax.tax/1e8).toFixed(0)}億 `:''}${FIN&&isListed()?`市場${Math.round(ownFloatRate()*100)}% `:''}${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
      if(rank1&&w>rank1+8)break;}
  }
  logOut('chap '+JSON.stringify(chap));
-},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE]);
+},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN]);
 console.log('errors',errs.slice(0,5));await b.close();})();
