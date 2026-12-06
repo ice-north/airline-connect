@@ -643,8 +643,21 @@ const SCAN = () => {
       state.alliances = {};
       return { organic, withSub, next, why, wait, gap: mergeCooldown() };
     });
-    check('買収　傘下を足しても、自社の路線より大きい会社は仲間にできない', !!mg.next && /自社の路線より大きい/.test(mg.why || ''),
+    check('買収　傘下を足しても、自社の路線の115%より大きい会社は仲間にできない', !!mg.next && /自社の路線の115%より大きい/.test(mg.why || ''),
       `${mg.next}：${mg.why}`);
+    /* 2026-12-06：格上の買収。自社の路線より少し大きい会社は割増で取れる */
+    const up = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal'; state.cash = 1e12; state.lastMergeWeek = -9999;
+      const c = 'IBEX', w = carrierWeight(c);
+      const res = [];
+      for (const r of [0.95, 1.05, 1.10, 1.20]) { window.ownOrganicWeight = () => w / r;
+        res.push({ r, why: memberBlockedWhy(c), prem: mergePremium(c), cost: memberCost(c), base: carrierValue(c) }); }
+      return res;
+    });
+    check('買収　自社の路線より少し大きい会社（115%まで）は割増で仲間にできる',
+      !up[0].why && up[0].prem === 0 && up[0].cost === up[0].base
+      && !up[1].why && Math.abs(up[1].prem - 0.2) < 0.01 && !up[2].why && Math.abs(up[2].prem - 0.4) < 0.01 && !!up[3].why,
+      up.map(x => `${Math.round(x.r * 100)}%：${x.why ? '不可' : '割増+' + Math.round(x.prem * 100) + '%'}`).join('・'));
     check('買収　次の買収まで、ふつうは約4年（200週）あく', mg.gap === 200 && /あと200週/.test(mg.wait || ''), mg.wait);
 
     /* 便を1本も飛ばしていない会社は仲間にできない（0円で第4章が素通りになっていた） */
@@ -687,14 +700,15 @@ const SCAN = () => {
           boostSeen = true; scoreDuringBoost = carrierScores()['JAL']; }
         const wr = state.trunkWar[k]; if (wr && wr.won && !wonWeek) wonWeek = w; }
       const left = routeCompetitors('新千歳', '福岡').length, jal1 = carrierScores()['JAL'];
-      const won = state.trunkWar[k] || {}, bonus = state.seatBonus || 0;
+      const won = state.trunkWar[k] || {}, bonus = state.seatBonus || 0, cutSeats0 = won.cutSeats || 0, wonBonus0 = won.seatBonus || 0;
       const jalLeg1 = routeCompetitors('新千歳', '福岡').filter(r => r.carrier === 'JAL').reduce((s2, r) => s2 + r.frequency, 0);
       /* 降りると、大手が少しずつ戻ってくる */
       state.routes = []; invalidateInf();
       for (let w = 0; w < 30; w++) { invalidateInf(); settleWeek(); }
       const back = routeCompetitors('新千歳', '福岡').reduce((s2, r) => s2 + r.frequency, 0);
+      const bonusAfter = state.seatBonus || 0;
       seatCap = keepCap;
-      return { smallTrunk, thinW, fullW, worst, wonWeek, left, jal0, jal1, jalLeg0, jalLeg1, scoreDuringBoost, back, bonus, wonBonus: won.seatBonus || 0 };
+      return { smallTrunk, thinW, fullW, worst, wonWeek, left, jal0, jal1, jalLeg0, jalLeg1, scoreDuringBoost, back, bonus, wonBonus: wonBonus0, cutSeats: cutSeats0, bonusAfter };
     });
     check('幹線　1日1便で大きな幹線に入ると赤字', war.smallTrunk < 0, `新千歳—羽田 1便 ${Math.round(war.smallTrunk / 1e6)}M/週`);
     check('幹線　他社8便以下の区間にはSカーブが効かない', war.thinW === 0 && war.fullW === 1, `4便 ${war.thinW}・30便 ${war.fullW}`);
@@ -704,7 +718,9 @@ const SCAN = () => {
       `JAL 開始 ${war.jal0} → 対抗増便中 ${war.scoreDuringBoost}`);
     check('幹線　奪った区間の大手の便は0になる（順位表は便数で数える）', war.jalLeg0 > 0 && war.jalLeg1 === 0,
       `JAL 新千歳—福岡 1日${war.jalLeg0}便 → ${war.jalLeg1}便`);
-    check('幹線　奪い取ると、その区間の機体の座席ぶん枠が増える', war.bonus > 0 && war.bonus === war.wonBonus, `座席の枠 +${war.bonus}席`);
+    check('幹線　奪い取ると、その区間の機体の座席ぶん枠が増える（減便のたびの上乗せも足す）', war.wonBonus > 0 && war.cutSeats > 0 && war.bonus === war.wonBonus + war.cutSeats,
+      `座席の枠 +${war.bonus}席（奪取 ${war.wonBonus}・減便ぶん ${war.cutSeats}）`);
+    check('幹線　降りて大手の便が戻ると、減便でもらった枠も返す', war.bonusAfter < war.bonus && war.bonusAfter >= war.wonBonus, `${war.bonus} → ${war.bonusAfter}席`);
     check('幹線　降りると大手が戻ってくる', war.back > 0, `30週後 他社 1日${war.back}便`);
 
     /* ホテルと業務提携（2026-11-30） */
@@ -950,6 +966,23 @@ const SCAN = () => {
     });
     check('国際線　24都市・欧米は大型機で、1機では週4往復ほど（近距離は毎日）',
       lh.n === 24 && !lh.nyA320 && lh.nyA350 && lh.freqNY >= 3 && lh.freqNY < 7 && lh.freqSeoul === 7, JSON.stringify(lh));
+
+    /* 2026-12-06：国際線の乗り継ぎ客。国際線を飛ばす空港の国内線の需要が上がる（1日1往復＝+3%、最大+15%） */
+    const feed = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '羽田'; startGame(); state.cash = 1e12; window.showEventCard = () => {}; state.tutorialRun = false;
+      const before = intlFeedMult('羽田', '新千歳'), other = () => intlFeedMult('福岡', '那覇');
+      for (let i = 0; i < 8; i++) state.planes.push({ id: 'FX' + i, type: 'A320', density: 'std', service: 'std', boughtWeek: state.week, age0: 0 });
+      state.intlRoutes = [{ id: 'f0', city: 'ソウル', from: '羽田', planeId: 'FX0', freq: 7 }];
+      const one = intlFeedMult('羽田', '新千歳'), oneBack = intlFeedMult('新千歳', '羽田');
+      state.intlRoutes = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'f' + i, city: 'ソウル', from: '羽田', planeId: 'FX' + i, freq: 7 }));
+      const many = intlFeedMult('羽田', '新千歳');
+      state.planes[0].downUntil = state.week + 5; state.intlRoutes = [state.intlRoutes[0]];
+      const down = intlFeedMult('羽田', '新千歳');
+      return { before, one, oneBack, many, down, other: other() };
+    });
+    check('国際線　国際線を飛ばす空港の国内線に乗り継ぎ客（1日1往復で+3%・最大+15%・整備中は無し）',
+      feed.before === 1 && Math.abs(feed.one - 1.03) < 1e-9 && feed.oneBack === feed.one && Math.abs(feed.many - 1.15) < 1e-9 && feed.down === 1 && feed.other === 1,
+      JSON.stringify(feed));
 
     /* 2026-12-04：機体の番号の重なり・国際線の機体の見え方・国際線の枠 */
     const ids = await page.evaluate(() => {

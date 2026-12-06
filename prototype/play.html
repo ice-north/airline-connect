@@ -4150,6 +4150,19 @@
     /* 2026-12-04：本社の格がお金（経費・格納）にしか効かず、シェアには差が出なかった。
        小さな空港の本社は「地元の会社」として選ばれやすい：本社に発着する区間の需要に home を掛ける。
        大きな空港（S・SS）は大手の本丸なので上乗せなし。はじめての1年は掛けない */
+    /* 2026-12-06：国際線の乗り継ぎ客。国際線を飛ばしている空港に発着する国内線の需要を、
+       国際線1日1往復につき INTL_FEED、多くても INTL_FEED_CAP まで上乗せする。
+       それまで国際線は国内の順位に数えず、使うボットも使わないボットも同じ15.5年で日本一になった（やらなくても損をしない）。
+       海外からの客が国内線に乗り継ぎ、国内の客が国際線に乗るため国内線で集まってくる形にする */
+    const INTL_FEED=0.03, INTL_FEED_CAP=0.15;
+    let _feedCache=null;
+    function intlFeedOf(ap){
+      if(!_feedCache||_feedCache._w!==state.week||_feedCache._n!==(state.intlRoutes||[]).length){_feedCache={};(state.intlRoutes||[]).forEach(r=>{const p=state.planes.find(x=>x.id===r.planeId);if(!p||planeDown(p))return;
+        _feedCache[r.from]=(_feedCache[r.from]||0)+(r.freq||7)/7*INTL_FEED;});
+        Object.keys(_feedCache).forEach(k=>{_feedCache[k]=Math.min(INTL_FEED_CAP,_feedCache[k]);});
+        _feedCache._w=state.week;_feedCache._n=(state.intlRoutes||[]).length;}
+      return _feedCache[ap]||0;}
+    function intlFeedMult(from,to){return 1+Math.max(intlFeedOf(from),intlFeedOf(to));}
     function homeMult(from,to){if(!state.base||(from!==state.base&&to!==state.base))return 1;if(typeof isTutorial==='function'&&isTutorial())return 1;return baseTier().home||1;}
     /* 本社えらびの「開幕作戦の材料」。どれも開業の時点の姿で数える */
     let _bpCache={};
@@ -4741,7 +4754,7 @@
        減った便は rivalCut に積み、rivalRoutes から引く。発着枠・順位表・会社の値打ちに
        そのまま効き、便が減るほど自社の取り分が上がる（Sカーブも弱まる）。
        自社がその区間から去れば、運賃は週2%ずつ戻り、減った便も4週に1便ずつ戻ってくる。 */
-    const WAR_BOOST=0.25,WAR_SHARE=0.12,WAR_KEEP=0.05,WAR_FARE_FLOOR=0.62,WAR_FARE_STEP=0.03,WAR_PAIN_LINE=0.5,WAR_CUT=0.15,TRUNK_WAR_FREQ=16;
+    const WAR_BOOST=0.25,WAR_SHARE=0.12,WAR_KEEP=0.05,WAR_FARE_FLOOR=0.62,WAR_FARE_STEP=0.03,WAR_PAIN_LINE=0.5,WAR_CUT=0.15,TRUNK_WAR_FREQ=16,WAR_CUT_SEAT=0.25;
     function warOf(k){return (state.trunkWar||{})[k]||null;}
     /* 路線カードの1行：幹線なら、取り分と大手の出方を出す */
     function warLineHtml(r,wk){
@@ -4756,9 +4769,9 @@
           const pains=Object.keys(war.pain||{}).filter(c=>routeCompetitors(a,b).some(x=>x.carrier===c))
             .map(c=>`${c} ${war.pain[c]}/${warEndurance(c,!((war.cuts[c]||0)>0))}週`);
           out.push(`⚔ <b>${a}—${b}</b> 奪い合い中：取り分 <b>${sh}%</b>・大手の運賃 標準の<b>${Math.round(war.fare*100)}%</b>`
-            +(pains.length?`<br><small>大手の我慢 ${pains.join('・')}（満ちると減便）。取り分が5%を割ると押し返されます</small>`:''));
+            +(pains.length?`<br><small>大手の我慢 ${pains.join('・')}（満ちると減便。減った座席の${Math.round(WAR_CUT_SEAT*100)}%が自社の枠に）。取り分が5%を割ると押し返されます</small>`:'')+(war.cutSeats?`<br><small>ここまでに枠 +${war.cutSeats}席</small>`:''));
           return;}
-        if(rf>=TRUNK_WAR_FREQ)out.push(`🏢 <b>${a}—${b}</b> は幹線（他社1日${rf}便）：取り分 <b>${sh}%</b>。12%を超えると大手が受けて立ちます`);
+        if(rf>=TRUNK_WAR_FREQ)out.push(`🏢 <b>${a}—${b}</b> は幹線（他社1日${rf}便）：取り分 <b>${sh}%</b>。12%を超えると大手が受けて立ちます。減便させるたびに座席の枠が増えます`);
       });
       return out.length?`<div class="rl-war">${out.join('<br>')}</div>`:'';
     }
@@ -4856,7 +4869,11 @@
             state.rivalAdds=(state.rivalAdds||[]).filter(x=>x.frequency>0);
             if(n>0)state.rivalCut[ck]=(state.rivalCut[ck]||0)+n;
             war.cuts[c]=(war.cuts[c]||0)+total;war.pain[c]=0;
-            news.push(f-total<=0?`🏳 ${c}が ${a}—${b} 線から撤退しました！`:`✂ ${c}が ${a}—${b} 線を減便（1日${f}→${f-total}便）`);
+            /* 2026-12-06：減便させるたびに、減った座席の WAR_CUT_SEAT を自社の座席の枠に足す。
+               それまでは大手が1便残らず去ったときだけ見返りがあり（2年以上かかる）、強いボットは一度も仕掛けなかった */
+            const gain=Math.round(total*((aircraftCatalog[carrierPlane(c)]||{}).seats||150)*WAR_CUT_SEAT);
+            state.seatBonus=(state.seatBonus||0)+gain;war.cutSeats=(war.cutSeats||0)+gain;
+            news.push((f-total<=0?`🏳 ${c}が ${a}—${b} 線から撤退しました！`:`✂ ${c}が ${a}—${b} 線を減便（1日${f}→${f-total}便）`)+`　座席の枠 +${gain}席`);
           }
         });
       });
@@ -4869,7 +4886,10 @@
         Object.keys(war.cuts||{}).forEach(c=>{
           const ck=c+'|'+k;
           if(state.rivalCut[ck]<0){state.rivalCut[ck]=0;war.cuts[c]=0;}          /* 対抗増便は、相手がいなくなればすぐ引き上げる */
-          if(state.week%4===0&&state.rivalCut[ck]>0){state.rivalCut[ck]--;war.cuts[c]--;}
+          if(state.week%4===0&&state.rivalCut[ck]>0){state.rivalCut[ck]--;war.cuts[c]--;
+            /* 2026-12-06：戻ってきた便のぶん、減便でもらった枠も返す（仕掛けては去るを繰り返して枠を増やせないように） */
+            const back=Math.min(war.cutSeats||0,Math.round(((aircraftCatalog[carrierPlane(c)]||{}).seats||150)*WAR_CUT_SEAT));
+            if(back>0){war.cutSeats-=back;state.seatBonus=Math.max(0,(state.seatBonus||0)-back);}}
           if(!(state.rivalCut[ck]>0)){delete state.rivalCut[ck];delete war.cuts[c];}else left++;});
         if(war.fare>=1&&!left)delete state.trunkWar[k];
       });
@@ -5122,7 +5142,7 @@
     ];
     function distGeo(la1,ln1,la2,ln2){const rad=Math.PI/180,a=Math.sin((la2-la1)*rad/2)**2+Math.cos(la1*rad)*Math.cos(la2*rad)*Math.sin((ln2-ln1)*rad/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
     let _movCache=null,_pullCache=null,_infCache=null,_attrCache=null;
-    function invalidateInf(){_dayUtilCache={};_ownSlotTable={};_infCache={};_movCache={};_pullCache={};_attrCache=null;_spreadCache={};_ltCache={};_rivMov={};_rivRaw={};_rivSlot={};_apRankCache=null;}
+    function invalidateInf(){_dayUtilCache={};_ownSlotTable={};_infCache={};_movCache={};_pullCache={};_attrCache=null;_spreadCache={};_ltCache={};_rivMov={};_rivRaw={};_rivSlot={};_apRankCache=null;_feedCache=null;}
     /* 「642発着/日」が大きいのか小さいのかは、他の93空港を知らないと分からない。
        数字のとなりに全国順位を添えるために、3つの指標で順位表を作る。
        発着数は便の増減で動くので、invalidateInf() と同じときに作り直す。 */
@@ -5696,7 +5716,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const stopsN=routeStops(route).length;
         const circuitBonus=stopsN>=3?1.15:stopsN===2?1.10:1; /* 巡回は乗り継ぎ客を拾える */
         /* 運賃を除いた、この市場の素の大きさ（1日あたり） */
-        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to);
+        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to)*intlFeedMult(from,to);
         /* ── 2026-11-29：同じ区間を飛ぶ自社の別路線と、客を分け合う ──
            それまでシェアは「この路線の便数 対 他社の便数」だけで出していて、
            同じ区間に別の路線を置くと、市場がまるごと1つずつ配られていた。
@@ -6631,7 +6651,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           ${w?prosCons([`見込み（${(aircraftCatalog[probeType]||{}).name}・${seatsOfType(probeType)}席をリース・${intlFreqLabel(pf)}）：はじめ ${sgn(now)}/週 → 半年ほどで ${sgn(later)}/週`,`運賃 ${yen(w.fare)}（片道）と高い`,`国内の座席の枠を使わない（国際線の枠を使う）`],
             [`他社が1日${w.rf}便。少ない便では客が取れない（取り分${w.share}%）`,`現地の知名度は${Math.round(intlAware(city))}から（飛ぶほど育つ）`,`${INTL_MIN_SEATS}席以上・航続${Math.round(km*1.05).toLocaleString()}km以上の機体と、支店の開設費 ${yen(c.branch)}`,`国内線の全国ランキングには数えない`]):''}
           ${btn}</div>`;}).join('');
-      return `<p class="dev-note">🌏 主要な海外都市と、<b>Sランクの空港</b>（いま ${origins.join('・')||'なし'}）を結べます。<b>${INTL_MIN_SEATS}席以上</b>で航続距離の足りる機体と、都市ごとの<b>海外支店</b>、<b>国際線の枠</b>が要ります。国内線の全国ランキングには数えません。</p>`
+      return `<p class="dev-note">🌏 主要な海外都市と、<b>Sランクの空港</b>（いま ${origins.join('・')||'なし'}）を結べます。<b>${INTL_MIN_SEATS}席以上</b>で航続距離の足りる機体と、都市ごとの<b>海外支店</b>、<b>国際線の枠</b>が要ります。国際線の旅客は全国ランキングには数えませんが、<b>国際線を飛ばす空港の国内線に乗り継ぎ客が増えます</b>（1日1往復につき+${Math.round(INTL_FEED*100)}%、空港ごとに最大+${Math.round(INTL_FEED_CAP*100)}%）。${origins.filter(o=>intlFeedOf(o)>0).map(o=>`いま ${o} +${Math.round(intlFeedOf(o)*100)}%`).join('・')}</p>`
         +frame
         +(rs.length?`<h3 class="step-title">就航中の国際線</h3>${runHtml}`:'')
         +`<h3 class="step-title">海外の都市</h3>${cities}`;
@@ -8669,9 +8689,15 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const wait=mergeCooldown()-(state.week-last);
       if(wait>0)return `前の買収の統合がまだ終わっていません（あと${wait}週）`;
       const mine=ownOrganicWeight(),theirs=carrierWeight(c);
-      if(theirs>mine)return `自社の路線より大きい会社は仲間にできません（相手 ${Math.round(theirs).toLocaleString()}／自社の路線 ${Math.round(mine).toLocaleString()} 旅客。傘下の会社は数えません）`;
+      if(theirs>mine*MERGE_STRETCH)return `自社の路線の${Math.round(MERGE_STRETCH*100)}%より大きい会社は仲間にできません（相手 ${Math.round(theirs).toLocaleString()}／自社の路線 ${Math.round(mine).toLocaleString()} 旅客。傘下の会社は数えません）`;
       return null;
     }
+    /* 2026-12-06：格上の買収。自社の路線より少し大きい会社（MERGE_STRETCH 倍まで）は、上回った割合の MERGE_PREM 倍を割増で払えば取れる。
+       それまでは自社の路線を1つでも上回ると取れず、むずかしいの乱数4242で「あと3%」届かずに小さい会社を取り、
+       5年遅れ（35.1年）になった。「待つ・割増で取る・小さい会社で妥協する」を選べるようにする */
+    const MERGE_STRETCH=1.15, MERGE_PREM=4;
+    function mergePremium(c){const mine=ownOrganicWeight(),theirs=carrierWeight(c);
+      if(!mine||theirs<=mine)return 0;return Math.min(MERGE_STRETCH-1,theirs/mine-1)*MERGE_PREM;}
     function carrierWeeklyProfit(c){return Math.round(carrierFreq(c)*150000);}
     function allianceOf(c){return (state.alliances||{})[c]||null;}
     function isOwned(c){return allianceOf(c)==='member';}
@@ -8682,7 +8708,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       return 1+b;}
     function allyCost(c){return Math.round(carrierValue(c)*0.05);}
     /* 2026-10-28：持っている株は買収の前払い。持株のぶんだけ残りを払えばいい */
-    function memberCost(c){return Math.max(0,Math.round(carrierValue(c)*(1-carrierStake(c))));}
+    function memberCost(c){return Math.max(0,Math.round(carrierValue(c)*(1-carrierStake(c))*(1+mergePremium(c))));}
     function allianceAction(c,kind){
       const cur=allianceOf(c);
       if(kind==='ally'){
@@ -9117,7 +9143,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           btns+=`<button class="mini-btn al-btn" data-ally="${c}" data-kind="member" ${(!why&&state.cash<mc)||why?'disabled':''}>仲間 ${yen(mc)}</button>`;
         }
         /* 2026-10-21：押せない理由を黙っていると、ただ壊れたボタンに見える */
-        return `<div class="al-row"><div class="al-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div><div class="al-info"><b>${c} ${badge(a)}</b><span>${f}往復/日${a==='member'?`　毎週 +${yen(carrierWeeklyProfit(c))}`:''}${(a!=='member'&&carrierUnits(c))?`　持株 ${(carrierStake(c)*100).toFixed(1)}%（そのぶん値引き）`:''}</span>${(a!=='member'&&why)?`<span class="al-why">${why}</span>`:''}</div><div class="al-btns">${btns}</div></div>`;}).join('');
+        return `<div class="al-row"><div class="al-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div><div class="al-info"><b>${c} ${badge(a)}</b><span>${f}往復/日${a==='member'?`　毎週 +${yen(carrierWeeklyProfit(c))}`:''}${(a!=='member'&&carrierUnits(c))?`　持株 ${(carrierStake(c)*100).toFixed(1)}%（そのぶん値引き）`:''}</span>${(a!=='member'&&!why&&mergePremium(c)>0)?`<span class="al-why">⬆ 格上の買収：自社の路線より ${Math.round((carrierWeight(c)/ownOrganicWeight()-1)*100)}% 大きいので、割増 +${Math.round(mergePremium(c)*100)}%</span>`:''}${(a!=='member'&&why)?`<span class="al-why">${why}</span>`:''}</div><div class="al-btns">${btns}</div></div>`;}).join('');
     }
     function pnlChartHtml(){const h=state.history;if(h.length<2)return '<p style="font-size:14px;color:var(--muted)">運航を重ねると、ここに資金推移グラフが出ます。</p>';const W=290,H=96,pad=6,cashes=h.map(x=>x.cash),min=Math.min(...cashes,0),max=Math.max(...cashes,1),xf=i=>pad+i/(h.length-1)*(W-2*pad),yf=v=>H-pad-(v-min)/((max-min)||1)*(H-2*pad),pts=h.map((p,i)=>`${xf(i).toFixed(1)},${yf(p.cash).toFixed(1)}`).join(' '),zy=yf(0);return `<svg viewBox="0 0 ${W} ${H}" class="pnl-chart" preserveAspectRatio="none"><line x1="0" y1="${zy.toFixed(1)}" x2="${W}" y2="${zy.toFixed(1)}" stroke="#e0a0a0" stroke-dasharray="3 3"/><polyline points="${pts}" fill="none" stroke="#1f9fe0" stroke-width="2"/></svg><div class="chart-cap">資金推移（直近${h.length}週）</div>`;}
     function planePL(plane){const r=activeRouteOf(plane),nightW=nightCost(plane,planePark(plane))*7,lease=plane.leased?plane.leaseFee:0;
