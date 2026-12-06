@@ -6727,18 +6727,23 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        ねらい：後半にお金を貯め込むほど税で削られ、使った（投資した）お金は税がかからない。
        「余ったお金をどう使うか」を考える理由にする。株や自社株買いは投資ではないので引けない */
     const TAX_RATE=0.30, TAX_LOSS_YEARS=5;
+    /* 2026-12-06：中小の軽減税率。年の利益 TAX_SMALL_LINE までは TAX_SMALL_RATE。
+       一律30%だと、むずかしいで買収の時期に資金が足りず小さい会社しか取れなくなり、36年でも1位に届かなかった（乱数99。税なしは30.1年）。
+       税は「後半に貯め込んだお金」を削るためのもので、伸び盛りの小さい会社を締めつけるためではない */
+    const TAX_SMALL_LINE=50e8, TAX_SMALL_RATE=0.15;
+    function taxOn(x){if(x<=0)return 0;return Math.round(Math.min(x,TAX_SMALL_LINE)*TAX_SMALL_RATE+Math.max(0,x-TAX_SMALL_LINE)*TAX_RATE);}
     function taxCut(x){if(x>0)state.yTaxCut=(state.yTaxCut||0)+x;}
     function taxBaseNow(){return Math.round((state.yTaxGross||0)-(state.yTaxCut||0));}
     function taxCarry(){return (state.taxLoss||[]).filter(l=>fiscalYear(state.week)-l.fy<=TAX_LOSS_YEARS).reduce((a,l)=>a+l.amt,0);}
     /* いまの見込み（年度の途中なら、ここまでのぶん） */
     function taxEstimate(){const base=taxBaseNow();if(base<=0)return{base,carry:taxCarry(),taxable:0,tax:0};
-      const carry=taxCarry(),taxable=Math.max(0,base-carry);return{base,carry,taxable,tax:Math.round(taxable*TAX_RATE)};}
+      const carry=taxCarry(),taxable=Math.max(0,base-carry);return{base,carry,taxable,tax:taxOn(taxable)};}
     function payCorpTax(fy){
       const base=taxBaseNow();let tax=0;
       state.taxLoss=(state.taxLoss||[]).filter(l=>fy-l.fy<TAX_LOSS_YEARS);
       if(base<0)state.taxLoss.push({fy,amt:-base});
       else{let left=base;state.taxLoss.sort((a,b)=>a.fy-b.fy).forEach(l=>{const u=Math.min(l.amt,left);l.amt-=u;left-=u;});
-        state.taxLoss=state.taxLoss.filter(l=>l.amt>0);tax=Math.round(left*TAX_RATE);}
+        state.taxLoss=state.taxLoss.filter(l=>l.amt>0);tax=taxOn(left);}
       state.cash-=tax;state.lastTax={fy,base,tax};state.taxPaid=(state.taxPaid||0)+tax;
       state.yTaxGross=0;state.yTaxCut=0;
       if(tax>0)logEvent('🧾',`法人税 ${yen(tax)}`);
@@ -9012,7 +9017,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     /* 2026-12-06：法人税の見込み。年度末にいきなり引かれると、ただの罰に見える */
     function taxBoxHtml(){const e=taxEstimate(),lt=state.lastTax,wLeft=52-weekOfYear(state.week);
-      return `<div class="money-line" style="margin-top:8px"><span class="ml-ic">🧾</span><div><b>今年の法人税の見込み ${e.tax?yen(e.tax):'なし'}</b><small>年度末（あと${wLeft}週）に、今年の利益の${Math.round(TAX_RATE*100)}%を納めます。<b>機体・施設・ホテル・拠点・買収・広告に使ったお金は利益から引かれます</b>（株・自社株買いは引けません）。</small></div></div>
+      return `<div class="money-line" style="margin-top:8px"><span class="ml-ic">🧾</span><div><b>今年の法人税の見込み ${e.tax?yen(e.tax):'なし'}</b><small>年度末（あと${wLeft}週）に、今年の利益に応じて納めます（${yen(TAX_SMALL_LINE)}までは${Math.round(TAX_SMALL_RATE*100)}%、超えたぶんは${Math.round(TAX_RATE*100)}%）。<b>機体・施設・ホテル・拠点・買収・広告に使ったお金は利益から引かれます</b>（株・自社株買いは引けません）。</small></div></div>
       <div class="fin-grid"><div><span>今年の決算の合計</span><b>${yen(Math.round(state.yTaxGross||0))}</b></div><div><span>引ける投資・支出</span><b>−${yen(Math.round(state.yTaxCut||0))}</b></div>
         ${e.carry?`<div><span>繰り越した赤字</span><b>−${yen(e.carry)}</b></div>`:''}${lt?`<div><span>去年の法人税</span><b class="loss">${lt.tax?'−'+yen(lt.tax):'なし'}</b></div>`:''}</div>`;}
     function financeHtml(){const wk=state.loan?Math.round(state.loan*loanRate()):0,lease=state.planes.reduce((s,p)=>s+(p.leased?p.leaseFee:0),0);
@@ -11086,7 +11091,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       state.yTaxGross=(state.yTaxGross||0)+gross;
       state._newMilestones=checkMilestones();
       if(weekOfYear(w)===52){const fy=fiscalYear(w),b0=taxBaseNow(),tax=payCorpTax(fy);
-        devNews.push(tax>0?`🧾 年度末の法人税 ${yen(tax)}（今年の利益 ${yen(b0)} の${Math.round(TAX_RATE*100)}%${b0-tax/TAX_RATE>1?'、繰り越した赤字を引いたあと':''}）。投資に使ったお金は利益から引かれています`
+        devNews.push(tax>0?`🧾 年度末の法人税 ${yen(tax)}（今年の利益 ${yen(b0)}${taxOn(b0)>tax+1?'から繰り越した赤字を引いた額':''}に、${yen(TAX_SMALL_LINE)}までは${Math.round(TAX_SMALL_RATE*100)}%・超えたぶんは${Math.round(TAX_RATE*100)}%）。投資に使ったお金は利益から引かれています`
           :b0<0?`🧾 今年は赤字（${yen(-b0)}）なので法人税はありません。この赤字は${TAX_LOSS_YEARS}年まで繰り越して、黒字の年に引けます`:`🧾 今年の法人税はありません（繰り越した赤字で相殺）`);
         closeYear(fy);}
       state.week++;const depr=totalDepreciation();

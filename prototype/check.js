@@ -1004,10 +1004,10 @@ const SCAN = () => {
       return { t1, t2, t3, carry, cutPlane, price, cutStock, paidTax: paid && paid.tax, gross: before.g, unlisted, perkOn, perkHalf, perkOff, div0, div7, divAct, actBlock,
         swap: { member: state.alliances[tgt] === 'member', cashUsed: Math.round(cash0 - state.cash), planCash: plan.cash, cost, addUnits: state.floatUnits - fl0, units: plan.units } };
     });
-    check('税金　利益から投資を引いた額の30%・赤字は繰り越して翌年の黒字から引く',
-      fin.t1 === 24e8 && fin.t2 === 0 && fin.carry === 10e8 && fin.t3 === 6e8, `${fin.t1 / 1e8}億・赤字の年 ${fin.t2}・繰越 ${fin.carry / 1e8}億・翌年 ${fin.t3 / 1e8}億`);
+    check('税金　利益から投資を引いた額に50億円まで15%・超えたぶん30%・赤字は繰り越して翌年の黒字から引く',
+      fin.t1 === 16.5e8 && fin.t2 === 0 && fin.carry === 10e8 && fin.t3 === 3e8, `${fin.t1 / 1e8}億・赤字の年 ${fin.t2}・繰越 ${fin.carry / 1e8}億・翌年 ${fin.t3 / 1e8}億`);
     check('税金　機体の代金は引ける・株は引けない・年度末の決算で納める',
-      fin.cutPlane === fin.price && fin.cutStock === 0 && Math.abs(fin.paidTax - Math.round(fin.gross * 0.3)) < fin.gross * 0.02,
+      fin.cutPlane === fin.price && fin.cutStock === 0 && Math.abs(fin.paidTax - (Math.min(fin.gross, 50e8) * 0.15 + Math.max(0, fin.gross - 50e8) * 0.3)) < fin.gross * 0.02,
       `機体 ${fin.cutPlane / 1e8}億/${fin.price / 1e8}億・株 ${fin.cutStock}・納税 ${Math.round(fin.paidTax / 1e8)}億（決算の合計 ${Math.round(fin.gross / 1e8)}億）`);
     check('株主優待　上場して市場に株があるときだけ・持ち分30%で満額・需要が上がり売上の一部がかかる',
       fin.unlisted.perk === 1 && fin.unlisted.cost === 0 && Math.abs(fin.perkOn.mult - 1.05) < 1e-9 && fin.perkOn.cost === 35e6
