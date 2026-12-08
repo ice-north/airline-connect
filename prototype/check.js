@@ -667,6 +667,15 @@ const SCAN = () => {
       state.alliances[c] = 'member';
       return { n, v, price, da: tangibleAssets() - a0, dl: loanLimit() - l0, prof: carrierWeeklyProfit(c) };
     });
+    /* 2026-12-08：仲間の機材を担保に借りていても、担保割れにならない範囲なら自社機を売れる */
+    const sellOk = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12; state.alliances = { 'スカイマーク': 'member' };
+      const t = Object.keys(aircraftCatalog).find(k => aircraftCatalog[k].cost > 5e8 && !seatGuard(k)); buyPlaneById(t);
+      const p = state.planes[state.planes.length - 1];
+      state.loan = Math.round(membersBook() * 0.7) - 1e8;   /* 仲間の担保ぶんまで借りている */
+      const n0 = state.planes.length; sellPlane(p.id); return { sold: state.planes.length === n0 - 1, loan: state.loan, limit: loanLimit() };
+    });
+    check('借入　仲間の機材の担保で借りていても、担保割れしない範囲なら自社機を売れる', sellOk.sold, JSON.stringify(sellOk));
     check('買収　会社の値打ちは機数×機体の値段×0.5（PBR 1倍）。仲間にすると機材が資産と担保（7割）に入る',
       pbr.n >= 20 && pbr.n <= 45 && pbr.v === Math.round(pbr.n * pbr.price * 0.5) && pbr.da === pbr.v && Math.abs(pbr.dl - pbr.v * 0.7) <= 1
       && Math.abs(pbr.prof - pbr.v * 0.05 / 52) <= 1,

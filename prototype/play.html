@@ -2676,7 +2676,7 @@
       if(p.leased)return notice('リース機は売れません。「返却」で保証金が戻ります。');
       const price=planeSellPrice(p);
       /* 借入は機体を担保にしている。売って担保割れになる取引は銀行が通さない */
-      const after=Math.round((fleetValue()-planeValue(p))*0.70)+500000000;
+      const after=loanLimit()-Math.round(planeValue(p)*0.70);   /* 2026-12-08：仲間の機材の担保も含めた枠から、この機体のぶんを引く（以前は自社機だけで数えていて、仲間の担保で借りると遊んでいる機体も売れなくなった） */
       if(state.loan>after+price)return notice(`${planeId} は借入の担保です。売ると担保割れになります（売却後の枠 ${yen(after)}／残高 ${yen(state.loan)}）。先に借入を返してください。`);
       planeRoutes(p).forEach(r=>{r.aircraftId=null;});
       state.planes=state.planes.filter(x=>x.id!==planeId);
