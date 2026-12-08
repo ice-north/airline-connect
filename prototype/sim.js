@@ -13,7 +13,8 @@
    ・座席あたりの稼ぎがいちばん良い機種を選び、黒字の行き先を時間帯ごとに積む
    ・増やすのは直近13週の合計が黒字のときだけ。直近26週の合計が赤字の路線は畳む
    ・拠点は座席の条件がそろい、半年分の固定費が残るときに開く
-   ・届く範囲でいちばん大きい会社を仲間にする（自社の路線の115%まで。上回るぶんは割増を払う）
+   ・届く範囲でいちばん大きい会社を仲間にする（自社の路線の115%まで。上回るぶんは割増を払う）。
+     足りないお金は銀行から借り、買収の時期が遠いときに返す
    ・ホテル（見込み週+3M超）・カード会社・拠点の鉄道・自治体の支援を使う
    ・資金に余裕があれば、拠点から出る中くらいの幹線（他社16〜30便）に賭ける（5年に1回まで）。
      入れる機数は取り分13%に届く最小（14機まで）。座席の枠が足りなければ、座席あたりの稼ぎが
@@ -106,8 +107,12 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
        /* FIN=1：上場していれば、市場の持ち分が過半数にならない範囲で株式交換を使う */
        const swapOf=c=>{if(!FIN||!isListed())return null;const sp=swapPlan(memberCost(c));return sp&&sp.after<=0.5?sp:null;};
        const needOf=c=>{const sp=swapOf(c);return sp?sp.cash:memberCost(c);};
-       const cs=Object.keys(rivals).filter(c=>!isOwned(c)&&!['JAL','ANA'].includes(c)&&carrierWeight(c)<=org*(typeof MERGE_STRETCH==='number'?MERGE_STRETCH:1)&&carrierFreq(c)>0&&needOf(c)<state.cash-weeklyFixedCost(0)*26-reserve()*2).sort((a,b)=>carrierWeight(b)-carrierWeight(a));
-       if(cs[0]&&!memberBlockedWhy(cs[0])){const c0=cs[0];allianceAction(c0,swapOf(c0)?'swap':'member');logOut(`仲間 w${w}(${(w/52).toFixed(1)}y) ${c0} 重さ${Math.round(carrierWeight(c0))} 自力${Math.round(org)}${carrierWeight(c0)>org?' 格上':''}`);}}
+       /* 2026-12-08：買収が機材の値段（PBR 1倍）になったので、足りないぶんは銀行から借りる */
+       const buf=weeklyFixedCost(0)*26+reserve()*2,can=state.cash-buf+loanRoom();
+       const cs=Object.keys(rivals).filter(c=>!isOwned(c)&&!['JAL','ANA'].includes(c)&&carrierWeight(c)<=org*(typeof MERGE_STRETCH==='number'?MERGE_STRETCH:1)&&carrierFreq(c)>0&&needOf(c)<can).sort((a,b)=>carrierWeight(b)-carrierWeight(a));
+       if(cs[0]&&!memberBlockedWhy(cs[0])){const c0=cs[0];
+         const short=needOf(c0)-(state.cash-buf);if(short>0){const x=Math.min(loanRoom(),Math.ceil(short/1e8)*1e8);state.loan+=x;state.cash+=x;logOut(`🏦 w${w} 買収のため ${(x/1e8).toFixed(0)}億 借入（借入 ${(state.loan/1e8).toFixed(0)}億）`);}
+         allianceAction(c0,swapOf(c0)?'swap':'member');logOut(`仲間 w${w}(${(w/52).toFixed(1)}y) ${c0} 重さ${Math.round(carrierWeight(c0))} 自力${Math.round(org)}${carrierWeight(c0)>org?' 格上':''}`);}}
      /* ── 強い手：ホテル・提携・幹線の奪い合い ── */
      const fixed26=weeklyFixedCost(0)*26;
      if(w%13===0&&state.cash>HOTEL.cost+fixed26+reserve()*2){
@@ -159,6 +164,8 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
        if(!isListed()&&state.week>156&&ipoReady().ok){doIPO(0.3);logOut(`🏛 w${w} 上場 ${(state.ipoRaised/1e8).toFixed(0)}億`);}
        if(isListed()){if(!activist()&&state.divPayout!==0.3)state.divPayout=0.3;
          const want=state.cash>fixed26*4+reserve()*8?2:1;if((state.ownPerk||0)!==want){state.ownPerk=want;invalidateInf();}}}
+     /* 2026-12-08：お金に余裕があり買収の時期が遠ければ、借入を返す（利息は年6.4%） */
+     if(w%13===0&&state.loan>0&&mergeCooldown()-(state.week-(state.lastMergeWeek||-999))>52){const x=Math.min(state.loan,state.cash-fixed26-reserve()*4);if(x>1e8){state.cash-=x;state.loan-=x;}}
      /* 2026-12-05：機齢25年を超えた機体は入れ替える（返す・売る。空いた枠は expand が埋め直す） */
      if(w%13===0)state.planes.filter(p=>airframeAge(p)>=25&&!p.intlRoute).forEach(p=>{planeRoutes(p).slice().forEach(r=>{r.aircraftId=null;});if(p.leased)returnLease(p.id);else sellPlane(p.id);});
      /* パイロット養成所：後半の余ったお金を座席の枠に変える */
@@ -170,7 +177,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
      Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
      const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）`);}
      if(w%52===0){const own=ownOrganicWeight();
-       logOut(`${(w/52).toFixed(0)}年 ${state.lastTax&&state.lastTax.tax?`税${(state.lastTax.tax/1e8).toFixed(0)}億 `:''}${FIN&&isListed()?`市場${Math.round(ownFloatRate()*100)}% `:''}${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
+       logOut(`${(w/52).toFixed(0)}年 ${state.loan>0?`借${(state.loan/1e8).toFixed(0)}億 `:''}${state.lastTax&&state.lastTax.tax?`税${(state.lastTax.tax/1e8).toFixed(0)}億 `:''}${FIN&&isListed()?`市場${Math.round(ownFloatRate()*100)}% `:''}${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
      if(rank1&&w>rank1+8)break;}
  }
  logOut('chap '+JSON.stringify(chap));

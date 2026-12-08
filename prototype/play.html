@@ -2661,7 +2661,7 @@
     function fleetCost(){return state.planes.reduce((s,p)=>s+(p.leased?0:planePaid(p)+cabinEquipCostSum(p)),0);}
     function groundCost(){return ownedUpgrades().reduce((s,id)=>{const it=equipmentCatalog[id]||facilityCatalog[id];return s+(it?it.cost:0);},0)+loungesCost();}
     /* 有形固定資産の合計（簿価）と、毎週の減価償却費 */
-    function tangibleAssets(){return fleetValue()+groundValue();}
+    function tangibleAssets(){return fleetValue()+groundValue()+membersBook();}   /* 2026-12-08：仲間の会社の機材も自社の資産 */
     function totalDepreciation(){
       const lng=Object.keys(state.lounges||{}).reduce((s,n)=>{const v=loungeValue(n),l=state.lounges[n];
         return s+(v<=l.paid*VALUE_FLOOR?0:Math.round(v*(1-Math.pow(1-DEPR_FACIL,1/52))));},0);
@@ -8712,7 +8712,27 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        値段を上げるだけでは足りない（金が貯まれば同じことが起きる）ので、
        「自分より大きい会社は買えない」という条件を足した。
        まず飛ばして大きくなり、そのあと束ねる——という順番を作るのが狙い。 */
-    function carrierValue(c){return Math.round(carrierFreq(c)*120000000);}
+    /* ── 2026-12-08：買収は「飛行機を丸ごと買う」値段に（PBR 1倍） ──
+       > 序盤の懐が厳しい感じを、長く続けたい → 買収は高くします。PBR1倍程度。他社の飛行機量を丸ごと買うくらいでいい
+       それまで会社の値打ちは便数×1.2億円で、スカイマーク（約31機）が89億円だった。機体の値打ちだけで約500億円ある。
+       座席の枠が先に詰まるのでお金が余り、ふつうは1年目の終わりでも48億円残っていた（お金が足かせにならない）。
+       ・機数は、その社の路線の1日の飛行時間（往復×（飛行＋折り返し45分））を1機13時間で割って見積もる
+       ・値打ち＝機数×機体の値段×帳簿の割合（BOOK_RATIO：中古を含む機材の帳簿価格）＝純資産（PBR 1倍）
+       ・仲間にした会社の機材は自社の資産に入り（純資産・借入の担保 MEMBER_COLLATERAL）、
+         毎週の取り分は値打ちの年 MEMBER_ROA（総資産利益率）。高く買うぶん、持てば稼ぐ */
+    const BOOK_RATIO=0.5, MEMBER_ROA=0.05, MEMBER_COLLATERAL=0.5, PLANE_DAY_HOURS=13;
+    let _cfleet={};
+    function carrierFleetN(c){
+      const k=state.week+':'+rivalRoutes.length+':'+Object.keys(state.rivalCut||{}).length;
+      if(_cfleet._k!==k)_cfleet={_k:k};
+      if(_cfleet[c]!=null)return _cfleet[c];
+      const t=carrierPlane(c);let bh=0;
+      rivalRoutes.filter(r=>r.carrier===c).forEach(r=>{const km=distanceKm(r.from,r.to);bh+=(r.frequency||0)*2*((km*1.05/cruiseOf(t)*60+climbOf(t)+30)/60+0.75);});
+      const boost=rivalBoostOf(c),f=rivalRoutes.filter(r=>r.carrier===c).reduce((s,r)=>s+(r.frequency||0),0);
+      if(f>0&&boost>0)bh*=Math.max(0,f-boost)/f;
+      return _cfleet[c]=bh>0?Math.max(1,Math.ceil(bh/PLANE_DAY_HOURS)):0;}
+    function carrierValue(c){return Math.round(carrierFleetN(c)*((aircraftCatalog[carrierPlane(c)]||{cost:0}).cost)*BOOK_RATIO);}
+    function membersBook(){return Object.keys(state.alliances||{}).filter(c=>state.alliances[c]==='member').reduce((s,c)=>s+carrierValue(c),0);}
     /* 旅客数で測った会社の大きさ。ランキングと同じ物差しで自社と他社を比べる */
     function carrierWeight(c){return carrierFreq(c)*470;}
     function ownWeight(){
@@ -8756,7 +8776,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     const MERGE_STRETCH=1.15, MERGE_PREM=4;
     function mergePremium(c){const mine=ownOrganicWeight(),theirs=carrierWeight(c);
       if(!mine||theirs<=mine)return 0;return Math.min(MERGE_STRETCH-1,theirs/mine-1)*MERGE_PREM;}
-    function carrierWeeklyProfit(c){return Math.round(carrierFreq(c)*150000);}
+    function carrierWeeklyProfit(c){return Math.round(carrierValue(c)*MEMBER_ROA/52);}
     function allianceOf(c){return (state.alliances||{})[c]||null;}
     function isOwned(c){return allianceOf(c)==='member';}
     // 提携先・仲間の拠点に乗り入れると、乗継のお客さんが増える
@@ -8764,7 +8784,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       for(const c in al){const hubs=carrierHub[c]||[];if(!hubs.some(h=>h===from||h===to))continue;
         b=Math.max(b,al[c]==='member'?0.25:0.12);}
       return 1+b;}
-    function allyCost(c){return Math.round(carrierValue(c)*0.05);}
+    function allyCost(c){return Math.round(carrierValue(c)*0.02);}   /* 2026-12-08：値打ちが約6倍になったので5%→2% */
     /* 2026-10-28：持っている株は買収の前払い。持株のぶんだけ残りを払えばいい */
     function memberCost(c){return Math.max(0,Math.round(carrierValue(c)*(1-carrierStake(c))*(1+mergePremium(c))));}
     function allianceAction(c,kind){
@@ -8940,7 +8960,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     /* 自社保有機の資産価値。これが借入の担保になる */
     function fleetValue(){return state.planes.reduce((s,p)=>s+planeValue(p)+cabinEquipValue(p),0);}
     /* 借りられる上限＝保有機の7割＋基礎枠。機体を持つほど枠が開く */
-    function loanLimit(){return Math.round(fleetValue()*0.70)+500000000;}
+    function loanLimit(){return Math.round(fleetValue()*0.70+membersBook()*MEMBER_COLLATERAL)+500000000;}
     function loanRoom(){return Math.max(0,loanLimit()-state.loan);}
     /* 借入・返済の1回ぶん。機体が数十億になったので、5千万刻みでは終わらない */
     function loanStep(){return Math.max(100000000,Math.round(loanLimit()/10/100000000)*100000000);}
