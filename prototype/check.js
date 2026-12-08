@@ -658,7 +658,19 @@ const SCAN = () => {
       !up[0].why && up[0].prem === 0 && up[0].cost === up[0].base
       && !up[1].why && Math.abs(up[1].prem - 0.2) < 0.01 && !up[2].why && Math.abs(up[2].prem - 0.4) < 0.01 && !!up[3].why,
       up.map(x => `${Math.round(x.r * 100)}%：${x.why ? '不可' : '割増+' + Math.round(x.prem * 100) + '%'}`).join('・'));
-    check('買収　次の買収まで、ふつうは約4年（200週）あく', mg.gap === 200 && /あと200週/.test(mg.wait || ''), mg.wait);
+    check('買収　次の買収まで、ふつうは2年半（130週）あく', mg.gap === 130 && /あと130週/.test(mg.wait || ''), mg.wait);
+    /* 2026-12-08：買収は機材の帳簿価格（PBR 1倍）。仲間の機材は自社の資産・借入の担保になる */
+    const pbr = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12; state.lastMergeWeek = -9999; state.alliances = {};
+      const c = 'スカイマーク', n = carrierFleetN(c), v = carrierValue(c), price = aircraftCatalog[carrierPlane(c)].cost;
+      const a0 = tangibleAssets(), l0 = loanLimit();
+      state.alliances[c] = 'member';
+      return { n, v, price, da: tangibleAssets() - a0, dl: loanLimit() - l0, prof: carrierWeeklyProfit(c) };
+    });
+    check('買収　会社の値打ちは機数×機体の値段×0.5（PBR 1倍）。仲間にすると機材が資産と担保（7割）に入る',
+      pbr.n >= 20 && pbr.n <= 45 && pbr.v === Math.round(pbr.n * pbr.price * 0.5) && pbr.da === pbr.v && Math.abs(pbr.dl - pbr.v * 0.7) <= 1
+      && Math.abs(pbr.prof - pbr.v * 0.05 / 52) <= 1,
+      `スカイマーク ${pbr.n}機・${Math.round(pbr.v / 1e8)}億・毎週 ${Math.round(pbr.prof / 1e6)}M`);
 
     /* 便を1本も飛ばしていない会社は仲間にできない（0円で第4章が素通りになっていた） */
     const empty = await page.evaluate(() => {
