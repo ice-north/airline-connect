@@ -2086,6 +2086,18 @@
     .brd-hold{font-size:10px;color:#1f6fb2;margin-left:3px}
     .brd-px{font-weight:700}
     .brd-sp svg{display:block;width:60px;height:16px}
+    .brd-trade{background:#f6fafc;border:1px solid #e3ebf0;border-radius:12px;padding:8px;margin:0 0 8px}
+    .ord-ops{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+    .ord-btn{display:flex;flex-direction:column;align-items:center;padding:4px}
+    .ord-btn b{font-size:13px}.ord-btn i{font-style:normal;font-size:12px}
+    .ord-btn.buy b{color:#1f6fb2}.ord-btn.sell b{color:#b9770e}
+    .ord-list{margin-top:6px;display:flex;flex-direction:column;gap:3px}
+    .ord-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;background:#fff;border-radius:8px;padding:3px 6px;border-left:4px solid #1f6fb2}
+    .ord-row.sell{border-left-color:#d68910}
+    .brd-earn{font-size:10px;margin-left:2px}
+    .brd-row .brd-n .brd-tags{display:block;line-height:1.1;margin-left:16px}
+    .brd-row .brd-n .brd-tags:empty{display:none}
+    .brd-hold.up{color:#1f7a3d}.brd-hold.down{color:#c0392b}
     .brd-pbr.cheap{color:#1f7a3d;font-weight:700}.brd-pbr.dear{color:#c0392b}
     .stk-spark svg{display:block;width:100%;height:30px;overflow:visible}
     .stk-spark svg.up{color:#1f7a3d}
@@ -2959,7 +2971,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,basis:{},realized:0,orders:[],earn:{},cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,lastSplitWeek:null,splits:0,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -3786,14 +3798,14 @@
       lots=Math.min(Math.max(1,lots|0),room);
       const cost=carrierTradeCost(c,lots);
       if(state.cash<cost)return notice(`${c} の株を${lots}単元 買うには ${yen(cost)} 必要です（あと ${yen(cost-state.cash)}）。`);
-      state.cash-=cost;state.cShares[c]=carrierUnits(c)+lots;bumpCarrierMood(c,lots);
+      state.cash-=cost;state.cShares[c]=carrierUnits(c)+lots;bumpCarrierMood(c,lots);basisAdd('c:'+c,cost);
       sfx.cash();notice(`✈ ${c} の株を${lots}単元 買いました（${yen(cost)}）。持株 ${(carrierStake(c)*100).toFixed(1)}%・毎週の配当 ${yen(carrierDividend(c))}。`);
       render();}
     function sellCarrierStock(c,lots){
       const have=carrierUnits(c);if(!have)return;
       lots=Math.max(1,Math.min(lots|0,have));
       const gain=carrierTradeCost(c,-lots);
-      state.cash+=gain;state.cShares[c]=have-lots;bumpCarrierMood(c,-lots);
+      state.cash+=gain;state.cShares[c]=have-lots;bumpCarrierMood(c,-lots);realize('c:'+c,lots,gain,have-lots);
       sfx.chime();notice(`✈ ${c} の株を${lots}単元 売りました（+${yen(gain)}）。持株 ${(carrierStake(c)*100).toFixed(1)}%。`);
       render();}
     /* ── 2026-10-28：自社株（上場・新株発行・自社株買い）──
@@ -3971,11 +3983,90 @@
       notice(`🏛 1株を${k}株に分割しました。株価 ${before.toLocaleString()}円 → ${ownPx().toLocaleString()}円・発行済み ${state.shareUnits.toLocaleString()}単元。買いやすくなって人気が +${Math.round(sp.mood*100)}%。`);
       saveGame();render();
     }
+    /* ── 2026-12-09（5）：取得単価・含み損益・指値注文・決算発表 ──
+       > とても良い方向です。全体の方向性を変えず、更にパワーアップできますか
+       「安い時に買う」を遊びとして深くする3つ：
+       ・取得単価と含み損益（state.basis：銘柄ごとの買った総額。売ると平均単価で減らし、差を確定損益に）
+         ——安く買えたかどうかが数字で返ってくる
+       ・指値注文（state.orders）：「この値段まで下がったら買う／上がったら売る」を週の締めで自動で約定。
+         ずっと画面を見ていなくても、狙った値段を待てる。26週で失効、5件まで
+       ・決算発表（13週ごと）：各社の株価が上振れ・下振れで跳ねる。景気が上りなら上振れしやすい
+         ——景気を読めていれば決算前に仕込める */
+    function basisOf(k){return Math.max(0,((state.basis||{})[k])||0);}
+    function basisAdd(k,cost){if(!state.basis)state.basis={};state.basis[k]=basisOf(k)+Math.max(0,cost);}
+    function realize(k,n,gain,after){const b=basisOf(k),part=after+n>0?b*n/(after+n):0;
+      if(!state.basis)state.basis={};state.basis[k]=Math.max(0,b-part);if(after<=0)delete state.basis[k];
+      state.realized=(state.realized||0)+Math.round(gain-part);return Math.round(gain-part);}
+    function holdUnits(k){return k[0]==='s'?stockUnits(k.slice(2)):carrierUnits(k.slice(2));}
+    function holdValue(k){const u=holdUnits(k);return u*STOCK_UNIT*(k[0]==='s'?stockPx(k.slice(2)):carrierPx(k.slice(2)));}
+    function unrealized(k){const u=holdUnits(k);return u?holdValue(k)-basisOf(k):0;}
+    function holdKeys(){const ks=Object.keys(stockCatalog).map(id=>'s:'+id);try{Object.keys(rivals).forEach(c=>{if(carrierTradable(c))ks.push('c:'+c);});}catch(e){}return ks.filter(k=>holdUnits(k)>0);}
+    function keyName(k){return k[0]==='s'?stockCatalog[k.slice(2)].n:k.slice(2);}
+    function keyPx(k){return k[0]==='s'?stockPx(k.slice(2)):carrierPx(k.slice(2));}
+    function keyLot(k){return k[0]==='s'?([1,5,20].indexOf(state.stockLot)>=0?state.stockLot:1):carrierLot();}
+    /* 指値 */
+    const ORDER_MAX=5,ORDER_LIFE=26;
+    function addOrder(k,side,f){
+      if(!state.orders)state.orders=[];
+      if(state.orders.length>=ORDER_MAX)return notice(`指値は${ORDER_MAX}件までです。いらない注文を取り消してください。`);
+      if(k[0]==='c'&&!carrierTradable(k.slice(2)))return;
+      const lots=keyLot(k);
+      if(side==='sell'&&holdUnits(k)<1)return notice('売る株を持っていません。');
+      const px=Math.max(1,Math.round(keyPx(k)*f));
+      state.orders.push({k,side,px,lots,w:state.week});sfx.tap();
+      notice(`📝 指値：${keyName(k)} を ${px.toLocaleString()}円 ${side==='buy'?'以下になったら':'以上になったら'} ${lots}単元 ${side==='buy'?'買う':'売る'}（${ORDER_LIFE}週で失効）。`);
+      saveGame();render();}
+    function cancelOrder(i){if(!state.orders||!state.orders[i])return;state.orders.splice(i,1);sfx.tap();saveGame();render();}
+    /* 週の締めで呼ぶ。約定・失効をニュースで返す */
+    function processOrders(){
+      const news=[];if(!Array.isArray(state.orders)||!state.orders.length)return news;
+      const keep=[];
+      for(const o of state.orders){
+        const id=o.k.slice(2),isS=o.k[0]==='s';
+        if(!isS&&!carrierTradable(id)){news.push(`📝 指値の取り消し：${id} はもう買えません`);continue;}
+        const px=keyPx(o.k);
+        if(o.side==='buy'&&px<=o.px){
+          let lots=o.lots;if(!isS)lots=Math.min(lots,carrierMaxUnits()-carrierUnits(id));
+          const cost=isS?stockLotCost(id,lots):carrierTradeCost(id,lots);
+          if(lots<1||state.cash<cost){if(state.week-o.w<ORDER_LIFE)keep.push(o);continue;}
+          state.cash-=cost;
+          if(isS)state.shares[id]=stockUnits(id)+lots;else{if(!state.cShares)state.cShares={};state.cShares[id]=carrierUnits(id)+lots;bumpCarrierMood(id,lots);}
+          basisAdd(o.k,cost);news.push(`📝 指値が約定：${keyName(o.k)} を ${px.toLocaleString()}円で ${lots}単元 買いました（${yen(cost)}）`);continue;}
+        if(o.side==='sell'&&px>=o.px){
+          const have=holdUnits(o.k),lots=Math.min(o.lots,have);
+          if(lots<1){news.push(`📝 指値の取り消し：${keyName(o.k)} の株がもうありません`);continue;}
+          const gain=isS?stockLotCost(id,lots):carrierTradeCost(id,-lots);
+          state.cash+=gain;
+          if(isS)state.shares[id]=have-lots;else{state.cShares[id]=have-lots;bumpCarrierMood(id,-lots);}
+          const pl=realize(o.k,lots,gain,have-lots);
+          news.push(`📝 指値が約定：${keyName(o.k)} を ${px.toLocaleString()}円で ${lots}単元 売りました（+${yen(gain)}・損益 ${pl>=0?'+':'−'}${yen(Math.abs(pl))}）`);continue;}
+        if(state.week-o.w>=ORDER_LIFE){news.push(`📝 指値が失効：${keyName(o.k)} ${o.px.toLocaleString()}円で${o.side==='buy'?'買い':'売り'}（${ORDER_LIFE}週）`);continue;}
+        keep.push(o);}
+      state.orders=keep;return news;}
+    /* 決算発表。13週ごと。上振れ・下振れ＝景気の向き×3%＋ばらつき±7%（±12%まで） */
+    const EARN_EVERY=13,EARN_DIR=0.03,EARN_NOISE=0.07,EARN_CAP=0.12;
+    function earningsSurprise(beta){const e=econ();return Math.max(-EARN_CAP,Math.min(EARN_CAP,e.dir*EARN_DIR*Math.min(1.5,beta)+(Math.random()*2-1)*EARN_NOISE));}
+    function runEarnings(){
+      if(!state.week||state.week%EARN_EVERY!==0)return [];
+      if(!state.earn)state.earn={};const res=[];
+      const put=(k,sv)=>{const a=Array.isArray(state.earn[k])?state.earn[k]:(state.earn[k]=[]);a.push({w:state.week,s:Math.round(sv*1000)/1000});if(a.length>12)a.splice(0,a.length-12);res.push({k,sv});};
+      Object.keys(stockCatalog).forEach(id=>{const sv=earningsSurprise(ECON_BETA[id]!=null?ECON_BETA[id]:1);
+        state.stockPx[id]=Math.max(1,Math.round(stockPx(id)*(1+sv)));put('s:'+id,sv);});
+      try{Object.keys(rivals).forEach(c=>{if(!carrierTradable(c))return;const sv=earningsSurprise(ECON_BETA.carrier);
+        if(!state.carrierMood)state.carrierMood={};
+        state.carrierMood[c]=Math.min(CARRIER_MOOD_MAX,Math.max(CARRIER_MOOD_MIN,carrierMood(c)*(1+sv)));put('c:'+c,sv);});}catch(e){}
+      res.sort((a,b)=>b.sv-a.sv);
+      const f=x=>`${keyName(x.k)} ${x.sv>=0?'+':'−'}${Math.abs(x.sv*100).toFixed(0)}%`;
+      const mine=res.filter(x=>holdUnits(x.k)>0);
+      return [`📊 決算発表：上振れ ${res.slice(0,3).map(f).join('・')}／下振れ ${res.slice(-3).reverse().map(f).join('・')}`
+        +(mine.length?`（持ち株：${mine.map(f).join('・')}）`:'')];}
+    function lastEarn(k){const a=(state.earn||{})[k];return Array.isArray(a)&&a.length?a[a.length-1]:null;}
     /* 相手が消えたとき（他社に買われた／自社の仲間になった）の持株のしまつ */
     function settleCarrierShares(c,why){
       const u=carrierUnits(c);if(!u)return 0;
       const paid=why==='merged'?Math.round(carrierPx(c)*STOCK_UNIT*u*1.2):0;   /* 買収なら2割増しで買い取られる */
-      if(paid)state.cash+=paid;
+      if(paid){state.cash+=paid;realize('c:'+c,u,paid,0);}
+      else if(state.basis)delete state.basis['c:'+c];   /* 仲間にしたときは買収代金の前払い（損益にはしない） */
       delete state.cShares[c];
       return paid;}
     // 購入した機材・施設・株の優待を1つにまとめる。倍率は掛け算、加算値は足し算。
@@ -4105,7 +4196,7 @@
     function buyStock(id,lots){const s=stockCatalog[id];if(!s)return;
       lots=Math.max(1,lots|0);const cost=stockLotCost(id,lots);
       if(state.cash<cost)return notice(`${s.n} を${lots}単元買うには ${yen(cost)} 必要です（あと ${yen(cost-state.cash)}）。`);
-      state.cash-=cost;state.shares[id]=stockUnits(id)+lots;
+      state.cash-=cost;state.shares[id]=stockUnits(id)+lots;basisAdd('s:'+id,cost);
       const t=stockTierOf(id),tier=t>=0?s.tiers[t]:null;
       /* notice は textContent で出すので、ここに <b> を書くとそのまま文字で見えてしまう */
       sfx.cash();notice(`${s.ic} ${s.n} を${lots}単元 買いました（${yen(cost)}）。${tier?`優待：${tier.t}`:'この銘柄に優待はありません（値動きで稼ぐ銘柄です）。'}`);
@@ -4114,7 +4205,7 @@
       const have=stockUnits(id);if(!have)return;
       lots=Math.max(1,Math.min(lots|0,have));
       const before=stockTierOf(id),gain=stockLotCost(id,lots);
-      state.cash+=gain;state.shares[id]=have-lots;
+      state.cash+=gain;state.shares[id]=have-lots;realize('s:'+id,lots,gain,have-lots);
       const after=stockTierOf(id);
       sfx.chime();notice(`${s.ic} ${s.n} を${lots}単元 売りました（+${yen(gain)}）。`
         +(after<before?(after<0?'　優待は無くなりました。':`　優待は「${s.tiers[after].t}」に下がりました。`):''));
@@ -9304,7 +9395,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function boardChartHtml(x){
       const a=(x.h||[]).filter(v=>v>0);
       if(a.length<2)return `<div class="brd-chart none">値動きはまだありません（1週ごとに記録します）</div>`;
-      const W=300,H=130,L=4,R=4,T=8,B=8;
+      const W=300,H=130,L=4,R=4,T=8,B=10;
       const mn=Math.min.apply(null,a),mx=Math.max.apply(null,a),rng=(mx-mn)||1,lo=mn-rng*0.08,hi=mx+rng*0.08;
       const xf=i=>L+i/(a.length-1)*(W-L-R),yf=v=>T+(hi-v)/(hi-lo)*(H-T-B);
       const pts=a.map((v,i)=>xf(i).toFixed(1)+','+yf(v).toFixed(1)).join(' ');
@@ -9319,8 +9410,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           <polygon points="${area}" fill="currentColor" opacity="0.10"/>
           <polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
           <circle cx="${xf(imx).toFixed(1)}" cy="${yf(mx).toFixed(1)}" r="3" fill="#1f7a3d"/><circle cx="${xf(imn).toFixed(1)}" cy="${yf(mn).toFixed(1)}" r="3" fill="#c0392b"/>
-          <circle cx="${xf(a.length-1).toFixed(1)}" cy="${yf(a[a.length-1]).toFixed(1)}" r="3.5" fill="currentColor"/></svg>
-        <div class="brd-axis"><span>${a.length}週前</span><span>点線＝1年ごと</span><span>いま</span></div>
+          <circle cx="${xf(a.length-1).toFixed(1)}" cy="${yf(a[a.length-1]).toFixed(1)}" r="3.5" fill="currentColor"/>
+          ${((state.earn||{})[x.k]||[]).map(ev=>{const i=a.length-1-(state.week-ev.w);if(i<0||i>=a.length)return '';
+            return `<path d="M${xf(i).toFixed(1)} ${H-B+1} l-4 7 h8z" fill="${ev.s>=0?'#1f7a3d':'#c0392b'}"/>`;}).join('')}
+          ${(state.orders||[]).filter(o=>o.k===x.k).map(o=>o.px>=lo&&o.px<=hi?`<line x1="0" x2="${W}" y1="${yf(o.px).toFixed(1)}" y2="${yf(o.px).toFixed(1)}" stroke="${o.side==='buy'?'#1f6fb2':'#d68910'}" stroke-dasharray="5 3"/>`:'').join('')}</svg>
+        <div class="brd-axis"><span>${a.length}週前</span><span>点線＝1年ごと・▲＝決算</span><span>いま</span></div>
         <div class="brd-hl"><span>高値 <b class="up">${mx.toLocaleString()}円</b>（${a.length-1-imx}週前）</span><span>安値 <b class="down">${mn.toLocaleString()}円</b>（${a.length-1-imn}週前）</span></div></div>`;}
     function boardHtml(){
       ensureStockPx();
@@ -9333,14 +9427,35 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const head=g!==grp?`<div class="brd-grp">${g}</div>`:'';grp=g;
         const a=(x.h||[]).filter(v=>v>0),wk=x.pv?(x.px-x.pv)/x.pv*100:0,tot=a.length>1?(x.px-a[0])/a[0]*100:0;
         return head+`<button type="button" class="brd-row${x.k===pick.k?' on':''}" data-pick="${x.k}">
-          <span class="brd-n"><em style="color:${x.col}">${x.ic}</em>${x.n}${x.hold?'<small class="brd-hold">保有</small>':''}</span>
+          <span class="brd-n"><em style="color:${x.col}">${x.ic}</em>${x.n}<span class="brd-tags">${x.hold?(()=>{const b=basisOf(x.k),u=unrealized(x.k);return `<small class="brd-hold ${u>=0?'up':'down'}">保有${b?` ${u>=0?'+':'−'}${Math.abs(u/b*100).toFixed(0)}%`:''}</small>`;})():''}${(()=>{const e=lastEarn(x.k);return e&&state.week-e.w<EARN_EVERY?`<small class="brd-earn ${e.s>=0?'up':'down'}">決算${e.s>=0?'▲':'▼'}</small>`:'';})()}</span></span>
           <span class="brd-px">${x.px.toLocaleString()}</span>
           <span class="${wk>=0?'up':'down'}">${pc(wk)}</span>
           <span class="${tot>=0?'up':'down'}">${a.length>1?pc(tot):'—'}</span>
           ${sparkMini(a)}
           <span class="brd-pbr${x.pbr<0.85?' cheap':x.pbr>1.15?' dear':''}">${x.pbr?x.pbr.toFixed(2):''}</span></button>`;}).join('');
-      return boardChartHtml(pick)+`<div class="brd-list"><div class="brd-row brd-hd"><span>銘柄</span><span>株価(円)</span><span>前週比</span><span>記録から</span><span>チャート</span><span>PBR</span></div>${rows}</div>
+      const hk=holdKeys(),hv=hk.reduce((t,k)=>t+holdValue(k),0),hu=hk.reduce((t,k)=>t+unrealized(k),0),hb=hk.reduce((t,k)=>t+basisOf(k),0),rz=state.realized||0;
+      const sum=`<div class="money-line"><span class="ml-ic">💹</span><div><b>${hk.length?`持ち株 ${hk.length}銘柄 ${yen(Math.round(hv))}・含み損益 <span class="${hu>=0?'pos':'loss'}">${hu>=0?'+':'−'}${yen(Math.abs(Math.round(hu)))}${hb?`（${hu>=0?'+':'−'}${Math.abs(hu/hb*100).toFixed(1)}%）`:''}</span>`:'まだ株を持っていません'}</b>
+        <small>売って確定した損益 <b class="${rz>=0?'pos':'loss'}">${rz>=0?'+':'−'}${yen(Math.abs(rz))}</b>・指値 ${(state.orders||[]).length}件／${ORDER_MAX}件</small></div></div>`;
+      return sum+boardChartHtml(pick)+boardTradeHtml(pick)+`<div class="brd-list"><div class="brd-row brd-hd"><span>銘柄</span><span>株価(円)</span><span>前週比</span><span>記録から</span><span>チャート</span><span>PBR</span></div>${rows}</div>
         <p class="stk-note">行を押すと、上のチャートがその銘柄に切りかわります。「記録から」は記録の初め（最長3年前）からの騰落、PBR は航空会社の人気（0.85未満は割安・1.15超は割高）。</p>`;}
+    /* 選んだ銘柄の保有・取得単価・指値。自社株はここでは売買しない（自社株のタブ） */
+    function boardTradeHtml(x){
+      if(x.k==='own')return `<p class="stk-note">自社株の増資・買い戻し・分割は〔🏛 自社株〕のタブで行います。</p>`;
+      const u=holdUnits(x.k),b=basisOf(x.k),avg=u?Math.round(b/(u*STOCK_UNIT)):0,ur=unrealized(x.k),lot=keyLot(x.k),e=lastEarn(x.k);
+      const ords=(state.orders||[]).map((o,i)=>({o,i})).filter(y=>y.o.k===x.k);
+      const btn=(side,f)=>`<button class="mini-btn ord-btn ${side}" data-ok="${x.k}" data-side="${side}" data-f="${f}" ${side==='sell'&&!u?'disabled':''}>
+        <b>${side==='buy'?'買い':'売り'} ${f<1?'−':'+'}${Math.round(Math.abs(1-f)*100)}%</b><i>${Math.round(x.px*f).toLocaleString()}円</i></button>`;
+      return `<div class="brd-trade">
+        <div class="fin-grid">
+          <div><span>保有</span><b>${u?`${u}単元`:'なし'}</b></div>
+          <div><span>取得単価</span><b>${u&&avg?`${avg.toLocaleString()}円`:'—'}</b></div>
+          <div><span>含み損益</span><b class="${ur>=0?'pos':'loss'}">${u&&b?`${ur>=0?'+':'−'}${yen(Math.abs(Math.round(ur)))}`:'—'}</b></div>
+          <div><span>前回の決算</span><b class="${e&&e.s>=0?'pos':e?'loss':''}">${e?`${e.s>=0?'上振れ +':'下振れ −'}${Math.abs(e.s*100).toFixed(0)}%（${state.week-e.w}週前）`:'まだ'}</b></div>
+        </div>
+        <div class="stk-lot"><span>📝 指値（${lot}単元・${ORDER_LIFE}週有効・次の決算まで${EARN_EVERY-(state.week%EARN_EVERY)}週）</span></div>
+        <div class="ord-ops">${[0.95,0.9,0.8].map(f=>btn('buy',f)).join('')}${[1.05,1.1,1.2].map(f=>btn('sell',f)).join('')}</div>
+        ${ords.length?`<div class="ord-list">${ords.map(({o,i})=>`<div class="ord-row ${o.side}"><span>${o.side==='buy'?'買い':'売り'} ${o.px.toLocaleString()}円${o.side==='buy'?'以下':'以上'}・${o.lots}単元・あと${Math.max(0,ORDER_LIFE-(state.week-o.w))}週</span><button class="mini-btn ord-x" data-oi="${i}">取消</button></div>`).join('')}</div>`:''}
+      </div>`;}
     function sparkMini(a){
       if(a.length<2)return '<span class="brd-sp"></span>';
       const W=60,H=16,mn=Math.min.apply(null,a),mx=Math.max.apply(null,a),r=(mx-mn)||1;
@@ -10469,6 +10584,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         document.querySelectorAll('#panel .al-btn').forEach(b=>b.addEventListener('click',()=>allianceAction(b.dataset.ally,b.dataset.kind)));
         document.querySelectorAll('#panel .fin-tab').forEach(b=>b.addEventListener('click',()=>{
           if(finTab()===b.dataset.fintab)return;state.finTab=b.dataset.fintab;sfx.tap();render();}));
+        document.querySelectorAll('#panel .ord-btn').forEach(b=>b.addEventListener('click',()=>addOrder(b.dataset.ok,b.dataset.side,+b.dataset.f)));
+        document.querySelectorAll('#panel .ord-x').forEach(b=>b.addEventListener('click',()=>cancelOrder(+b.dataset.oi)));
         document.querySelectorAll('#panel .brd-row[data-pick]').forEach(b=>b.addEventListener('click',()=>{
           state.boardPick=b.dataset.pick;sfx.tap();render();}));
         document.querySelectorAll('#panel .stk-lotb').forEach(b=>b.addEventListener('click',()=>{
@@ -11323,6 +11440,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          いま見ている値段で買った直後に数字が変わるのを避ける */
       devNews.push(...moveEcon());   /* 2026-12-09：景気の波（株価より先に動かす） */
       moveStockPrices();
+      try{devNews.push(...runEarnings(),...processOrders());}catch(e){}
       state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,perk,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();
       /* 2026-12-05：資金がマイナスになったら、まず借入枠から自動で借りて埋める。借りきれないときだけ倒産。
          それまでは借入0・毎週+1.7億円の黒字の会社でも、買収の直後に4億円足りないだけで倒産していた（むずかしい20年目のボット） */
@@ -11338,7 +11456,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
             const per=x.k==='s'?STOCK_UNIT*stockPx(x.id):STOCK_UNIT*carrierPx(x.id),have=x.k==='s'?stockUnits(x.id):carrierUnits(x.id);
             const n=Math.min(have,Math.ceil(-(state.cash+got)/(per*0.95)));
             got+=Math.round(n*per*0.95);
-            if(x.k==='s')state.shares[x.id]=have-n;else state.cShares[x.id]=have-n;
+            if(x.k==='s')state.shares[x.id]=have-n;else state.cShares[x.id]=have-n;realize(x.k+':'+x.id,n,Math.round(n*per*0.95),have-n);
             sold.push(`${x.k==='s'?stockCatalog[x.id].n:x.id} ${n}単元`);}
           state.cash+=got;
           if(got>0){logEvent('📉',`資金不足で持ち株を売った（${yen(got)}）`);

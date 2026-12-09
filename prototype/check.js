@@ -1075,6 +1075,36 @@ const SCAN = () => {
       bd.rows === bd.n && /自社/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
       `${bd.rows}銘柄・チャート ${bd.t0} → ${bd.t1}`);
 
+    /* 2026-12-09（5）：取得単価・含み損益・指値・決算発表 */
+    const pw = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx(); state.cash = 1e12;
+      state.stockPx.resort = 1000; state.stockLot = 5; buyStock('resort', 5);
+      state.stockPx.resort = 3000; buyStock('resort', 5);
+      const avg = basisOf('s:resort') / (10 * STOCK_UNIT);
+      state.stockPx.resort = 2500; const ur = unrealized('s:resort');
+      sellStock('resort', 5); const rz = state.realized, left = basisOf('s:resort') / (5 * STOCK_UNIT);
+      /* 指値：買いは下がったら・売りは上がったら・届かなければ残る */
+      state.orders = []; state.stockPx.power = 5000; addOrder('s:power', 'buy', 0.9); addOrder('s:resort', 'sell', 1.2);
+      const o0 = state.orders.length, pw0 = stockUnits('power');
+      state.stockPx.power = 4400; state.stockPx.resort = 2600; const n1 = processOrders();
+      const pw1 = stockUnits('power'), rs1 = stockUnits('resort'), o1 = state.orders.length;
+      state.stockPx.resort = 3100; const n2 = processOrders(); const rs2 = stockUnits('resort'), o2 = state.orders.length;
+      /* 決算：13週ごと・景気が上りなら上振れが多い */
+      let sd = 77; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
+      state.earn = {}; state.week = 26; econ().dir = 1; let up = 0, all = 0;
+      for (let i = 0; i < 6; i++) { runEarnings(); Object.values(state.earn).forEach(a => { const e = a[a.length - 1]; if (e.w === state.week) { all++; if (e.s > 0) up++; } }); }
+      state.week = 27; const none = runEarnings().length;
+      return { avg, ur, rz, left, o0, pw0, pw1, rs1, o1, n1: n1.length, rs2, o2, n2: n2.join(''), up, all, none };
+    });
+    check('株価ボード　取得単価は平均・含み損益・売ると確定損益（平均単価で）',
+      pw.avg === 2000 && pw.ur === 500 * 1000 * 10 && pw.rz === 500 * 1000 * 5 && pw.left === 2000,
+      `平均 ${pw.avg}円・含み ${pw.ur}・確定 ${pw.rz}・残りの単価 ${pw.left}円`);
+    check('株価ボード　指値は狙った値段に届いた週に約定し、届かなければ残る',
+      pw.o0 === 2 && pw.pw1 === pw.pw0 + 5 && pw.rs1 === 5 && pw.o1 === 1 && pw.rs2 === 0 && pw.o2 === 0 && /約定/.test(pw.n2),
+      `電力 ${pw.pw0}→${pw.pw1}単元・リゾート ${pw.rs1}→${pw.rs2}単元・残り注文 ${pw.o1}→${pw.o2}`);
+    check('株価ボード　決算は13週ごと・景気が上りなら上振れが多い', pw.up / pw.all > 0.6 && pw.none === 0,
+      `上振れ ${pw.up}/${pw.all}`);
+
     /* 2026-12-09：株式分割（値打ちは同じ・株価は1/k・人気が少し上がる・52週に1回・分割後5,000円以上） */
     const sp = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx();
