@@ -434,6 +434,7 @@
     .al-info b{display:block;font-size:14px;color:#2a4657}
     .al-info span{display:block;font-size:14px;color:#405964;margin-top:1px}
     .al-note{color:#1373a6 !important}
+    .stk-pbr{font-style:normal;font-size:13px;color:#5b6b75;margin-left:4px}.stk-pbr.cheap{color:#1f7a3d;font-weight:700}.stk-pbr.dear{color:#c0392b}
     .div-btn.on,.perk-btn.on{outline:3px solid #1f9fe0;background:#e8f5fd}
     .al-btn{flex:0 0 auto;width:auto !important;padding:7px 10px !important;font-size:14px !important;white-space:nowrap}
     .al-b{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:7px;font-size:14px;font-weight:500;vertical-align:middle;color:#fff}
@@ -2935,7 +2936,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -3740,6 +3741,18 @@
     function carrierStockValue(){try{return Object.keys(rivals).reduce((s,c)=>s+(carrierTradable(c)?carrierUnits(c)*STOCK_UNIT*carrierPx(c):0),0);}catch(e){return 0;}}
     /* 取引先＋他社をあわせた持ち株の値打ち。純資産と貸借対照表で使う */
     function allStockValue(){return Math.round(stockValue()+carrierStockValue());}
+    /* 2026-12-09：まとめ買いは値を押し上げる（売りは押し下げる）。
+       景気の底で人気0.45倍まで落ちた会社を株で丸ごと買えば、
+       PBR 1倍の買収を素通りできてしまう。そこで1単元(0.1%)ごとに
+       人気が CARRIER_IMPACT ずつ動くことにした。10%買えば人気+30%。
+       「安い時に少しずつ買う」は得、「一気に買い占める」は割高になる。 */
+    const CARRIER_IMPACT=0.003,CARRIER_MOOD_MIN=0.45,CARRIER_MOOD_MAX=1.8;
+    function carrierTradeCost(c,lots){   /* lots>0 買い・<0 売り。値が動く途中の平均値で払う */
+      const m0=carrierMood(c),m1=Math.min(CARRIER_MOOD_MAX,Math.max(CARRIER_MOOD_MIN,m0+CARRIER_IMPACT*lots));
+      const base=carrierPx(c)/m0;return Math.round(Math.max(50,base*(m0+m1)/2)*STOCK_UNIT*Math.abs(lots));}
+    function bumpCarrierMood(c,lots){
+      if(!state.carrierMood)state.carrierMood={};
+      state.carrierMood[c]=Math.min(CARRIER_MOOD_MAX,Math.max(CARRIER_MOOD_MIN,carrierMood(c)+CARRIER_IMPACT*lots));}
     function buyCarrierStock(c,lots){
       if(!rivals[c])return;
       if((state.rivalMerged||{})[c])return notice(`${c} はもう他社に買われています。`);
@@ -3748,16 +3761,16 @@
       const room=carrierMaxUnits()-carrierUnits(c);
       if(room<=0)return notice(`${c} の株はすべて持っています（100%）。`);
       lots=Math.min(Math.max(1,lots|0),room);
-      const cost=carrierPx(c)*STOCK_UNIT*lots;
+      const cost=carrierTradeCost(c,lots);
       if(state.cash<cost)return notice(`${c} の株を${lots}単元 買うには ${yen(cost)} 必要です（あと ${yen(cost-state.cash)}）。`);
-      state.cash-=cost;state.cShares[c]=carrierUnits(c)+lots;
+      state.cash-=cost;state.cShares[c]=carrierUnits(c)+lots;bumpCarrierMood(c,lots);
       sfx.cash();notice(`✈ ${c} の株を${lots}単元 買いました（${yen(cost)}）。持株 ${(carrierStake(c)*100).toFixed(1)}%・毎週の配当 ${yen(carrierDividend(c))}。`);
       render();}
     function sellCarrierStock(c,lots){
       const have=carrierUnits(c);if(!have)return;
       lots=Math.max(1,Math.min(lots|0,have));
-      const gain=carrierPx(c)*STOCK_UNIT*lots;
-      state.cash+=gain;state.cShares[c]=have-lots;
+      const gain=carrierTradeCost(c,-lots);
+      state.cash+=gain;state.cShares[c]=have-lots;bumpCarrierMood(c,-lots);
       sfx.chime();notice(`✈ ${c} の株を${lots}単元 売りました（+${yen(gain)}）。持株 ${(carrierStake(c)*100).toFixed(1)}%。`);
       render();}
     /* ── 2026-10-28：自社株（上場・新株発行・自社株買い）──
@@ -3827,7 +3840,7 @@
          公開価格は帳簿より2割高く、入った現金で帳簿のほうも太るので、
          上場直後の人気は1を下回る。そこから1へ戻そうとすると、
          赤字を出していても株価がじりじり上がるという嘘になっていた。 */
-      const tgt=(state.ownMood0>0?state.ownMood0:1)*(1+divPolicy().mood+ownPerk().mood*perkScale());   /* 2026-12-06：配当の方針と優待で、人気の戻る先が動く */
+      const tgt=(state.ownMood0>0?state.ownMood0:1)*(1+divPolicy().mood+ownPerk().mood*perkScale())*econFactor(ECON_BETA.own);   /* 2026-12-06：配当の方針と優待で、人気の戻る先が動く */
       const back=(tgt-(state.ownMood>0?state.ownMood:1))*0.12;
       const noise=(Math.random()*2-1)*0.020;
       state.ownMood=Math.max(0.45,Math.min(2.2,(state.ownMood>0?state.ownMood:1)*(1+mom+brand+back+noise)));
@@ -3970,13 +3983,49 @@
     }
     /* 1週ぶんの値動き。毎週ゆるく上下し、初期値から離れるほど戻ろうとする
        （放っておくと際限なく上がり続けて「買って待つだけ」になるため） */
+    /* ── 2026-12-09：景気の波 ──
+       > 株価が変動するように作れますか。安い時に買うというタイミングが大事。
+       > かつ、手元資金が少なくなったら、株を売って資金にすることもできる
+       それまで株価は毎週8%ずつ初値へ引き戻され、数週で元に戻った（待っても得をしない）。
+       ・景気（econ.lvl）：「上り」「下り」の局面を数年ずつくり返す。局面が長いほど切り替わりやすい。
+         まれに暴落（年に約1/10の確率で一気に2割下げ、下りへ）
+       ・長い目では経済が育つ（econ.grow：年約2.6%）。持ち続ければ報われる
+       ・各銘柄は業種ごとの感応度（ECON_BETA）で景気に乗る。値段は「初値×成長×景気」に引き寄せられ、そのまわりで揺れる
+       ・航空会社の株（人気）・自社株も景気に乗る。不況で他社の株が安いときに持株を積むと、買収の代金がそのぶん安く済む
+       ・景気は客足にも少し効く（ECON_DEMAND）：不況は手元が苦しく、株は安い——買いたいときにお金がない
+       ・局面の切り替わりは、ECON_NEWS_LAG 週遅れでニュースになる（統計の発表は遅れる） */
+    const ECON_STEP=0.006, ECON_NOISE=0.010, ECON_MIN=0.68, ECON_MAX=1.32, ECON_GROW=0.0005, ECON_DEMAND=0.15, ECON_NEWS_LAG=8, ECON_CRASH=1/520;
+    const ECON_BETA={oil:0.6,maint:1.0,ground:1.1,snack:0.5,build:1.3,tv:1.0,maker:1.4,power:0.4,net:1.6,resort:1.8,carrier:1.3,own:1.0};
+    function econ(){if(!state.econ)state.econ={lvl:1,dir:1,wk:0,grow:1,hist:[1],news:[]};return state.econ;}
+    function econLvl(){return econ().lvl;}
+    function econFactor(beta){return 1+beta*(econLvl()-1);}
+    function econDemandMult(){return 1+ECON_DEMAND*(econLvl()-1);}
+    function econPhase(){const e=econ(),l=e.lvl;
+      if(e.dir>0)return l<1?{k:'recover',n:'回復',ic:'🌱',tx:'底を打って上り始めています'}:{k:'boom',n:'好況',ic:'☀️',tx:'上り調子が続いています'};
+      return l>1?{k:'slow',n:'後退',ic:'🌥',tx:'山を越えて下り始めています'}:{k:'slump',n:'不況',ic:'🌧',tx:'下り調子が続いています'};}
+    function moveEcon(){
+      const e=econ(),news=[];e.wk++;
+      /* 局面の切り替わり：1年を過ぎると毎週少しずつ確率が上がる。端に近いほど折り返しやすい */
+      const edge=e.dir>0?Math.max(0,e.lvl-1.15)*4:Math.max(0,0.85-e.lvl)*4;
+      const p=Math.max(0,(e.wk-52)/400)+edge*0.05;
+      if(Math.random()<p){e.dir=-e.dir;e.wk=0;e.pend={at:state.week+ECON_NEWS_LAG,dir:e.dir};}
+      let crash=false;
+      if(e.dir>0&&e.lvl>1.05&&Math.random()<ECON_CRASH){crash=true;e.lvl*=0.8;e.dir=-1;e.wk=0;e.pend=null;}
+      e.lvl=Math.max(ECON_MIN,Math.min(ECON_MAX,e.lvl*(1+e.dir*ECON_STEP+(Math.random()*2-1)*ECON_NOISE)));
+      e.grow*=1+ECON_GROW;
+      e.hist=(e.hist||[]).concat([Math.round(e.lvl*1000)/1000]).slice(-STOCK_HIST_MAX*3);
+      if(crash){news.push('📉 株価が暴落しました。景気は下りに入ります（買い場か、さらに下がるか）');logEvent('📉','株価の暴落');}
+      if(e.pend&&state.week>=e.pend.at){news.push(e.pend.dir>0?'📈 政府の発表：景気は回復に向かっている（数か月前から）':'📉 政府の発表：景気は後退に入った（数か月前から）');e.pend=null;}
+      return news;}
     function moveStockPrices(){ensureStockPx();
       Object.keys(stockCatalog).forEach(id=>{const s=stockCatalog[id],cur=state.stockPx[id];
         state.stockPrev[id]=cur;
-        const drift=(s.px-cur)/s.px*0.08;                   /* 初期値へ戻る力 */
+        /* 2026-12-09：戻る先は「初値×成長×景気」。戻る力は週8%→3%（ずれが数か月は残る） */
+        const tgt=s.px*econ().grow*econFactor(ECON_BETA[id]!=null?ECON_BETA[id]:1);
+        const drift=(tgt-cur)/tgt*0.03;
         const swing=(Math.random()*2-1)*s.vol;
         let nx=cur*(1+drift+swing);
-        nx=Math.max(s.px*0.35,Math.min(s.px*3.2,nx));        /* 下限と上限。0や青天井にはしない */
+        nx=Math.max(tgt*0.45,Math.min(tgt*2.2,nx));          /* 下限と上限。0や青天井にはしない */
         state.stockPx[id]=Math.round(nx);});
       /* 他社の株。値段の土台は便数そのものなので、ここで動かすのは「人気」だけ。
          便数が増えれば値段も上がり、減れば下がる——会社の中身を見て買う形にしたい */
@@ -3984,7 +4033,8 @@
       try{Object.keys(rivals).forEach(c=>{
         state.carrierPrev[c]=carrierPx(c);
         const m=carrierMood(c);
-        state.carrierMood[c]=Math.max(0.55,Math.min(1.8,m*(1+(1-m)*0.10+(Math.random()*2-1)*0.045)));});}catch(e){}
+        const mt=econFactor(ECON_BETA.carrier);   /* 2026-12-09：人気の戻る先が景気で動く（不況なら PBR 1倍を割る） */
+        state.carrierMood[c]=Math.max(0.45,Math.min(1.8,m*(1+(mt-m)*0.06+(Math.random()*2-1)*0.035)));});}catch(e){}
       moveOwnPrice();
       pushStockHist();}
     function buyStock(id,lots){const s=stockCatalog[id];if(!s)return;
@@ -5745,7 +5795,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const stopsN=routeStops(route).length;
         const circuitBonus=stopsN>=3?1.15:stopsN===2?1.10:1; /* 巡回は乗り継ぎ客を拾える */
         /* 運賃を除いた、この市場の素の大きさ（1日あたり） */
-        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to)*intlFeedMult(from,to)*perkDemandMult();
+        const base=Math.pow(C,MARKET_EXP)*MARKET_K*railMult(from,to)*distDecay(legKm,from,to)*isleBoost(from,to)*remoteBoost(from,to)*speedPenalty(legKm,ptype,from,to)*legTimeMult(legIx,from,to,route.frequency)*seasonMult(from,to,simWeek())*allianceMult(from,to)*weatherMult(from,to)*eventMult(route,from,to)*qualityPull*circuitBonus*trunkMarketFactor(from,to,ptype)*hotelMult(from,to)*dealMult(route,from,to)*homeMult(from,to)*intlFeedMult(from,to)*perkDemandMult()*econDemandMult();
         /* ── 2026-11-29：同じ区間を飛ぶ自社の別路線と、客を分け合う ──
            それまでシェアは「この路線の便数 対 他社の便数」だけで出していて、
            同じ区間に別の路線を置くと、市場がまるごと1つずつ配られていた。
@@ -9115,13 +9165,20 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        一緒に並べると「どちらを押せばいいのか」が読めなくなるので分けた。
        既定は株式の側。買収は「自社より小さい会社だけ」という前提があり、
        序盤はほぼ全部が灰色になるため、先に見せる意味が薄い。 */
+    /* 2026-12-09：景気の箱。局面（上り・下り）はそのまま見せない——線を読んで当てるのが腕。
+       ニュースは政府の発表（数か月遅れ）だけ出す */
+    function econBoxHtml(){const e=econ(),h=(e.hist||[]).slice(-156),l=e.lvl;
+      const lab=l>=1.12?'高い':l>=1.03?'やや高い':l>0.97?'ふつう':l>0.88?'やや低い':'低い';
+      let chart='';if(h.length>=2){const W=300,H=44,mn=Math.min(ECON_MIN,...h),mx=Math.max(ECON_MAX,...h),yf=v=>H-3-(v-mn)/(mx-mn)*(H-6);
+        chart=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:44px;display:block"><line x1="0" x2="${W}" y1="${yf(1).toFixed(1)}" y2="${yf(1).toFixed(1)}" stroke="#c9d6de" stroke-dasharray="3 3"/><polyline fill="none" stroke="#1f9fe0" stroke-width="2" vector-effect="non-scaling-stroke" points="${h.map((v,i)=>`${(i/(h.length-1)*W).toFixed(1)},${yf(v).toFixed(1)}`).join(' ')}"/></svg>`;}
+      return `<div class="money-line"><span class="ml-ic">📊</span><div><b>景気指数 ${l.toFixed(2)}（${lab}）</b><small>株価は景気の波に乗って動きます（業種ごとに乗り方が違う）。<b>安いときに買い、高いときに売る</b>。景気が悪いと客足も少し落ちます。上りか下りかは、線と政府の発表（数か月遅れ）から読んでください。</small>${chart}<small>点線＝ふつう（1.00）・直近${Math.round(h.length/52*10)/10}年</small></div></div>`;}
     function finTab(){return state.finTab==='carrier'?'carrier':'shares';}
     function stockHtml(){
       const t=finTab();
       return `<div class="fin-tabs">
         <button type="button" class="fin-tab${t==='shares'?' on':''}" data-fintab="shares">🏢 株式（優待）</button>
         <button type="button" class="fin-tab${t==='carrier'?' on':''}" data-fintab="carrier">✈ 航空会社</button></div>`
-        +(t==='shares'?sharesHtml():carrierHtml());
+        +econBoxHtml()+(t==='shares'?sharesHtml():carrierHtml());
     }
     /* ── 2026-10-28：値動きの線 ──
        数字だけだと「上がっているのか下がっているのか」が読めない。
@@ -9190,7 +9247,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const held=list.filter(x=>x.u>0).length,div=dividendWeekly(),val=carrierStockValue();
       const rows=list.map(({c,f,u,own})=>{
         const px=carrierPx(c),pv=carrierPrevPx(c),chg=pv?(px-pv)/pv*100:0;
-        const cost=px*STOCK_UNIT*lot,sellN=Math.min(lot,u),al=allianceOf(c);
+        const cost=carrierTradeCost(c,Math.min(lot,carrierMaxUnits()-u)||1),sellN=Math.min(lot,u),al=allianceOf(c);
         const badge=own?'<span class="al-b own">仲間</span>':al==='ally'?'<span class="al-b cd">提携中</span>':'';
         const info=own
           ? '<i class="stk-on">仲間になったので、株は自社のものになっています</i>'
@@ -9201,12 +9258,12 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
             +`<i class="stk-next">仲間にする値段 ${yen(memberCost(c))}${u?`（持株ぶん −${pct(u).toFixed(1)}%）`:''}</i>`;
         return `<div class="al-row stk-row"><div class="al-ic stk-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div>
           <div class="al-info"><b>${c}${badge}<span class="al-b freq">${f}往復/日</span></b>
-          <span><b class="stk-px">${px.toLocaleString()}円</b> <i class="${chg>=0?'up':'down'}">前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%</i>${u?`<span class="stk-hold">　持株 <b>${pct(u).toFixed(1)}%</b></span><span class="stk-hold">（${yen(u*STOCK_UNIT*px)}）</span>`:''}</span>
+          <span><b class="stk-px">${px.toLocaleString()}円</b> <i class="${chg>=0?'up':'down'}">前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%</i>${own?'':` <i class="stk-pbr${carrierMood(c)<0.85?' cheap':carrierMood(c)>1.15?' dear':''}" title="株価÷1株あたりの純資産（機材の帳簿価格）。1倍を割ると、機材より安く株が買える">PBR ${carrierMood(c).toFixed(2)}倍${carrierMood(c)<0.85?'・割安':carrierMood(c)>1.15?'・割高':''}</i>`}${u?`<span class="stk-hold">　持株 <b>${pct(u).toFixed(1)}%</b></span><span class="stk-hold">（${yen(u*STOCK_UNIT*px)}）</span>`:''}</span>
           ${own?'':sparkHtml((state.carrierHist||{})[c],0)}
           <span class="stk-yu">${info}</span></div>
           <div class="al-btns">${own?'<span class="al-done">仲間です</span>'
             :`<button class="mini-btn cst-btn" data-car="${c}" data-kind="buy" ${state.cash>=cost&&u<carrierMaxUnits()?'':'disabled'}>買う ${yen(cost)}</button>
-              <button class="mini-btn cst-btn" data-car="${c}" data-kind="sell" ${u?'':'disabled'}>売る ${sellN?yen(px*STOCK_UNIT*sellN):''}</button>`}</div></div>`;}).join('');
+              <button class="mini-btn cst-btn" data-car="${c}" data-kind="sell" ${u?'':'disabled'}>売る ${sellN?yen(carrierTradeCost(c,-sellN)):''}</button>`}</div></div>`;}).join('');
       return `<h4 class="stk-head">✈ 航空会社の株</h4>
       <div class="money-line"><span class="ml-ic">✈</span><div><b>${held?`${held}社ぶん ${yen(val)}・配当 毎週 +${yen(div)}`:'同業の株は、配当と「買収の前払い」になります'}</b><small>値段は<b>その会社の便数</b>で決まります。伸びる会社を早く買うほど得。<b>1社＝1,000単元</b></small></div></div>
       <div class="stk-lot"><span>いちどに売買する量</span>${CARRIER_LOTS.map(n=>`<button type="button" class="seg-btn c-lotb${lot===n?' on':''}" data-clot="${n}">${(n/carrierMaxUnits()*100).toFixed(0)}%</button>`).join('')}</div>
@@ -11117,6 +11174,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       state.week++;const depr=totalDepreciation();
       /* 2026-10-28：株価は週が変わるときに動かす。
          いま見ている値段で買った直後に数字が変わるのを避ける */
+      devNews.push(...moveEcon());   /* 2026-12-09：景気の波（株価より先に動かす） */
       moveStockPrices();
       state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,perk,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();
       /* 2026-12-05：資金がマイナスになったら、まず借入枠から自動で借りて埋める。借りきれないときだけ倒産。
@@ -11124,7 +11182,22 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(state.cash<0){const need=Math.ceil(-state.cash/1e8)*1e8;
         if(need<=loanRoom()){state.loan+=need;state.cash+=need;logEvent('🏦',`資金不足を緊急借入 ${yen(need)} で埋めた`);
           devNews.push(`🏦 資金がマイナスになったので、銀行から ${yen(need)} を緊急で借りました（借入 ${yen(Math.round(state.loan))}・利息は毎週かかります）`);}
-        else state.gameOver=true;}
+        else{
+          /* 2026-12-09：借りきれないときは、倒産の前に持ち株を売って埋める（安値で投げ売り：時価の95%） */
+          const before=Math.round(state.cash);let got=0;const sold=[];
+          const units=[...Object.keys(stockCatalog).map(id=>({k:'s',id,v:stockUnits(id)*STOCK_UNIT*stockPx(id)})),
+            ...Object.keys(rivals).filter(c=>carrierTradable(c)).map(c=>({k:'c',id:c,v:carrierUnits(c)*STOCK_UNIT*carrierPx(c)}))].filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+          for(const x of units){if(state.cash+got>=0)break;
+            const per=x.k==='s'?STOCK_UNIT*stockPx(x.id):STOCK_UNIT*carrierPx(x.id),have=x.k==='s'?stockUnits(x.id):carrierUnits(x.id);
+            const n=Math.min(have,Math.ceil(-(state.cash+got)/(per*0.95)));
+            got+=Math.round(n*per*0.95);
+            if(x.k==='s')state.shares[x.id]=have-n;else state.cShares[x.id]=have-n;
+            sold.push(`${x.k==='s'?stockCatalog[x.id].n:x.id} ${n}単元`);}
+          state.cash+=got;
+          if(got>0){logEvent('📉',`資金不足で持ち株を売った（${yen(got)}）`);
+            devNews.push(`📉 資金がマイナスで借入の枠も足りないので、持ち株を時価の95%で売りました（${sold.join('・')}：${yen(got)}）`);}
+          if(state.cash<0){const need2=Math.ceil(-state.cash/1e8)*1e8;
+            if(need2<=loanRoom()){state.loan+=need2;state.cash+=need2;}else state.gameOver=true;}}}
       accumulateQuarter(state.lastWeekReport);
       rows.forEach(x=>{const r=state.routes.find(y=>y.id===x.id);if(r)r.lossStreak=x.net<0?(r.lossStreak||0)+1:0;});
       advanceOutlook();                                 /* 今週の空模様が確定し、予報が1つ先へずれる */

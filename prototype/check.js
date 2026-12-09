@@ -1040,6 +1040,39 @@ const SCAN = () => {
       fin.swap.member && fin.swap.cashUsed === fin.swap.planCash && fin.swap.cashUsed >= fin.swap.cost * 0.5 && fin.swap.cashUsed < fin.swap.cost && fin.swap.addUnits === fin.swap.units,
       `代金 ${Math.round(fin.swap.cost / 1e8)}億 → 現金 ${Math.round(fin.swap.cashUsed / 1e8)}億＋株 ${fin.swap.units}単元`);
 
+    /* 2026-12-09：景気の波・割安な株で買収を安く・資金不足で株を売る */
+    const ec = await page.evaluate(() => {
+      let sd = 4242; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.econ = null; ensureStockPx();
+      const lv = [], dirs = new Set(), r = [], pw = [];
+      for (let w = 0; w < 520; w++) { moveEcon(); moveStockPrices(); const e = econ(); lv.push(e.lvl); dirs.add(e.dir); r.push(stockPx('resort')); pw.push(stockPx('power')); state.week++; }
+      const span = a => Math.max(...a) / Math.min(...a);
+      /* 不況で人気0.7のとき10%買っておくと、買収の総額（株代＋残り）が値打ちより安い */
+      state.week = 1; state.alliances = {}; state.cShares = {}; state.cash = 1e12;
+      const c = 'IBEX'; state.carrierMood[c] = 0.7; const v = carrierValue(c);
+      const lots = Math.round(carrierMaxUnits() * 0.1), cost0 = memberCost(c);
+      const cash0 = state.cash; buyCarrierStock(c, lots); const paidShares = cash0 - state.cash; const rest = memberCost(c);
+      /* 人気0.45の底で一気に半分買い占めると、値が上がって値打ちの半分より高くつく */
+      state.cShares = {}; const c2 = 'IBEX'; state.carrierMood[c2] = 0.45; const v2 = carrierValue(c2), cashB = state.cash;
+      buyCarrierStock(c2, Math.round(carrierMaxUnits() * 0.5)); const bulk = cashB - state.cash, moodAfter = carrierMood(c2);
+      const back = carrierTradeCost(c2, -Math.round(carrierMaxUnits() * 0.5));
+      /* 資金がマイナス・借入の枠もない → 持ち株を売って埋め、倒産しない */
+      resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx(); state.cash = 1e12; buyStock('power', 20);
+      const hold = stockUnits('power') * STOCK_UNIT * stockPx('power');
+      state.loan = loanLimit(); state.cash = -Math.round(hold / 3); window.showEventCard = () => {};
+      settleWeek();
+      return { mn: Math.min(...lv), mx: Math.max(...lv), dirs: dirs.size, rSpan: span(r), pSpan: span(pw), v, cost0, total: paidShares + rest,
+        v2, bulk, moodAfter, back, sold: stockUnits('power') < 20, over: !!state.gameOver, cash: state.cash, demandLow: (() => { state.econ = { lvl: 0.7, dir: -1, wk: 0, grow: 1, hist: [0.7] }; return econDemandMult(); })() };
+    });
+    check('景気　上りと下りをくり返し、景気に敏感な銘柄ほど大きく動く', ec.dirs === 2 && ec.mn >= 0.68 && ec.mx <= 1.32 && ec.mx - ec.mn > 0.3 && ec.rSpan > ec.pSpan * 1.5,
+      `景気 ${ec.mn.toFixed(2)}〜${ec.mx.toFixed(2)}・リゾート ${ec.rSpan.toFixed(1)}倍・電力 ${ec.pSpan.toFixed(1)}倍`);
+    check('景気　他社の株が割安（PBR 0.7）のときに買っておくと、買収の総額が値打ちより安く済む', ec.total < ec.cost0 && ec.total < ec.v,
+      `値打ち ${Math.round(ec.v / 1e8)}億 → 株 10%＋残り ${Math.round(ec.total / 1e8)}億`);
+    check('景気　一気に買い占めると値が上がり、割安でも値打ちの半分より高くつく・すぐ売っても得はしない', ec.bulk > ec.v2 * 0.5 && ec.moodAfter > 1.5 && ec.back <= ec.bulk,
+      `半分 ${Math.round(ec.bulk / 1e8)}億（値打ちの半分 ${Math.round(ec.v2 / 2e8)}億）・人気 ${ec.moodAfter.toFixed(2)}・売り戻し ${Math.round(ec.back / 1e8)}億`);
+    check('景気　資金がマイナスで借りきれないときは、倒産の前に持ち株を売る・不況は客足が少し落ちる', ec.sold && !ec.over && ec.cash >= 0 && Math.abs(ec.demandLow - 0.955) < 1e-9,
+      `売った ${ec.sold}・倒産 ${ec.over}・資金 ${Math.round(ec.cash / 1e6)}M・不況の客足 ×${ec.demandLow}`);
+
     /* 2026-12-06：国際線の乗り継ぎ客。国際線を飛ばす空港の国内線の需要が上がる（1日1往復＝+3%、最大+15%） */
     const feed = await page.evaluate(() => {
       resetGame(); state.selectedBase = '羽田'; startGame(); state.cash = 1e12; window.showEventCard = () => {}; state.tutorialRun = false;
