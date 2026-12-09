@@ -2937,7 +2937,7 @@
       if(kind==='handling')return startHandling(name);
     }
     const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
-      listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
+      listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,lastSplitWeek:null,splits:0,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
     // 初期状態の控え。セーブに無い項目はここから埋める（古いセーブでも壊れないように）
@@ -3918,6 +3918,34 @@
       sfx.chime();
       notice(`🏛 自社株 ${n.toLocaleString()}単元を ${yen(cost)} で買い戻しました。`
         +(state.floatUnits?`外部の持ち分は ${Math.round(ownFloatRate()*100)}%になります。`:'外部の株はすべて自社に戻りました（配当はもう要りません）。'));
+      saveGame();render();
+    }
+    /* ── 2026-12-09：株式分割 ──
+       > 株式分割や自社株買いなども欲しい
+       株価が上がりすぎると、1単元（100株）が高くなって個人が買いにくい。
+       分割は1株を2株・5株に割る。会社の値打ちは変わらないので、
+       株価は1/2・1/5になり、株数が2倍・5倍になるだけ（持ち分・配当も同じ）。
+       ただ、買いやすくなった株には人が集まる——人気が少し上がる（2分割+3%・5分割+5%）。
+       条件：分割したあとの株価が SPLIT_MIN_PX 円以上になること、前の分割から52週。
+       グラフ・公開価格・先週の値は分割に合わせて割り戻す（線がつながる）。 */
+    const SPLITS=[{k:2,mood:0.03},{k:5,mood:0.05}],SPLIT_MIN_PX=5000,SPLIT_COOLDOWN=52;
+    function splitWait(){return SPLIT_COOLDOWN-(state.week-(state.lastSplitWeek!=null?state.lastSplitWeek:-999));}
+    function splitWhy(k){
+      if(!isListed())return '上場してから分割できます。';
+      const w=splitWait();if(w>0)return `前の分割から${SPLIT_COOLDOWN}週たっていません（あと${w}週）。`;
+      if(ownPx()/k<SPLIT_MIN_PX)return `分割したあとの株価が ${SPLIT_MIN_PX.toLocaleString()}円 を下回ります（いま ${ownPx().toLocaleString()}円 ÷ ${k}）。`;
+      return '';}
+    function splitShares(k){
+      const sp=SPLITS.find(x=>x.k===k);if(!sp)return;
+      const why=splitWhy(k);if(why)return notice(why);
+      const before=ownPx();
+      state.shareUnits*=k;state.floatUnits*=k;
+      const adj=v=>Math.max(1,Math.round(v/k));
+      state.ownHist=(state.ownHist||[]).map(adj);if(state.ipoPx)state.ipoPx=adj(state.ipoPx);if(state.ownPrev>0)state.ownPrev=state.ownPrev/k;
+      state.ownMood=Math.min(2.2,(state.ownMood>0?state.ownMood:1)*(1+sp.mood));
+      state.lastSplitWeek=state.week;state.splits=(state.splits||0)+1;
+      sfx.chime();
+      notice(`🏛 1株を${k}株に分割しました。株価 ${before.toLocaleString()}円 → ${ownPx().toLocaleString()}円・発行済み ${state.shareUnits.toLocaleString()}単元。買いやすくなって人気が +${Math.round(sp.mood*100)}%。`);
       saveGame();render();
     }
     /* 相手が消えたとき（他社に買われた／自社の仲間になった）の持株のしまつ */
@@ -9179,6 +9207,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       <div class="ipo-ops">${BACK_LOTS.map(p=>{const n=Math.min(state.floatUnits,Math.max(1,Math.round(state.shareUnits*p))),bp=Math.round(px*BUYBACK_PREM),cost=bp*STOCK_UNIT*n;
         return `<button class="mini-btn back-btn" data-back="${p}" ${(!state.floatUnits||state.cash<cost)?'disabled':''}><b>${Math.round(p*100)}% 買い戻す</b><i>${yen(cost)} 払う</i><em>${n.toLocaleString()}単元 × ${bp.toLocaleString()}円</em></button>`;}).join('')}</div>
       ${state.floatUnits?'':'<p class="stk-note">外部の株はすべて自社に戻りました。配当はもう要りません。</p>'}
+      <h4 class="stk-head">✂ 株式分割</h4>
+      <p class="stk-note" style="margin-top:0">1株を何株かに割ります。<b>会社の値打ちも持ち分も変わらず</b>、株価が下がって株数が増えるだけですが、<b>買いやすくなった株には人が集まり、人気が少し上がります</b>。分割後の株価が ${SPLIT_MIN_PX.toLocaleString()}円 以上のときに、${SPLIT_COOLDOWN}週に1回まで。${state.splits?`<br>これまでに${state.splits}回 分割しました。`:''}</p>
+      <div class="ipo-ops">${SPLITS.map(sp=>{const why=splitWhy(sp.k);
+        return `<button class="mini-btn split-btn" data-split="${sp.k}" ${why?`disabled title="${why}"`:''}><b>1株→${sp.k}株</b><i>${Math.max(1,Math.round(px/sp.k)).toLocaleString()}円 に</i><em>${why?(splitWait()>0?`あと${splitWait()}週`:`分割後 ${SPLIT_MIN_PX.toLocaleString()}円未満`):`人気 +${Math.round(sp.mood*100)}%`}</em></button>`;}).join('')}</div>
       <h4 class="stk-head">💴 配当の方針</h4>
       <p class="stk-note" style="margin-top:0">黒字の週に、もうけのこの割合を株主へ配ります（市場の持ち分ぶん）。<b>多く配るほど株価の人気が上がり</b>、配らないと下がります。${activist()?`<br><b>⚠ 市場の持ち分が${Math.round(ownFloatRate()*100)}%（過半数）なので、物言う株主が50%以上の配当を求めています。</b>`:''}</p>
       <div class="ipo-ops">${DIV_POLICIES.map(d=>`<button class="mini-btn div-btn${divPolicy().v===d.v?' on':''}" data-div="${d.v}" ${activist()&&d.v<0.5?'disabled':''}><b>${d.n}</b><em>人気 ${d.mood>0?'+':d.mood<0?'−':'±'}${Math.round(Math.abs(d.mood)*100)}%</em></button>`).join('')}</div>
@@ -10362,6 +10394,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           doIPO(+b.dataset.ipo);}));
         document.querySelectorAll('#panel .issue-btn').forEach(b=>b.addEventListener('click',()=>issueShares(+b.dataset.add)));
         document.querySelectorAll('#panel .back-btn').forEach(b=>b.addEventListener('click',()=>buyBackShares(+b.dataset.back)));
+        document.querySelectorAll('#panel .split-btn').forEach(b=>b.addEventListener('click',()=>splitShares(+b.dataset.split)));
         document.querySelectorAll('#panel .div-btn').forEach(b=>b.addEventListener('click',()=>setDivPayout(+b.dataset.div)));
         document.querySelectorAll('#panel .perk-btn').forEach(b=>b.addEventListener('click',()=>setOwnPerk(+b.dataset.perk)));
         document.querySelectorAll('#panel .c-lotb').forEach(b=>b.addEventListener('click',()=>{

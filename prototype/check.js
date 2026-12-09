@@ -1060,6 +1060,22 @@ const SCAN = () => {
       !op.listed && op.h1 >= op.h0 + 4 && op.pRev > op.pLow * 1.2 && op.pCash > op.pRev && op.ipoPx === op.want && op.histKept,
       `記録 ${op.h0}→${op.h1}週・売上 年52億→156億で ${op.pLow}→${op.pRev}円・資金+50億で ${op.pCash}円・公開価格 ${op.ipoPx}（想定×1.2＝${op.want}）`);
 
+    /* 2026-12-09：株式分割（値打ちは同じ・株価は1/k・人気が少し上がる・52週に1回・分割後5,000円以上） */
+    const sp = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx();
+      state.shareUnits = IPO_UNITS; state.floatUnits = IPO_UNITS * 0.3; state.listed = true; state.ipoPx = 20000;
+      state.ownMood = 1; state.ownMood0 = 1; state.ownRevAvg = 0; state.cash += 1500e8; state.ownHist = [20000, ownPx()];
+      const px0 = ownPx(), fl0 = ownFloatRate(), fv0 = ownFairValue(), cap0 = px0 * STOCK_UNIT * state.shareUnits;
+      splitShares(2);
+      const px1 = ownPx(), cap1 = px1 * STOCK_UNIT * state.shareUnits, units1 = state.shareUnits, ipo1 = state.ipoPx, h1 = state.ownHist[1];
+      const fv1 = ownFairValue(); splitShares(2); const blockedWait = state.shareUnits === units1;
+      state.week += 60; state.cash = 1e8; const why5 = splitWhy(5);
+      return { px0, px1, fl0, fl1: ownFloatRate(), fv0, fv1, cap0, cap1, units1, ipo1, h1, blockedWait, why5 };
+    });
+    check('株式分割　株数2倍・株価はほぼ半分（人気+3%）・持ち分と値打ちは同じ・グラフも割り戻す・52週に1回・分割後5,000円未満は不可',
+      sp.units1 === 20000 && Math.abs(sp.px1 / sp.px0 - 0.515) < 0.01 && sp.fl0 === sp.fl1 && sp.fv0 === sp.fv1 && sp.ipo1 === 10000 && sp.blockedWait && /5,000円/.test(sp.why5),
+      `${sp.px0}円→${sp.px1}円・時価総額 ${Math.round(sp.cap0 / 1e8)}億→${Math.round(sp.cap1 / 1e8)}億・公開価格 ${sp.ipo1}円・${sp.why5}`);
+
     /* 2026-12-09：景気の波・割安な株で買収を安く・資金不足で株を売る */
     const ec = await page.evaluate(() => {
       let sd = 4242; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
