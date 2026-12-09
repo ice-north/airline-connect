@@ -2971,7 +2971,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,basis:{},realized:0,orders:[],earn:{},cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,basis:{},realized:0,orders:[],earn:{},earnSeed:0,cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,lastSplitWeek:null,splits:0,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -4045,14 +4045,19 @@
       state.orders=keep;return news;}
     /* 決算発表。13週ごと。上振れ・下振れ＝景気の向き×3%＋ばらつき±7%（±12%まで） */
     const EARN_EVERY=13,EARN_DIR=0.03,EARN_NOISE=0.07,EARN_CAP=0.12;
-    function earningsSurprise(beta){const e=econ();return Math.max(-EARN_CAP,Math.min(EARN_CAP,e.dir*EARN_DIR*Math.min(1.5,beta)+(Math.random()*2-1)*EARN_NOISE));}
+    /* 決算のばらつきは専用の乱数（週×銘柄のハッシュ）で出す。Math.random を消費すると、
+       需要・事件・他社の動きの乱数の並びがずれ、同じ遊び方でも展開が変わってしまうため */
+    function earnRand(k){let h=2166136261^((state.earnSeed||(state.earnSeed=1+(Date.now()%1e9)))|0);
+      const t=k+'@'+state.week;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}
+      h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return (h>>>0)/4294967296;}
+    function earningsSurprise(beta,k){const e=econ();return Math.max(-EARN_CAP,Math.min(EARN_CAP,e.dir*EARN_DIR*Math.min(1.5,beta)+(earnRand(k)*2-1)*EARN_NOISE));}
     function runEarnings(){
       if(!state.week||state.week%EARN_EVERY!==0)return [];
       if(!state.earn)state.earn={};const res=[];
       const put=(k,sv)=>{const a=Array.isArray(state.earn[k])?state.earn[k]:(state.earn[k]=[]);a.push({w:state.week,s:Math.round(sv*1000)/1000});if(a.length>12)a.splice(0,a.length-12);res.push({k,sv});};
-      Object.keys(stockCatalog).forEach(id=>{const sv=earningsSurprise(ECON_BETA[id]!=null?ECON_BETA[id]:1);
+      Object.keys(stockCatalog).forEach(id=>{const sv=earningsSurprise(ECON_BETA[id]!=null?ECON_BETA[id]:1,'s:'+id);
         state.stockPx[id]=Math.max(1,Math.round(stockPx(id)*(1+sv)));put('s:'+id,sv);});
-      try{Object.keys(rivals).forEach(c=>{if(!carrierTradable(c))return;const sv=earningsSurprise(ECON_BETA.carrier);
+      try{Object.keys(rivals).forEach(c=>{if(!carrierTradable(c))return;const sv=earningsSurprise(ECON_BETA.carrier,'c:'+c);
         if(!state.carrierMood)state.carrierMood={};
         state.carrierMood[c]=Math.min(CARRIER_MOOD_MAX,Math.max(CARRIER_MOOD_MIN,carrierMood(c)*(1+sv)));put('c:'+c,sv);});}catch(e){}
       res.sort((a,b)=>b.sv-a.sv);
@@ -6125,7 +6130,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     //  cash                 … 開業資金。失敗を何回やり直せるか
     // 需要そのもの（MARKET_K）と費用には手を付けない。実際の旅客数に合わせた較正が崩れるため。
     const difficulties={
-      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:440,mergeGap:35,
+      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:440,mergeGap:30,
               tag:'ジェットも買える、ゆとりある船出',
               note:'開業からすぐ客がつき、混む空港にも入れます。まずは仕組みを覚えたい人に。'},
       normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,seatInit:240,seatYear:185,mergeGap:130,
