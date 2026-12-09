@@ -2937,7 +2937,7 @@
       if(kind==='handling')return startHandling(name);
     }
     const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
-      listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
+      listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
     // 初期状態の控え。セーブに無い項目はここから埋める（古いセーブでも壊れないように）
@@ -3789,7 +3789,20 @@
     const BUYBACK_PREM=1.03;        /* 買い戻しは少し高くつく */
     const ISSUE_COOLDOWN=13;        /* 増資は四半期に1回まで */
     function isListed(){return !!state.listed&&state.shareUnits>0;}
-    function ownBookPx(){const n=state.shareUnits||IPO_UNITS;return Math.max(1,netWorth()/(n*STOCK_UNIT));}
+    /* ── 2026-12-09：自社の株価は上場前から出す・売上でも上がる ──
+       > 自分の航空会社の株価も出るようにしたい。売上や資産が増えれば株価は上がる
+       それまで株価は上場してから初めて出て、土台は純資産だけだった。
+       路線を広げて売上が倍になっても、機体を買えば現金が機体に替わるだけで
+       株価はほとんど動かない——という手応えのなさがあった。
+       会社の値打ち＝純資産＋年間の売上×OWN_PSR（売上の0.4倍）。
+       年間の売上は毎週の売上をならした値×52（OWN_REV_SMOOTH）。
+       上場前は「想定株価」（1,000万株として）を毎週記録してグラフにし、
+       上場の公開価格もこの想定株価×1.2にした。景気のいい時に上場すれば多く集まる。 */
+    const OWN_PSR=0.4,OWN_REV_SMOOTH=0.08;
+    function ownAnnualRevenue(){return Math.max(0,Math.round((state.ownRevAvg||0)*52));}
+    function ownFairValue(){return Math.max(0,netWorth())+ownAnnualRevenue()*OWN_PSR;}
+    function ownBookPx(){const n=state.shareUnits||IPO_UNITS;return Math.max(1,ownFairValue()/(n*STOCK_UNIT));}
+    function ownIpoPx(){return Math.max(1,Math.round(ownPx()*IPO_PREMIUM));}
     function ownPx(){return Math.max(1,Math.round(ownBookPx()*(state.ownMood>0?state.ownMood:1)));}
     function ownPrevPx(){return state.ownPrev>0?Math.round(state.ownPrev):ownPx();}
     function ownFloatRate(){return isListed()?Math.min(1,(state.floatUnits||0)/state.shareUnits):0;}
@@ -3830,9 +3843,10 @@
       const paid=units*px*STOCK_UNIT,after=(state.floatUnits+units)/(state.shareUnits+units);return{units,paid,cash:Math.max(0,cost-paid),after};}
     /* 1週ぶんの人気の動き。先週の利益率で上下し、放っておくと1へ戻る */
     function moveOwnPrice(){
-      if(!isListed())return;
-      state.ownPrev=ownPx();
       const r=state.lastWeekReport;
+      if(r&&r.week!==state.ownRevWeek){state.ownRevWeek=r.week;const rv=Math.max(0,r.revenue||0);
+        state.ownRevAvg=state.ownRevAvg>0?state.ownRevAvg+(rv-state.ownRevAvg)*OWN_REV_SMOOTH:rv;}
+      state.ownPrev=ownPx();
       const margin=(r&&r.revenue>0)?Math.max(-1,Math.min(1,r.net/r.revenue)):0;
       const mom=Math.max(-0.09,Math.min(0.09,margin*0.30));
       const brand=((effectiveBrand()-50)/50)*0.012;
@@ -3862,7 +3876,7 @@
       const w=tutBlockMoney('stock');if(w)return notice(w);
       const r=ipoReady();
       if(!r.ok)return notice('上場の条件がまだそろっていません。');
-      const px=Math.max(1,Math.round(netWorth()/(IPO_UNITS*STOCK_UNIT)*IPO_PREMIUM));
+      const px=ownIpoPx();
       const flo=Math.max(1,Math.round(IPO_UNITS*pct));
       const raised=px*STOCK_UNIT*flo;
       state.shareUnits=IPO_UNITS;state.floatUnits=flo;state.listed=true;
@@ -3872,7 +3886,7 @@
          人気の係数で割り戻して、初値＝公開価格に揃える */
       state.ownMood=1;state.ownMood=Math.max(0.45,Math.min(2.2,px/ownBookPx()));
       state.ownMood0=state.ownMood;   /* 人気が戻る先。ここを1にすると、赤字でも株価が上がってしまう */
-      state.ownPrev=px;state.ownHist=[px];
+      state.ownPrev=px;if(!Array.isArray(state.ownHist))state.ownHist=[];state.ownHist.push(px);
       sfx.launch();radio('ipo',{px:px.toLocaleString(),cash:yen(raised)});
       notice(`🏛 上場しました。公開価格 ${px.toLocaleString()}円 × ${flo.toLocaleString()}単元で ${yen(raised)} を調達。外部株主の持ち分は ${Math.round(pct*100)}%です。`);
       saveGame();render();
@@ -3945,9 +3959,9 @@
         if(a.length>STOCK_HIST_MAX)a.splice(0,a.length-STOCK_HIST_MAX);};
       Object.keys(stockCatalog).forEach(id=>put(state.stockHist,id,stockPx(id)));
       try{Object.keys(rivals).forEach(c=>{if(carrierTradable(c))put(state.carrierHist,c,carrierPx(c));});}catch(e){}
-      if(isListed()){if(!Array.isArray(state.ownHist))state.ownHist=[];
-        state.ownHist.push(ownPx());
-        if(state.ownHist.length>STOCK_HIST_MAX)state.ownHist.splice(0,state.ownHist.length-STOCK_HIST_MAX);}
+      if(!Array.isArray(state.ownHist))state.ownHist=[];   /* 2026-12-09：上場前も想定株価を記録 */
+      state.ownHist.push(ownPx());
+      if(state.ownHist.length>STOCK_HIST_MAX)state.ownHist.splice(0,state.ownHist.length-STOCK_HIST_MAX);
     }
     /* イベントから株価を動かすための入口。
        あとから足すイベントも、ここを呼ぶだけで済むようにしておく。
@@ -9110,19 +9124,34 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        窓に付けていた手は renderPanel の企画タブの分岐へ移してある。 */
     /* 🏛 自社株。上場する前は「条件がどこまで揃っているか」、
        上場したあとは「株価・持ち分・毎週の配当」と、増資／買い戻しの手を出す。 */
+    /* 株価の中身：純資産＋売上×0.4 ÷ 株数 × 人気。何をすれば上がるかが見える形 */
+    function ownPriceBoxHtml(listed){
+      const px=ownPx(),pv=ownPrevPx(),chg=pv?(px-pv)/pv*100:0,h=state.ownHist||[],old=h.length?h[0]:px,yr=old?(px-old)/old*100:0;
+      const nw=Math.max(0,netWorth()),rv=ownAnnualRevenue(),n=state.shareUnits||IPO_UNITS,mood=state.ownMood>0?state.ownMood:1;
+      return `${listed?'':`<div class="money-line"><span class="ml-ic">📈</span><div><b>想定株価 ${px.toLocaleString()}円（前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%${h.length>4?`・${h.length}週で ${yr>=0?'+':'−'}${Math.abs(yr).toFixed(0)}%`:''}）</b><small>上場していたらこの値段、という目安です。<b>売上</b>と<b>資産</b>が増えれば上がります</small></div></div>`}
+      ${sparkHtml(h,listed?(state.ipoPx||0):0)}
+      <div class="fin-grid own-px-grid">
+        <div><span>純資産</span><b>${yen(nw)}</b></div>
+        <div><span>年間の売上 × ${OWN_PSR}</span><b>${yen(Math.round(rv*OWN_PSR))}</b></div>
+        <div><span>会社の値打ち</span><b>${yen(Math.round(ownFairValue()))}</b></div>
+        <div><span>÷ 株数</span><b>${(n*STOCK_UNIT/1e4).toLocaleString()}万株</b></div>
+        <div><span>× 人気</span><b>${mood.toFixed(2)}倍</b></div>
+        <div><span>${listed?'時価総額':'想定の時価総額'}</span><b>${yen(px*STOCK_UNIT*n)}</b></div>
+      </div>`;}
     function ownStockHtml(){
       const IPO_LOTS=[0.20,0.30,0.40],ADD_LOTS=[0.03,0.05,0.10],BACK_LOTS=[0.01,0.03,0.05];
       if(!isListed()){
         const r=ipoReady();
-        const px=Math.max(1,Math.round(netWorth()/(IPO_UNITS*STOCK_UNIT)*IPO_PREMIUM));
+        const px=ownIpoPx();
         const line=(ok,lab,now)=>`<div class="ipo-cond${ok?' ok':''}"><span>${ok?'✓':'・'}</span><div><b>${lab}</b><small>${now}</small></div></div>`;
         return `<div class="money-line"><span class="ml-ic">🏛</span><div><b>まだ上場していません</b><small>上場すると<b>返さなくていいお金</b>がまとまって入ります。かわりに、もうけの一部を毎週<b>株主へ配る</b>ことになります</small></div></div>
+        ${ownPriceBoxHtml(false)}
         <div class="ipo-conds">
           ${line(r.worth>=r.need,`純資産が開業のときの<b>2倍</b>（${yen(r.need)}）以上`,`いま ${yen(r.worth)}`)}
           ${line(r.prof>=r.needProf,`直近12週のうち ${r.needProf}週以上が黒字`,`いま ${r.prof}週 / ${r.needProf}週（記録 ${r.weeks}週）`)}
           ${line(r.routes>=r.needRoutes,`機体を載せた路線が ${r.needRoutes}本以上`,`いま ${r.routes}本`)}
         </div>
-        <p class="stk-note">公開価格は<b>純資産 ÷ 発行済み株式 × 1.2</b>で決まります。いまなら <b>${px.toLocaleString()}円</b>／株（発行済み ${IPO_UNITS.toLocaleString()}単元）。<br>
+        <p class="stk-note">公開価格は<b>想定株価 × 1.2</b>で決まります。いまなら <b>${px.toLocaleString()}円</b>／株（発行済み ${IPO_UNITS.toLocaleString()}単元）。<br>
         <b>どれだけ市場に出すか</b>で、入るお金と、毎週の配当の重さが決まります。</p>
         <div class="ipo-ops">${IPO_LOTS.map(p=>`<button class="mini-btn ipo-btn" data-ipo="${p}" ${r.ok?'':'disabled'}>
           <b>${Math.round(p*100)}% 売り出す</b><i>${yen(px*STOCK_UNIT*Math.round(IPO_UNITS*p))} 入る</i><em>毎週の配当は黒字の ${Math.round(p*divPayout()*100)}%</em></button>`).join('')}</div>
@@ -9131,8 +9160,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const px=ownPx(),pv=ownPrevPx(),chg=pv?(px-pv)/pv*100:0;
       const wait=ISSUE_COOLDOWN-(state.week-(state.lastIssueWeek!=null?state.lastIssueWeek:-999));
       const r=state.lastWeekReport;
-      return `<div class="money-line"><span class="ml-ic">🏛</span><div><b>${px.toLocaleString()}円（前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%）・時価総額 ${yen(ownMarketCap())}</b><small>株価＝<b>純資産 ÷ 発行済み株式 × 人気</b>。人気は<b>先週の利益率</b>とブランドで動きます</small></div></div>
-      ${sparkHtml(state.ownHist,state.ipoPx||0)}
+      return `<div class="money-line"><span class="ml-ic">🏛</span><div><b>${px.toLocaleString()}円（前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%）・時価総額 ${yen(ownMarketCap())}</b><small>株価＝<b>（純資産＋年間の売上×0.4）÷ 発行済み株式 × 人気</b>。人気は<b>利益率</b>・ブランド・景気で動きます</small></div></div>
+      ${ownPriceBoxHtml(true)}
       <div class="fin-grid">
         <div><span>発行済み</span><b>${(state.shareUnits||0).toLocaleString()}単元</b></div>
         <div><span>自社の持ち分</span><b>${Math.round(ownSelfRate()*100)}%</b></div>
@@ -9445,7 +9474,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          body:()=>stockHtml()},
         {k:'own',ic:'🏛',label:'自社株',sub:(function(){
           if(!isListed()){const r=ipoReady();const n=(r.worth>=r.need?1:0)+(r.prof>=r.needProf?1:0)+(r.routes>=r.needRoutes?1:0);
-            return `未上場・上場の条件 ${n}/3`;}
+            return `未上場・想定 ${ownPx().toLocaleString()}円・条件 ${n}/3`;}
           const d=ownPx()-ownPrevPx();
           return `${ownPx().toLocaleString()}円（前週比 ${d>=0?'+':'−'}${Math.abs(ownPrevPx()?d/ownPrevPx()*100:0).toFixed(1)}%）`;})(),
          body:()=>ownStockHtml()},

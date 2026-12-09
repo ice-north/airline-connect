@@ -1040,6 +1040,26 @@ const SCAN = () => {
       fin.swap.member && fin.swap.cashUsed === fin.swap.planCash && fin.swap.cashUsed >= fin.swap.cost * 0.5 && fin.swap.cashUsed < fin.swap.cost && fin.swap.addUnits === fin.swap.units,
       `代金 ${Math.round(fin.swap.cost / 1e8)}億 → 現金 ${Math.round(fin.swap.cashUsed / 1e8)}億＋株 ${fin.swap.units}単元`);
 
+    /* 2026-12-09：自社の株価は上場前から出る・売上と資産で上がる・公開価格＝想定株価×1.2 */
+    const op = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx();
+      const h0 = (state.ownHist || []).length;
+      for (let i = 0; i < 4; i++) settleWeek();
+      const h1 = state.ownHist.length, listed = isListed();
+      state.ownMood = 1; state.ownRevAvg = 1e8; const pLow = ownPx();
+      state.ownRevAvg = 3e8; const pRev = ownPx();
+      state.cash += 50e8; const pCash = ownPx();
+      const want = ownIpoPx(); const sub = document.body.innerHTML;
+      state.history = Array.from({ length: 12 }, () => ({ net: 1e8 })); state.worth0 = 1;
+      const keepR = window.ipoReady, keepT = window.tutBlockMoney;
+      window.ipoReady = () => ({ ok: true }); window.tutBlockMoney = () => null; const r = { ok: true };
+      doIPO(0.3); const ipoPx = state.ipoPx; window.ipoReady = keepR; window.tutBlockMoney = keepT;
+      return { h0, h1, listed, pLow, pRev, pCash, want, ipoOk: r.ok, ipoPx, histKept: state.ownHist.length > h1 };
+    });
+    check('自社株価　上場前から想定株価を毎週記録し、売上と資産が増えると上がる・公開価格＝想定株価×1.2',
+      !op.listed && op.h1 >= op.h0 + 4 && op.pRev > op.pLow * 1.2 && op.pCash > op.pRev && op.ipoPx === op.want && op.histKept,
+      `記録 ${op.h0}→${op.h1}週・売上 年52億→156億で ${op.pLow}→${op.pRev}円・資金+50億で ${op.pCash}円・公開価格 ${op.ipoPx}（想定×1.2＝${op.want}）`);
+
     /* 2026-12-09：景気の波・割安な株で買収を安く・資金不足で株を売る */
     const ec = await page.evaluate(() => {
       let sd = 4242; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
