@@ -2064,6 +2064,29 @@
     .stk-row .al-info span.stk-hold{white-space:nowrap;display:inline-block}
     /* 値動きの線。横幅いっぱいに伸ばし、上下は30pxに収める */
     .stk-spark{margin:4px 0 2px}
+    .brd-chart{background:#fff;border:1px solid #dce6ec;border-radius:12px;padding:10px 10px 8px;margin:8px 0}
+    .brd-chart.none{color:#8697a0;font-size:14px}
+    .brd-chart svg{display:block;width:100%;height:auto}
+    .brd-chart svg.up,.brd-list .up,.brd-hl .up{color:#1f7a3d}
+    .brd-chart svg.down,.brd-list .down,.brd-hl .down{color:#c0392b}
+    .brd-ttl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+    .brd-ttl span{font-weight:700;font-size:18px}
+    .brd-ttl i{font-style:normal;font-size:14px}
+    .brd-chart .brd-ttl i.up{color:#1f7a3d}.brd-chart .brd-ttl i.down{color:#c0392b}
+    .brd-axis,.brd-hl{display:flex;justify-content:space-between;font-size:12px;color:#8697a0;margin-top:2px;gap:6px}
+    .brd-hl{font-size:13px;color:#4a5a63}
+    .brd-list{display:flex;flex-direction:column;gap:2px}
+    .brd-grp{font-size:13px;font-weight:700;color:#5a6b75;margin:8px 0 2px}
+    .brd-row{display:grid;grid-template-columns:1.7fr 1.1fr .9fr .9fr 60px .6fr;align-items:center;gap:4px;
+      font:inherit;font-size:13px;text-align:right;background:#fff;border:1px solid #e3ebf0;border-radius:8px;padding:5px 6px;cursor:pointer;color:#22313a}
+    .brd-row.on{border-color:#1f6fb2;box-shadow:0 0 0 2px #1f6fb233}
+    .brd-row.brd-hd{background:none;border:none;font-size:11px;color:#8697a0;cursor:default;padding:0 6px}
+    .brd-row .brd-n{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .brd-row .brd-n em{font-style:normal;margin-right:3px}
+    .brd-hold{font-size:10px;color:#1f6fb2;margin-left:3px}
+    .brd-px{font-weight:700}
+    .brd-sp svg{display:block;width:60px;height:16px}
+    .brd-pbr.cheap{color:#1f7a3d;font-weight:700}.brd-pbr.dear{color:#c0392b}
     .stk-spark svg{display:block;width:100%;height:30px;overflow:visible}
     .stk-spark svg.up{color:#1f7a3d}
     .stk-spark svg.down{color:#c0392b}
@@ -2936,7 +2959,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={econ:null,yTaxGross:0,yTaxCut:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,lastSplitWeek:null,splits:0,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -3980,7 +4003,7 @@
     /* ── 2026-10-28：値動きの記録（グラフ用）──
        1週に1点ずつ、1年ぶん（52点）だけ残す。これ以上ためても線は読めず、
        セーブが太るだけ。記録は値段を動かしたあとに取る。 */
-    const STOCK_HIST_MAX=52;
+    const STOCK_HIST_MAX=156;   /* 2026-12-09：株価ボードのチャート用に3年へ */
     function pushStockHist(){
       if(!state.stockHist)state.stockHist={};if(!state.carrierHist)state.carrierHist={};
       const put=(bag,k,v)=>{const a=Array.isArray(bag[k])?bag[k]:(bag[k]=[]);a.push(v);
@@ -9233,13 +9256,14 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       let chart='';if(h.length>=2){const W=300,H=44,mn=Math.min(ECON_MIN,...h),mx=Math.max(ECON_MAX,...h),yf=v=>H-3-(v-mn)/(mx-mn)*(H-6);
         chart=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:44px;display:block"><line x1="0" x2="${W}" y1="${yf(1).toFixed(1)}" y2="${yf(1).toFixed(1)}" stroke="#c9d6de" stroke-dasharray="3 3"/><polyline fill="none" stroke="#1f9fe0" stroke-width="2" vector-effect="non-scaling-stroke" points="${h.map((v,i)=>`${(i/(h.length-1)*W).toFixed(1)},${yf(v).toFixed(1)}`).join(' ')}"/></svg>`;}
       return `<div class="money-line"><span class="ml-ic">📊</span><div><b>景気指数 ${l.toFixed(2)}（${lab}）</b><small>株価は景気の波に乗って動きます（業種ごとに乗り方が違う）。<b>安いときに買い、高いときに売る</b>。景気が悪いと客足も少し落ちます。上りか下りかは、線と政府の発表（数か月遅れ）から読んでください。</small>${chart}<small>点線＝ふつう（1.00）・直近${Math.round(h.length/52*10)/10}年</small></div></div>`;}
-    function finTab(){return state.finTab==='carrier'?'carrier':'shares';}
+    function finTab(){return state.finTab==='carrier'||state.finTab==='board'?state.finTab:'shares';}
     function stockHtml(){
       const t=finTab();
       return `<div class="fin-tabs">
         <button type="button" class="fin-tab${t==='shares'?' on':''}" data-fintab="shares">🏢 株式（優待）</button>
-        <button type="button" class="fin-tab${t==='carrier'?' on':''}" data-fintab="carrier">✈ 航空会社</button></div>`
-        +econBoxHtml()+(t==='shares'?sharesHtml():carrierHtml());
+        <button type="button" class="fin-tab${t==='carrier'?' on':''}" data-fintab="carrier">✈ 航空会社</button>
+        <button type="button" class="fin-tab${t==='board'?' on':''}" data-fintab="board">📊 株価ボード</button></div>`
+        +econBoxHtml()+(t==='shares'?sharesHtml():t==='board'?boardHtml():carrierHtml());
     }
     /* ── 2026-10-28：値動きの線 ──
        数字だけだと「上がっているのか下がっているのか」が読めない。
@@ -9263,6 +9287,65 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
            入れると行が折り返して「円」だけが次の行に落ちる */
         +`<i>直近${a.length}週　高 ${mx.toLocaleString()} ／ 安 ${mn.toLocaleString()}${base>0?` ／ 点線＝初値 ${base.toLocaleString()}`:''}</i></div>`;
     }
+    /* ── 2026-12-09：株価ボード ──
+       > 各社の株価の変動と、チャートも表示
+       株価は取引先・同業・自社の3か所にばらばらに出ていて、
+       同業の株は「株式」タブのいちばん下、航空会社タブには値段がなかった。
+       ボードは全銘柄を1枚に並べ（自社→同業→取引先）、
+       前週比・記録の初めからの騰落・PBR を見比べられるようにする。
+       行を押すと、上の大きなチャートがその銘柄に切りかわる（高値・安値・目盛り付き）。
+       記録は3年（STOCK_HIST_MAX=156週）にのばした。 */
+    function boardItems(){
+      const it=[{k:'own',n:'自社',ic:'🏛',col:'#1f6fb2',px:ownPx(),pv:ownPrevPx(),h:state.ownHist||[],tag:isListed()?'自社':'自社（想定）'}];
+      try{Object.keys(rivals).filter(c=>carrierTradable(c)).sort((a,b)=>carrierPx(b)*carrierFreq(b)-carrierPx(a)*carrierFreq(a)).forEach(c=>it.push({k:'c:'+c,n:c,ic:'✈',col:rivals[c].color,px:carrierPx(c),pv:carrierPrevPx(c),
+        h:(state.carrierHist||{})[c]||[],tag:'航空',pbr:carrierMood(c),hold:carrierUnits(c)}));}catch(e){}
+      Object.keys(stockCatalog).forEach(id=>{const sc=stockCatalog[id];it.push({k:'s:'+id,n:sc.n,ic:sc.ic,col:'#5a6b75',px:stockPx(id),pv:stockPrev(id),h:(state.stockHist||{})[id]||[],tag:sc.sec,hold:stockUnits(id)});});
+      return it;}
+    function boardChartHtml(x){
+      const a=(x.h||[]).filter(v=>v>0);
+      if(a.length<2)return `<div class="brd-chart none">値動きはまだありません（1週ごとに記録します）</div>`;
+      const W=300,H=130,L=4,R=4,T=8,B=8;
+      const mn=Math.min.apply(null,a),mx=Math.max.apply(null,a),rng=(mx-mn)||1,lo=mn-rng*0.08,hi=mx+rng*0.08;
+      const xf=i=>L+i/(a.length-1)*(W-L-R),yf=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+      const pts=a.map((v,i)=>xf(i).toFixed(1)+','+yf(v).toFixed(1)).join(' ');
+      const area=`${xf(0).toFixed(1)},${H-B} ${pts} ${xf(a.length-1).toFixed(1)},${H-B}`;
+      const up=a[a.length-1]>=a[0],imx=a.indexOf(mx),imn=a.indexOf(mn);
+      const grid=[0.25,0.5,0.75].map(f=>{const v=lo+(hi-lo)*f;return `<line x1="0" x2="${W}" y1="${yf(v).toFixed(1)}" y2="${yf(v).toFixed(1)}" stroke="#e3ebf0"/>`;}).join('');
+      const years=[];for(let i=a.length-1-52;i>0;i-=52)years.push(`<line x1="${xf(i).toFixed(1)}" x2="${xf(i).toFixed(1)}" y1="${T}" y2="${H-B}" stroke="#d3dee5" stroke-dasharray="2 3"/>`);
+      const tot=(a[a.length-1]-a[0])/a[0]*100;
+      return `<div class="brd-chart"><div class="brd-ttl"><b style="color:${x.col}">${x.ic} ${x.n}</b><span>${x.px.toLocaleString()}円</span>
+          <i class="${tot>=0?'up':'down'}">${a.length}週で ${tot>=0?'+':'−'}${Math.abs(tot).toFixed(1)}%</i></div>
+        <svg viewBox="0 0 ${W} ${H}" class="${up?'up':'down'}">${grid}${years.join('')}
+          <polygon points="${area}" fill="currentColor" opacity="0.10"/>
+          <polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="${xf(imx).toFixed(1)}" cy="${yf(mx).toFixed(1)}" r="3" fill="#1f7a3d"/><circle cx="${xf(imn).toFixed(1)}" cy="${yf(mn).toFixed(1)}" r="3" fill="#c0392b"/>
+          <circle cx="${xf(a.length-1).toFixed(1)}" cy="${yf(a[a.length-1]).toFixed(1)}" r="3.5" fill="currentColor"/></svg>
+        <div class="brd-axis"><span>${a.length}週前</span><span>点線＝1年ごと</span><span>いま</span></div>
+        <div class="brd-hl"><span>高値 <b class="up">${mx.toLocaleString()}円</b>（${a.length-1-imx}週前）</span><span>安値 <b class="down">${mn.toLocaleString()}円</b>（${a.length-1-imn}週前）</span></div></div>`;}
+    function boardHtml(){
+      ensureStockPx();
+      const items=boardItems();
+      const pick=items.find(x=>x.k===state.boardPick)||items[0];
+      const pc=v=>`${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}%`;
+      let grp='';
+      const rows=items.map(x=>{
+        const g=x.k==='own'?'自社':x.k[0]==='c'?'航空会社':'取引先';
+        const head=g!==grp?`<div class="brd-grp">${g}</div>`:'';grp=g;
+        const a=(x.h||[]).filter(v=>v>0),wk=x.pv?(x.px-x.pv)/x.pv*100:0,tot=a.length>1?(x.px-a[0])/a[0]*100:0;
+        return head+`<button type="button" class="brd-row${x.k===pick.k?' on':''}" data-pick="${x.k}">
+          <span class="brd-n"><em style="color:${x.col}">${x.ic}</em>${x.n}${x.hold?'<small class="brd-hold">保有</small>':''}</span>
+          <span class="brd-px">${x.px.toLocaleString()}</span>
+          <span class="${wk>=0?'up':'down'}">${pc(wk)}</span>
+          <span class="${tot>=0?'up':'down'}">${a.length>1?pc(tot):'—'}</span>
+          ${sparkMini(a)}
+          <span class="brd-pbr${x.pbr<0.85?' cheap':x.pbr>1.15?' dear':''}">${x.pbr?x.pbr.toFixed(2):''}</span></button>`;}).join('');
+      return boardChartHtml(pick)+`<div class="brd-list"><div class="brd-row brd-hd"><span>銘柄</span><span>株価(円)</span><span>前週比</span><span>記録から</span><span>チャート</span><span>PBR</span></div>${rows}</div>
+        <p class="stk-note">行を押すと、上のチャートがその銘柄に切りかわります。「記録から」は記録の初め（最長3年前）からの騰落、PBR は航空会社の人気（0.85未満は割安・1.15超は割高）。</p>`;}
+    function sparkMini(a){
+      if(a.length<2)return '<span class="brd-sp"></span>';
+      const W=60,H=16,mn=Math.min.apply(null,a),mx=Math.max.apply(null,a),r=(mx-mn)||1;
+      const pts=a.map((v,i)=>(i/(a.length-1)*W).toFixed(1)+','+(H-1-(v-mn)/r*(H-2)).toFixed(1)).join(' ');
+      return `<span class="brd-sp"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="${a[a.length-1]>=a[0]?'up':'down'}"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg></span>`;}
     /* 株式のタブ。1単元＝1,000株で、1／5／20単元の3段で優待が上がる。
        値段より**段**を見せる——いくら払ったかよりも「次の段まであと何単元か」の方が、
        プレイヤーがいま決めたいことだから。 */
@@ -10386,6 +10469,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         document.querySelectorAll('#panel .al-btn').forEach(b=>b.addEventListener('click',()=>allianceAction(b.dataset.ally,b.dataset.kind)));
         document.querySelectorAll('#panel .fin-tab').forEach(b=>b.addEventListener('click',()=>{
           if(finTab()===b.dataset.fintab)return;state.finTab=b.dataset.fintab;sfx.tap();render();}));
+        document.querySelectorAll('#panel .brd-row[data-pick]').forEach(b=>b.addEventListener('click',()=>{
+          state.boardPick=b.dataset.pick;sfx.tap();render();}));
         document.querySelectorAll('#panel .stk-lotb').forEach(b=>b.addEventListener('click',()=>{
           const n=+b.dataset.lot;if(state.stockLot===n)return;state.stockLot=n;sfx.tap();render();}));
         /* 上場は戻せないので、2度押しで確かめる（機体の売却と同じ作り） */

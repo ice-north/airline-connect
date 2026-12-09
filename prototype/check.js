@@ -1060,6 +1060,21 @@ const SCAN = () => {
       !op.listed && op.h1 >= op.h0 + 4 && op.pRev > op.pLow * 1.2 && op.pCash > op.pRev && op.ipoPx === op.want && op.histKept,
       `記録 ${op.h0}→${op.h1}週・売上 年52億→156億で ${op.pLow}→${op.pRev}円・資金+50億で ${op.pCash}円・公開価格 ${op.ipoPx}（想定×1.2＝${op.want}）`);
 
+    /* 2026-12-09：株価ボード（全銘柄の前週比・騰落・ミニチャート、行で大きなチャートを切りかえ） */
+    const bd = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx();
+      for (let i = 0; i < 6; i++) settleWeek();
+      state.finTab = 'board'; state.boardPick = null;
+      const d = document.createElement('div'); d.innerHTML = stockHtml();
+      const rows = d.querySelectorAll('.brd-row[data-pick]').length, n = 1 + Object.keys(rivals).filter(c => carrierTradable(c)).length + Object.keys(stockCatalog).length;
+      const t0 = d.querySelector('.brd-ttl b').textContent;
+      state.boardPick = 'c:ANA'; d.innerHTML = stockHtml(); const t1 = d.querySelector('.brd-ttl b').textContent;
+      return { rows, n, t0, t1, svg: !!d.querySelector('.brd-chart svg polyline'), minis: d.querySelectorAll('.brd-sp svg').length };
+    });
+    check('株価ボード　全銘柄（自社・航空会社・取引先）を並べ、選んだ銘柄の大きなチャートを出す',
+      bd.rows === bd.n && /自社/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
+      `${bd.rows}銘柄・チャート ${bd.t0} → ${bd.t1}`);
+
     /* 2026-12-09：株式分割（値打ちは同じ・株価は1/k・人気が少し上がる・52週に1回・分割後5,000円以上） */
     const sp = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx();
