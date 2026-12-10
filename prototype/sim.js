@@ -27,14 +27,14 @@
 let chromium;try{({chromium}=require('playwright'));}catch(e){console.error('playwright が見つかりません（check.js と同じ準備が要ります）');process.exit(2);}const path=require('path');
 const [BASE='福岡',DIFF='normal',YEARS='16',SEED='4242']=process.argv.slice(2);
 /* 2026-12-06：遊び方の切り替え。WAR=0 で幹線の奪い合いをしない、INTL=1 で国際線も使う */
-const NOMERGE=process.env.NOMERGE==='1';   /* 2026-12-10：NOMERGE=1 で買収をしない（自力だけで日本一まで何年か） */
+const NOMERGE=process.env.NOMERGE==='1',DIAG=process.env.DIAG==='1';   /* 2026-12-10：NOMERGE=1 で買収をしない（自力だけで日本一まで何年か） */
 const WAR=process.env.WAR!=='0',INTL=process.env.INTL==='1',FIN=process.env.FIN==='1',WAR_GIVE=+(process.env.WAR_GIVE||0.4);
 (async()=>{
 const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+path.join(__dirname,'play.html'));await p.waitForTimeout(1200);
 await p.exposeFunction('logOut',s=>console.log(s));
-await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE])=>{
+await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG])=>{
  Math.random=(()=>{let s=+SEED;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();
  document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e=>e.style.display='none');
  const names=Object.keys(airports);state.selectedBase=BASE;startGame();
@@ -179,9 +179,14 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE])=>{
      Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
      const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;const gr=gradeNow();const mem=Object.keys(state.alliances||{}).filter(c=>state.alliances[c]==='member');logOut(`★ 機数 自社${state.planes.length}機＋傘下${mem.length}社${mem.reduce((t,c)=>t+carrierFleetN(c),0)}機（${mem.map(c=>c+carrierFleetN(c)).join('・')}）・ANA${carrierFleetN('ANA')}機`);logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）評価 ${gr.g} ${gr.score}点（${gr.parts.map(x=>x.k+x.v+'['+x.tx+']').join(' ')}）`);}
      if(w%52===0){const own=ownOrganicWeight();
+       if(DIAG){const rp=state.lastWeekReport||{},rows=rp.rows||[];const adds=state.rivalAdds||[];
+         const down=state.planes.filter(p=>planeDown(p)).length,idle=state.planes.filter(p=>planeFree(p)).length,age=state.planes.reduce((t,p)=>t+airframeAge(p),0)/Math.max(1,state.planes.length);
+         const thin=rows.filter(x=>(x.load||0)<60).length,loads=rows.map(x=>x.load||0).sort((a,b)=>a-b);
+         const pr=(rows.reduce((t,x)=>t+(x.pax||0),0));
+         logOut(`  診断 止まり${down} 空き${idle} 機齢${age.toFixed(1)} 他社の参入${adds.filter(a=>!a.counter).reduce((t,a)=>t+a.frequency,0)}便/${adds.filter(a=>!a.counter).length}区間 反撃${adds.filter(a=>a.counter).reduce((t,a)=>t+a.frequency,0)}便 路線${rows.length} 搭乗率60%未満${thin} 中央${loads[loads.length>>1]||0}% 週旅客(実績)${Math.round(rp.passengers||0)} 行の合計${Math.round(pr)} 景気${econ().lvl.toFixed(2)}`);}
        logOut(`${(w/52).toFixed(0)}年 ${(state.rivalAdds||[]).some(a=>a.counter)?`反撃${state.rivalAdds.filter(a=>a.counter).map(a=>a.carrier).join('/')} `:''}${state.loan>0?`借${(state.loan/1e8).toFixed(0)}億 `:''}${state.lastTax&&state.lastTax.tax?`税${(state.lastTax.tax/1e8).toFixed(0)}億 `:''}${FIN&&isListed()?`市場${Math.round(ownFloatRate()*100)}% `:''}${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
      if(rank1&&w>rank1+8)break;}
  }
  logOut('chap '+JSON.stringify(chap));
-},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE]);
+},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG]);
 console.log('errors',errs.slice(0,5));await b.close();})();
