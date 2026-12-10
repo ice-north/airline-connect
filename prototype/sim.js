@@ -73,7 +73,8 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG,
        if(wk.net>0&&(!best||wk.net>best.net))best={x,net:wk.net};}
      if(!best)continue;
      state.draft={stops:[best.x],park:org,frequency:7,fare:'普通',timeBand:t.k,season:'all',days:all,trips:1,planeId:null,pick:null};
-     try{createRoute();}catch(e){continue;}
+     /* 2026-12-10：作れなかった（枠が満杯・同じ便が既にある等）ときに、最後の既存路線を取り上げていた。持ち主の機体が空いたまま残り、後半に空き機体が100機を超えていた */
+     const n0=state.routes.length;try{createRoute();}catch(e){continue;}if(state.routes.length===n0)continue;
      const r=state.routes[state.routes.length-1];
      if(planeRoutes(pl).some(q=>routesClash(q,r,pl.type))){state.routes.pop();continue;}
      assignRoute(pl.id,r.id);if(!r.aircraftId){state.routes=state.routes.filter(q=>q.id!==r.id);continue;}
