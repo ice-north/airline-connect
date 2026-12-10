@@ -102,6 +102,9 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG,
    if(w%4===0)Object.keys(bad).forEach(id=>{if(String(id).startsWith('war'))return;const h=bad[id];
      if(h.length>=26&&h.reduce((a,b)=>a+b,0)<0){state.routes=state.routes.filter(x=>String(x.id)!==id);delete bad[id];}});
    trail.push(rep.net);if(trail.length>13)trail.shift();
+   /* 2026-12-10：機材なしになった路線（機齢の入れ替えなど）を消す。残すと「同じ便がもうある」で同じ路線を作り直せず、
+      むずかしいの後半に機体が減り続けた（人なら空いた路線に別の機体を載せる） */
+   if(w%4===0)state.routes=state.routes.filter(r=>r.aircraftId||String(r.id).startsWith('war'));
    if(w%4===0){state.planes.filter(p=>planeFree(p)).forEach(p=>{if(p.leased)returnLease(p.id);else{const o=bases().slice().reverse().find(o=>fill(p,o));if(!o)sellPlane(p.id);}});
      if((trail.length>=13&&trail.reduce((a,b)=>a+b,0)>0)||!state.planes.length)expand();
      const cost=nextBaseCost();
