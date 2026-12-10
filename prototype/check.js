@@ -1075,6 +1075,30 @@ const SCAN = () => {
       bd.rows === bd.n && /市場平均/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
       `${bd.rows}銘柄・チャート ${bd.t0} → ${bd.t1}`);
 
+    /* 2026-12-10：大手の反撃（3位以内・大手の55%に迫ると、いちばん客の多い区間に1日2便を1年） */
+    const ct = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 9e9; state.earnSeed = 7;
+      leasePlaneById('Q400'); state.fleetSetup = null; state.shopOpen = false;
+      state.draft = { stops: ['宮崎'], park: state.base, frequency: 7, fare: '普通', timeBand: 2, season: 'all', days: [0,1,2,3,4,5,6], trips: 1, planeId: null, pick: null };
+      createRoute(); assignRoute(state.planes[0].id, state.routes[0].id);
+      const keep = window.carrierScores; state.rivalAdds = [];
+      window.carrierScores = () => ({ '自社': 60, ANA: 100, JAL: 90, IBEX: 5 });
+      let w = 6; for (; w < 6 + 13 * 20 && !state.rivalAdds.some(a => a.counter); w += 13) { state.week = w; majorCounter(); }
+      const got = state.rivalAdds.filter(a => a.counter).map(a => a.carrier + ':' + a.from + '-' + a.to + ':' + a.frequency);
+      /* 大手の30%しかないときは反撃しない */
+      state.rivalAdds = []; window.carrierScores = () => ({ '自社': 25, ANA: 100, JAL: 90, IBEX: 5 });
+      for (let x = 6; x < 6 + 13 * 20; x += 13) { state.week = x; majorCounter(); }
+      const small = state.rivalAdds.length;
+      /* 1年たつと週1便ずつ引く */
+      state.rivalAdds = [{ carrier: 'ANA', from: '福岡', to: '宮崎', frequency: 2, counter: true, until: 100 }];
+      state.week = 100; majorCounter(); const f1 = state.rivalAdds[0].frequency; state.week = 101; majorCounter(); const left = state.rivalAdds.length;
+      window.carrierScores = keep;
+      return { got, small, f1, left };
+    });
+    check('大手の反撃　大手の55%に迫ると上位2社が自社の区間に1日2便をぶつけ、1年で引いていく・小さいうちは来ない',
+      ct.got.length >= 1 && ct.got.every(x => /福岡-宮崎|宮崎-福岡/.test(x) && /:2$/.test(x)) && ct.small === 0 && ct.f1 === 1 && ct.left === 0,
+      `反撃 ${ct.got.join('・')}・30%のときの反撃 ${ct.small}件・期限後 ${ct.f1}便→${ct.left}件`);
+
     /* 2026-12-10：経営評価（日本一の週に5つを採点・難易度ごとの最高を残す） */
     const gd = await page.evaluate(() => {
       localStorage.removeItem(TROPHY_KEY);

@@ -4918,6 +4918,38 @@
       // ③ どの社の庭でもない遠方＝大手が後追い参入（守りは甘い）
       return{carrier:(airportInfluence(from).effective>=airportInfluence(to).effective?'JAL':'ANA'),home:false};
     }
+    /* ── 2026-12-10：大手の反撃 ──
+       > （点検の8）ライバルがほとんど動かない——ANA・JALは15年たっても横ばいで、こちらが伸びても何もしてこない。
+       自社が3位以内に入り、大手の55%（COUNTER_LINE）の大きさまで来たら、上位2社（ANA・JALなど）が13週ごとに
+       半々の確率で反撃する：自社のいちばん客の多い区間に、1日2便（COUNTER_FREQ）を1年（COUNTER_WEEKS）ぶつけてくる。
+       取り分が削られる。打ち返す手は、いつもの「増便・大きい機体」（満席なら客は余らない）か、その区間を見切ること
+       （自社が飛ばなくなれば、対抗便は週1便ずつ引いていく）。1社あたり同時に3区間まで。
+       確率は専用のハッシュ（Math.random の並びを変えない）。 */
+    const COUNTER_LINE=0.55,COUNTER_FREQ=2,COUNTER_WEEKS=52,COUNTER_MAX=3,COUNTER_EVERY=13;
+    function counterRand(k){let h=2166136261^((state.earnSeed||1)|0)^0x9e3779b9;const t=k+'#'+state.week;
+      for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return (h>>>0)/4294967296;}
+    function majorCounter(){
+      const news=[];const adds=state.rivalAdds||(state.rivalAdds=[]);
+      /* 期限が来た反撃は、週1便ずつ引いていく */
+      for(let i=adds.length-1;i>=0;i--){const a=adds[i];if(a.counter&&state.week>=a.until){a.frequency-=1;if(a.frequency<=0){adds.splice(i,1);news.push(`🕊 ${a.carrier} の反撃が終わりました（${a.from}—${a.to}）`);}}}
+      if(!state.week||state.week%COUNTER_EVERY!==6||state.won)return news;
+      let sc;try{sc=carrierScores();}catch(e){return news;}
+      const me=sc['自社']||0;const tops=Object.keys(sc).filter(c=>c!=='自社').sort((a,b)=>sc[b]-sc[a]).slice(0,2);
+      const rank=Object.values(sc).filter(v=>v>me).length+1;
+      if(rank>3)return news;
+      /* 自社の区間を客の多い順に（いま飛んでいるもの） */
+      const legs=[];state.routes.filter(r=>r.aircraftId).forEach(r=>{const pl=state.planes.find(p=>p.id===r.aircraftId);if(!pl)return;
+        try{weeklyEstimate(r,pl).perDay.legRows.forEach(lr=>legs.push({from:lr.from,to:lr.to,pax:lr.pax||lr.load||0}));}catch(e){}});
+      legs.sort((a,b)=>b.pax-a.pax);
+      tops.forEach(c=>{
+        if(!sc[c]||me<sc[c]*COUNTER_LINE||allianceOf(c))return;
+        if(adds.filter(a=>a.counter&&a.carrier===c).length>=COUNTER_MAX)return;
+        if(counterRand(c)>=0.5)return;
+        const t=legs.find(l=>!adds.some(a=>a.counter&&key(a.from,a.to)===key(l.from,l.to))&&!(state.trunkWar||{})[key(l.from,l.to)]);if(!t)return;
+        adds.push({carrier:c,from:t.from,to:t.to,frequency:COUNTER_FREQ,counter:true,until:state.week+COUNTER_WEEKS});
+        logEvent('⚔',`${c} の反撃（${t.from}—${t.to}）`);
+        news.push(`⚔ ${c} が反撃してきました：${t.from}—${t.to} に1日${COUNTER_FREQ}便を1年ぶつけてきます（自社の大きさが ${c} の${Math.round(me/sc[c]*100)}%に迫ったため）。増便・大型化で受けて立つか、見切るか`);});
+      return news;}
     function rivalReact(){const adds=state.rivalAdds;const flying=new Set();state.routes.filter(r=>r.aircraftId).forEach(r=>routeLegs(r).forEach(([f,t])=>flying.add(key(f,t))));
       // 撤退：自社が飛ばなくなったO-Dの対抗便は週1ずつ減り、やがて消える
       for(let i=adds.length-1;i>=0;i--){if(!flying.has(key(adds[i].from,adds[i].to))){adds[i].frequency-=1;if(adds[i].frequency<=0)adds.splice(i,1);}}
@@ -11529,7 +11561,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
          if(now<ceil)state.regionAware[rg]=Math.min(ceil,now+0.8*df.awGrow);
          else if(now>ceil)state.regionAware[rg]=Math.max(ceil,now-0.35);
        });
-       state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...tickAirportDev(),...checkPromotions(),...trunkWarTurn(),...heavyCheckTurn(),...dw.news];
+       state.awareness=nationalAware();}const reaction=rivalReact();const devNews=[...majorCounter(),...tickAirportDev(),...checkPromotions(),...trunkWarTurn(),...heavyCheckTurn(),...dw.news];
       const fareMoved=applyFarePolicy(true);   /* 搭乗率連動のときだけ、毎週すこし動かす */
       if(fareMoved)devNews.push(`💴 来週の需要予報から ${fareMoved}路線の運賃を決めました`);
       const w=state.week;
