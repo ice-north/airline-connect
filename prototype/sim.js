@@ -27,14 +27,14 @@
 let chromium;try{({chromium}=require('playwright'));}catch(e){console.error('playwright が見つかりません（check.js と同じ準備が要ります）');process.exit(2);}const path=require('path');
 const [BASE='福岡',DIFF='normal',YEARS='16',SEED='4242']=process.argv.slice(2);
 /* 2026-12-06：遊び方の切り替え。WAR=0 で幹線の奪い合いをしない、INTL=1 で国際線も使う */
-const NOMERGE=process.env.NOMERGE==='1',DIAG=process.env.DIAG==='1';   /* 2026-12-10：NOMERGE=1 で買収をしない（自力だけで日本一まで何年か） */
+const STACK=process.env.STACK==='1',NOMERGE=process.env.NOMERGE==='1',DIAG=process.env.DIAG==='1';   /* 2026-12-10：NOMERGE=1 で買収をしない（自力だけで日本一まで何年か） */
 const WAR=process.env.WAR!=='0',INTL=process.env.INTL==='1',FIN=process.env.FIN==='1',WAR_GIVE=+(process.env.WAR_GIVE||0.4);
 (async()=>{
 const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+path.join(__dirname,'play.html'));await p.waitForTimeout(1200);
 await p.exposeFunction('logOut',s=>console.log(s));
-await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG])=>{
+await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG,STACK])=>{
  Math.random=(()=>{let s=+SEED;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();
  document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e=>e.style.display='none');
  const names=Object.keys(airports);state.selectedBase=BASE;startGame();
@@ -47,7 +47,9 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG]
     むずかしいの結末が乱数しだい（買収できるかどうか）になっていた。上手な人は安い機体を使う */
  const TYPES=['Q400','ATR72','E175','A320','B738M','CRJ7','E170','E190','A320C','B737','A321C'].filter(t=>aircraftCatalog[t]);
  const bases=()=>[state.base,...subBases()];
- const served=()=>{const s=new Set();state.routes.forEach(r=>{if(r.aircraftId)s.add([...new Set(routePath(r))].sort().join('|'));});return s;};
+ /* 2026-12-10：STACK=1 で、同じ区間に別の時間帯の便を重ねてよい（区間と時間帯の組で1本）。重ねないと、行き先を使い切ったところで伸びが止まる */
+ const STK=r=>STACK?'#'+r.timeBand:'';
+ const served=()=>{const s=new Set();state.routes.forEach(r=>{if(r.aircraftId)s.add([...new Set(routePath(r))].sort().join('|')+STK(r));});return s;};
  const cand={};
  const probe=(org,ty)=>({type:ty,density:'std',service:'std',id:'probe'});
  const candOf=(org,pl)=>{const k=org+pl.type;if(cand[k]&&state.week-cand[k].w<26)return cand[k].l;
@@ -66,7 +68,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG]
    bestType=best?best.t:'Q400';btW=state.week;return bestType;};
  const fill=(pl,org)=>{const sv=served();let added=0;
    for(const t of SL){let best=null;
-     for(const o of candOf(org,pl)){const x=o.x;if(sv.has([org,x].sort().join('|')))continue;
+     for(const o of candOf(org,pl)){const x=o.x;if(sv.has([org,x].sort().join('|')+STK({timeBand:t.k})))continue;
        const wk=weeklyEstimate({from:org,stops:[x],park:org,frequency:7,fare:'普通',timeBand:t.k,days:all,trips:1,season:'all',matWeeks:8},pl);
        if(wk.net>0&&(!best||wk.net>best.net))best={x,net:wk.net};}
      if(!best)continue;
@@ -75,7 +77,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG]
      const r=state.routes[state.routes.length-1];
      if(planeRoutes(pl).some(q=>routesClash(q,r,pl.type))){state.routes.pop();continue;}
      assignRoute(pl.id,r.id);if(!r.aircraftId){state.routes=state.routes.filter(q=>q.id!==r.id);continue;}
-     sv.add([org,best.x].sort().join('|'));added++;}
+     sv.add([org,best.x].sort().join('|')+STK({timeBand:t.k}));added++;}
    return added;};
  const reserve=()=>weeklyFixedCost(1)*10;
  const expand=()=>{for(let k=0;k<6;k++){
@@ -183,10 +185,10 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG]
          const down=state.planes.filter(p=>planeDown(p)).length,idle=state.planes.filter(p=>planeFree(p)).length,age=state.planes.reduce((t,p)=>t+airframeAge(p),0)/Math.max(1,state.planes.length);
          const thin=rows.filter(x=>(x.load||0)<60).length,loads=rows.map(x=>x.load||0).sort((a,b)=>a-b);
          const pr=(rows.reduce((t,x)=>t+(x.pax||0),0));
-         logOut(`  診断 止まり${down} 空き${idle} 機齢${age.toFixed(1)} 他社の参入${adds.filter(a=>!a.counter).reduce((t,a)=>t+a.frequency,0)}便/${adds.filter(a=>!a.counter).length}区間 反撃${adds.filter(a=>a.counter).reduce((t,a)=>t+a.frequency,0)}便 路線${rows.length} 搭乗率60%未満${thin} 中央${loads[loads.length>>1]||0}% 週旅客(実績)${Math.round(rp.passengers||0)} 行の合計${Math.round(pr)} 景気${econ().lvl.toFixed(2)}`);}
+         logOut(`  診断 止まり${down} 空き${idle} 機齢${age.toFixed(1)} 他社の参入${adds.filter(a=>!a.counter).reduce((t,a)=>t+a.frequency,0)}便/${adds.filter(a=>!a.counter).length}区間 反撃${adds.filter(a=>a.counter).reduce((t,a)=>t+a.frequency,0)}便 路線${rows.length} 搭乗率60%未満${thin} 中央${loads[loads.length>>1]||0}% 週旅客(実績)${Math.round(rp.passengers||0)} 行の合計${Math.round(pr)} 景気${econ().lvl.toFixed(2)}${idle?' 空き機体 '+state.planes.filter(p=>planeFree(p)).slice(0,3).map(p=>p.type+'/'+airframeAge(p).toFixed(0)+'年'+(p.leased?'/借':'')).join(' '):''}`);}
        logOut(`${(w/52).toFixed(0)}年 ${(state.rivalAdds||[]).some(a=>a.counter)?`反撃${state.rivalAdds.filter(a=>a.counter).map(a=>a.carrier).join('/')} `:''}${state.loan>0?`借${(state.loan/1e8).toFixed(0)}億 `:''}${state.lastTax&&state.lastTax.tax?`税${(state.lastTax.tax/1e8).toFixed(0)}億 `:''}${FIN&&isListed()?`市場${Math.round(ownFloatRate()*100)}% `:''}${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
      if(rank1&&w>rank1+8)break;}
  }
  logOut('chap '+JSON.stringify(chap));
-},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG]);
+},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE,DIAG,STACK]);
 console.log('errors',errs.slice(0,5));await b.close();})();
