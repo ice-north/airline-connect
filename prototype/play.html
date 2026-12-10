@@ -4953,6 +4953,18 @@
     function rivalReact(){const adds=state.rivalAdds;const flying=new Set();state.routes.filter(r=>r.aircraftId).forEach(r=>routeLegs(r).forEach(([f,t])=>flying.add(key(f,t))));
       // 撤退：自社が飛ばなくなったO-Dの対抗便は週1ずつ減り、やがて消える
       for(let i=adds.length-1;i>=0;i--){if(!flying.has(key(adds[i].from,adds[i].to))){adds[i].frequency-=1;if(adds[i].frequency<=0)adds.splice(i,1);}}
+      /* 2026-12-10：自社が飛び続けていても、参入した便は割に合わなくなれば引く。
+         それまでは自社がその区間を飛ぶかぎり居座り、20年で170便・70区間（ANAの3分の1）に積み上がって
+         自社の客を奪い、相手の点数も押し上げていた（買収なしでは旅客が頭打ちから減っていった原因）。
+         8週ごとに見直す：①自社の便が増えて自社の搭乗率が80%を切った（もう客は余っていない）、
+         ②いまの便数では採算が合わない——のどちらかなら1便引く。大手の反撃（counter）は期限で引くので別。 */
+      if(state.week%8===0&&adds.some(a=>!a.counter)){
+        const legLoad={};state.routes.filter(r=>r.aircraftId).forEach(r=>{const pl=state.planes.find(p=>p.id===r.aircraftId);if(!pl)return;
+          try{weeklyEstimate(r,pl).perDay.legRows.forEach(lr=>{const k=key(lr.from,lr.to);legLoad[k]=Math.min(legLoad[k]!=null?legLoad[k]:999,lr.load);});}catch(e){}});
+        for(let i=adds.length-1;i>=0;i--){const a=adds[i];if(a.counter)continue;const k=key(a.from,a.to);
+          let pull=legLoad[k]!=null&&legLoad[k]<80;
+          if(!pull){const e=rivalRouteNet(a.carrier,a.from,a.to,a.frequency);pull=!e||e.net<rivalNetFloor(a.carrier);}
+          if(pull){a.frequency-=1;if(a.frequency<=0)adds.splice(i,1);}}}
       /* ── 参入の条件（2026-10-21 に組み直し）──
          それまでは「自社が週150万以上もうけている路線」というだけで入ってきた。
          見つけた空白を黒字にした、まさにその働きが罰になっていて、

@@ -1075,6 +1075,21 @@ const SCAN = () => {
       bd.rows === bd.n && /市場平均/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
       `${bd.rows}銘柄・チャート ${bd.t0} → ${bd.t1}`);
 
+    /* 2026-12-10：参入した他社は、自社の搭乗率が80%を切るか採算が合わなくなれば8週ごとに1便ずつ引く（居座らない） */
+    const wd = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 9e9;
+      leasePlaneById('Q400'); state.fleetSetup = null; state.shopOpen = false;
+      state.draft = { stops: ['宮崎'], park: state.base, frequency: 1, fare: '普通', timeBand: 2, season: 'all', days: [0], trips: 1, planeId: null, pick: null };
+      createRoute(); assignRoute(state.planes[0].id, state.routes[0].id);
+      const r = state.routes[0], load = weeklyEstimate(r, state.planes[0]).perDay.legRows[0].load;
+      state.rivalAdds = [{ carrier: 'ANA', from: '福岡', to: '宮崎', frequency: 3 }];
+      state.week = 16; rivalReact(); const f1 = (state.rivalAdds.find(a => a.carrier === 'ANA' && !a.counter) || {}).frequency || 0;
+      state.week = 17; rivalReact(); const f2 = (state.rivalAdds.find(a => a.carrier === 'ANA' && !a.counter) || {}).frequency || 0;
+      return { load, f1, f2 };
+    });
+    check('他社の参入　自社の搭乗率が80%を切った区間からは8週ごとに1便ずつ引く',
+      wd.load < 80 && wd.f1 === 2 && wd.f2 === 2, `自社の搭乗率 ${wd.load}%・参入 3便 → ${wd.f1}便（8週目）→ ${wd.f2}便（翌週は動かない）`);
+
     /* 2026-12-10：大手の反撃（3位以内・大手の55%に迫ると、いちばん客の多い区間に1日2便を1年） */
     const ct = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 9e9; state.earnSeed = 7;
