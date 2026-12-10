@@ -37,6 +37,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
  Math.random=(()=>{let s=+SEED;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();
  document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e=>e.style.display='none');
  const names=Object.keys(airports);state.selectedBase=BASE;startGame();
+ mkt().s=(+SEED*2654435761)|0;state.earnSeed=+SEED+1;   /* 2026-12-10：市場の空気と決算の乱数も乱数の種で固定（測るたびに同じ流れ） */
  const d=difficulties[DIFF];state.difficulty=DIFF;state.cash=d.cash;state.awareness=d.aware0;state.worth0=d.cash;initRegionAware(d.aware0);
  window.showEventCard=ev=>{if(ev.options)ev.options[ev.options.length-1].run();else if(ev.run)ev.run();};
  window.showChapterClear=()=>{};window.showQuarterReport=()=>{state.pendingQuarter=null};window.notice=()=>{};window.radio=()=>{};

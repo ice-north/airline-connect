@@ -1099,7 +1099,7 @@ const SCAN = () => {
       state.stockPx.resort = 3000; buyStock('resort', 5);
       const avg = basisOf('s:resort') / (10 * STOCK_UNIT);
       state.stockPx.resort = 2500; const ur = unrealized('s:resort');
-      sellStock('resort', 5); const rz = state.realized, left = basisOf('s:resort') / (5 * STOCK_UNIT);
+      const tg0 = state.yTaxGross; sellStock('resort', 5); const rz = state.realized, left = basisOf('s:resort') / (5 * STOCK_UNIT), taxed = state.yTaxGross - tg0;
       /* 指値：買いは下がったら・売りは上がったら・届かなければ残る */
       state.orders = []; state.stockPx.power = 5000; addOrder('s:power', 'buy', 0.9); addOrder('s:resort', 'sell', 1.2);
       const o0 = state.orders.length, pw0 = stockUnits('power');
@@ -1111,11 +1111,17 @@ const SCAN = () => {
       state.earn = {}; state.earnSeed = 12345; state.week = 26; econ().dir = 1; let up = 0, all = 0;
       for (let i = 0; i < 6; i++) { runEarnings(); Object.values(state.earn).forEach(a => { const e = a[a.length - 1]; if (e.w === state.week) { all++; if (e.s > 0) up++; } }); }
       state.week = 27; const none = runEarnings().length;
-      return { avg, ur, rz, left, o0, pw0, pw1, rs1, o1, n1: n1.length, rs2, o2, n2: n2.join(''), up, all, none };
+      const pxB = stockPx('oil'); buyStock('oil', 20); const pxA = stockPx('oil');
+      const c = Object.keys(rivals).find(x => carrierTradable(x)); state.carrierMood[c] = 0.25; state.cShares = { [c]: carrierMaxUnits() };
+      const yieldBottom = carrierDividend(c) * 52 / (carrierPx(c) * STOCK_UNIT * carrierMaxUnits());
+      return { avg, ur, rz, left, taxed, impact: pxA / pxB, yieldBottom, loanYr: LOAN_RATE * 52, o0, pw0, pw1, rs1, o1, n1: n1.length, rs2, o2, n2: n2.join(''), up, all, none };
     });
     check('株価ボード　取得単価は平均・含み損益・売ると確定損益（平均単価で）',
-      pw.avg === 2000 && pw.ur === 500 * 1000 * 10 && pw.rz === 500 * 1000 * 5 && pw.left === 2000,
-      `平均 ${pw.avg}円・含み ${pw.ur}・確定 ${pw.rz}・残りの単価 ${pw.left}円`);
+      pw.avg === 2010 && pw.ur === (2500 - 2010) * 1000 * 10 && pw.rz === Math.round((2500 * 0.995 - 2010) * 1000 * 5) && pw.left === 2010,
+      `平均 ${pw.avg}円（まとめ買いの値上がり込み）・含み ${pw.ur}・確定 ${pw.rz}・残りの単価 ${pw.left}円`);
+    check('株　売って確定した損益は法人税の対象・取引先株もまとめ買いで値が上がる・底値の配当利回りは借入の金利より低い',
+      pw.taxed === pw.rz && Math.abs(pw.impact - 1.04) < 0.002 && pw.yieldBottom < pw.loanYr,
+      `課税 ${pw.taxed}・20単元で ×${pw.impact.toFixed(3)}・人気0.25の利回り ${(pw.yieldBottom * 100).toFixed(1)}%（金利 ${(pw.loanYr * 100).toFixed(1)}%）`);
     check('株価ボード　指値は狙った値段に届いた週に約定し、届かなければ残る',
       pw.o0 === 2 && pw.pw1 === pw.pw0 + 5 && pw.rs1 === 5 && pw.o1 === 1 && pw.rs2 === 0 && pw.o2 === 0 && /約定/.test(pw.n2),
       `電力 ${pw.pw0}→${pw.pw1}単元・リゾート ${pw.rs1}→${pw.rs2}単元・残り注文 ${pw.o1}→${pw.o2}`);
