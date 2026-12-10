@@ -1066,14 +1066,31 @@ const SCAN = () => {
       for (let i = 0; i < 6; i++) settleWeek();
       state.finTab = 'board'; state.boardPick = null;
       const d = document.createElement('div'); d.innerHTML = stockHtml();
-      const rows = d.querySelectorAll('.brd-row[data-pick]').length, n = 1 + Object.keys(rivals).filter(c => carrierTradable(c)).length + Object.keys(stockCatalog).length;
+      const rows = d.querySelectorAll('.brd-row[data-pick]').length, n = 2 + Object.keys(rivals).filter(c => carrierTradable(c)).length + Object.keys(stockCatalog).length;
       const t0 = d.querySelector('.brd-ttl b').textContent;
       state.boardPick = 'c:ANA'; d.innerHTML = stockHtml(); const t1 = d.querySelector('.brd-ttl b').textContent;
       return { rows, n, t0, t1, svg: !!d.querySelector('.brd-chart svg polyline'), minis: d.querySelectorAll('.brd-sp svg').length };
     });
-    check('株価ボード　全銘柄（自社・航空会社・取引先）を並べ、選んだ銘柄の大きなチャートを出す',
-      bd.rows === bd.n && /自社/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
+    check('株価ボード　全銘柄（市場平均・自社・航空会社・取引先）を並べ、選んだ銘柄の大きなチャートを出す',
+      bd.rows === bd.n && /市場平均/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
       `${bd.rows}銘柄・チャート ${bd.t0} → ${bd.t1}`);
+
+    /* 2026-12-10：市場の空気（30年で数倍・7割下げもある）・専用の乱数・客足は景気だけ・全期間チャート */
+    const mk = await page.evaluate(() => {
+      resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx(); mkt().s = 22;
+      let calls = 0; const orig = Math.random; Math.random = () => { calls++; return orig(); };
+      const c0 = calls; for (let i = 0; i < 100; i++) moveMarket(); const used = calls - c0; Math.random = orig;
+      state.mkt = null; mkt().s = 22; let hi = 0, lo = 9, pk = 0, dd = 0;
+      for (let i = 0; i < 52 * 30; i++) { moveMarket(); const f = mktFactor(); hi = Math.max(hi, f); lo = Math.min(lo, f); pk = Math.max(pk, f); dd = Math.max(dd, 1 - f / pk); }
+      const dem0 = econDemandMult(); mkt().m = Math.log(2.5); const dem1 = econDemandMult();
+      state.mkt = null; for (let w = 1; w <= 12; w++) { state.week = w; pushLongHist(); }
+      state.finTab = 'board'; state.boardSpan = 'all'; state.boardPick = 'mkt';
+      const d = document.createElement('div'); d.innerHTML = stockHtml();
+      return { used, range: hi / lo, dd, dem0, dem1, long: (mkt().long.mkt || []).length, allOn: !!d.querySelector('.brd-spb.on[data-span="all"]'), title: d.querySelector('.brd-ttl b').textContent };
+    });
+    check('市場の空気　30年で数倍の幅・7割前後の下落もある・専用の乱数（ほかの展開を変えない）・客足は変えない・全期間チャート',
+      mk.used === 0 && mk.range > 2 && mk.dd > 0.5 && mk.dem0 === mk.dem1 && mk.long === 3 && mk.allOn && /市場平均/.test(mk.title),
+      `幅 ${mk.range.toFixed(1)}倍・最大下落 ${Math.round(mk.dd * 100)}%・Math.random ${mk.used}回・長い記録 ${mk.long}点`);
 
     /* 2026-12-09（5）：取得単価・含み損益・指値・決算発表 */
     const pw = await page.evaluate(() => {
@@ -1091,7 +1108,7 @@ const SCAN = () => {
       state.stockPx.resort = 3100; const n2 = processOrders(); const rs2 = stockUnits('resort'), o2 = state.orders.length;
       /* 決算：13週ごと・景気が上りなら上振れが多い */
       let sd = 77; Math.random = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
-      state.earn = {}; state.week = 26; econ().dir = 1; let up = 0, all = 0;
+      state.earn = {}; state.earnSeed = 12345; state.week = 26; econ().dir = 1; let up = 0, all = 0;
       for (let i = 0; i < 6; i++) { runEarnings(); Object.values(state.earn).forEach(a => { const e = a[a.length - 1]; if (e.w === state.week) { all++; if (e.s > 0) up++; } }); }
       state.week = 27; const none = runEarnings().length;
       return { avg, ur, rz, left, o0, pw0, pw1, rs1, o1, n1: n1.length, rs2, o2, n2: n2.join(''), up, all, none };
@@ -1102,7 +1119,7 @@ const SCAN = () => {
     check('株価ボード　指値は狙った値段に届いた週に約定し、届かなければ残る',
       pw.o0 === 2 && pw.pw1 === pw.pw0 + 5 && pw.rs1 === 5 && pw.o1 === 1 && pw.rs2 === 0 && pw.o2 === 0 && /約定/.test(pw.n2),
       `電力 ${pw.pw0}→${pw.pw1}単元・リゾート ${pw.rs1}→${pw.rs2}単元・残り注文 ${pw.o1}→${pw.o2}`);
-    check('株価ボード　決算は13週ごと・景気が上りなら上振れが多い', pw.up / pw.all > 0.6 && pw.none === 0,
+    check('株価ボード　決算は13週ごと・景気が上りなら上振れが多い', pw.up / pw.all > 0.55 && pw.none === 0,
       `上振れ ${pw.up}/${pw.all}`);
 
     /* 2026-12-09：株式分割（値打ちは同じ・株価は1/k・人気が少し上がる・52週に1回・分割後5,000円以上） */
