@@ -2086,6 +2086,13 @@
     .brd-hold{font-size:10px;color:#1f6fb2;margin-left:3px}
     .brd-px{font-weight:700}
     .brd-sp svg{display:block;width:60px;height:16px}
+    .cc-grade{background:#fff;border:1px solid #dce6ec;border-radius:12px;padding:10px;margin:10px 0;text-align:left}
+    .cg-top{display:flex;gap:10px;align-items:center;margin-bottom:6px}.cg-top small{display:block;color:#5a6b75;font-size:12px}
+    .cg-g{font-size:34px;line-height:1;width:48px;text-align:center}
+    .cg-S{color:#c9a000}.cg-A{color:#1f7a3d}.cg-B{color:#1f6fb2}.cg-C{color:#8a6d3b}.cg-D{color:#8697a0}
+    .cg-row{display:grid;grid-template-columns:64px 1fr 46px;align-items:center;gap:6px;font-size:13px;margin:3px 0;position:relative}
+    .cg-row i{display:block;height:8px;background:#1f6fb2;border-radius:4px;grid-column:2}
+    .cg-row small{grid-column:1/-1;color:#8697a0;font-size:11px;margin-top:-2px}
     .brd-span{display:flex;gap:4px;margin-bottom:6px}.brd-span .seg-btn{flex:1;font-size:12px;padding:4px}
     .brd-trade{background:#f6fafc;border:1px solid #e3ebf0;border-radius:12px;padding:8px;margin:0 0 8px}
     .ord-ops{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
@@ -2972,7 +2979,7 @@
       if(kind==='lounge')return buildLounge(name);
       if(kind==='handling')return startHandling(name);
     }
-    const state={econ:null,yTaxGross:0,yTaxCut:0,yStockPL:0,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,basis:{},realized:0,orders:[],earn:{},earnSeed:0,mkt:null,boardSpan:'3y',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
+    const state={econ:null,yTaxGross:0,yTaxCut:0,yStockPL:0,gradeAcc:null,_grade:null,taxLoss:[],ownPerk:0,divPayout:0.5,intlRoutes:[],intlBranches:{},intlAware:{},intlPick:{},milestones:{},yearEvents:[],yearbook:[],yAcc:{revenue:0,net:0,pax:0},paxTotal:0,_newMilestones:null,_trophy:null,seatBonus:0,baseMoves:null,tipsSeen:{},tipQueue:[],evBoost:[],evRecent:[],trunkWar:{},rivalCut:{},hotels:{},deals:[],dealPick:{},base:null,secondBase:null,moreBases:[],selectedBase:null,selected:null,panelView:'airport',cash:400000000,day:1,week:1,reputation:70,brand:35,awareness:20,regionAware:null,tutorialFilled:false,tutPos:null,draftOpen:false,openRoute:{},loan:0,history:[],rivalAdds:[],alliances:{},suggestions:null,shares:{},stockPx:{},stockPrev:{},stockLot:1,finTab:'shares',boardPick:null,basis:{},realized:0,orders:[],earn:{},earnSeed:0,mkt:null,boardSpan:'3y',cShares:{},carrierMood:{},carrierPrev:{},cLot:10,stockHist:{},carrierHist:{},
       listed:false,shareUnits:0,floatUnits:0,ownMood:1,ownPrev:0,ownHist:[],ownRevAvg:0,ownRevWeek:null,ipoWeek:null,ipoPx:0,ipoRaised:0,lastIssueWeek:-999,lastSplitWeek:null,splits:0,worth0:0,ownMood0:1,chapter:0,cleared:[],clearLog:[],extra:0,won:false,moneyFmt:'sen',
       /* 四半期の収支：qAcc はその期に入った週の決算、lastQuarterReport は締めたあとの集計 */
       qAcc:[],lastQuarterReport:null,pendingQuarter:false,airline:{name:'あおぞら航空',code:'AOZ'},difficulty:'normal',weather:null,wxNext:[],rivalNew:[],rivalGone:[],rivalMerged:{},rivalAllies:[],worldLog:[],tutorial:{step:0,done:(()=>{try{return localStorage.getItem('am_tut_done')==='1'}catch(e){return false}})()},gameOver:false,equipment:[],facilities:[],airportDev:{},shopOpen:false,shopTab:'air',shopSort:'class',shopRev:false,shopOpenItem:{},routeSort:'net',routeView:'card',openSect:{},pickFor:null,fleetSetup:null,fleetDraft:null,planes:[],routes:[],draft:{stops:[],park:null,frequency:7,fare:'普通',timeBand:2,season:'all',days:[0,1,2,3,4,5,6],trips:1},lastReport:null,activeFlights:[],currentFlight:null,operationQueue:[],simulating:false,simulationSpeed:1};
@@ -7046,13 +7053,45 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function loadTrophies(){try{return JSON.parse(localStorage.getItem(TROPHY_KEY)||'{}')||{};}catch(e){return {};}}
     function saveTrophies(t){try{localStorage.setItem(TROPHY_KEY,JSON.stringify(t));}catch(e){}}
     /* 日本一になった週に呼ぶ。新しく手に入れたら {t,fresh:true}、持っていれば {t,fresh:false} */
+    /* ── 2026-12-10：経営評価 ──
+       > （点検の1）上手さで日本一が早まらない——どの難易度でも、1位の週はN回目の買収の週と一致していた。
+       年数の目安は守ったまま、**どう勝ったか**を点数にする。日本一の週に、それまでの通算で5つを採点（100点）：
+         ・速さ（25）……目安の年数の0.8倍以下で満点、1.5倍で0点
+         ・稼ぐ力（20）…通算の利益率（決算の合計÷売上）。35%で満点、0%で0点（強いボットで約30%）
+         ・搭乗率（20）…売上で重みをつけた通算の搭乗率。97%で満点、70%で0点（強いボットで約95%）
+         ・ブランド（15）…日本一の週のブランド
+         ・財務（20）……借入の割合（借入÷(純資産＋借入)）が低いほど高く、緊急借入1回−3点・持ち株の投げ売り1回−5点
+       S 85点〜・A 70〜・B 55〜・C 40〜・D。トロフィー棚に、難易度ごとのいちばん良い評価を残す。 */
+    const GRADES=[{g:'S',min:85},{g:'A',min:70},{g:'B',min:55},{g:'C',min:40},{g:'D',min:0}];
+    function gradeAcc(){if(!state.gradeAcc)state.gradeAcc={rev:0,net:0,loadRev:0,emerg:0,dump:0};return state.gradeAcc;}
+    function gradeNow(){
+      const a=gradeAcc(),d=state.difficulty||'normal',target={easy:5,normal:15,hard:30}[d]||15,years=state.week/52;
+      const cl=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+      const t=years/target,margin=a.rev>0?a.net/a.rev:0,load=a.rev>0?a.loadRev/a.rev:0;
+      const nw=Math.max(1,netWorth()),D=state.loan/(nw+state.loan);
+      const parts=[
+        {k:'速さ',max:25,v:cl(25*(1.5-t)/0.7,0,25),tx:`${years.toFixed(1)}年（目安${target}年）`},
+        {k:'稼ぐ力',max:20,v:cl(20*margin/0.35,0,20),tx:`通算の利益率 ${(margin*100).toFixed(1)}%`},
+        {k:'搭乗率',max:20,v:cl(20*(load-70)/27,0,20),tx:`通算 ${load.toFixed(1)}%`},
+        {k:'ブランド',max:15,v:cl(effectiveBrand()*0.15,0,15),tx:`${Math.round(effectiveBrand())}`},
+        {k:'財務',max:20,v:cl(20*(1-D*1.5)-3*a.emerg-5*a.dump,0,20),tx:`借入の割合 ${Math.round(D*100)}%・緊急借入${a.emerg}回・投げ売り${a.dump}回`}];
+      parts.forEach(x=>{x.v=Math.round(x.v);});
+      const score=parts.reduce((s2,x)=>s2+x.v,0),g=GRADES.find(x=>score>=x.min).g;
+      return {score,g,parts};}
+    function gradeRank(g){return GRADES.findIndex(x=>x.g===g);}
+    function gradeHtml(gr){if(!gr)return '';
+      return `<div class="cc-grade"><div class="cg-top"><b class="cg-g cg-${gr.g}">${gr.g}</b><div><b>経営評価 ${gr.score}点</b><small>どう勝ったか（速さ・稼ぐ力・搭乗率・ブランド・財務）${gr.best?`<br>この難易度のいちばん良い評価：${gr.best.g}（${gr.best.score}点）${gr.newBest?'　更新！':''}`:''}</small></div></div>
+        ${gr.parts.map(x=>`<div class="cg-row"><span>${x.k}</span><i style="width:${Math.round(x.v/x.max*100)}%"></i><b>${x.v}/${x.max}</b><small>${x.tx}</small></div>`).join('')}</div>`;}
     function awardTrophy(){
       if(isTutorial())return null;
       const d=state.difficulty||'normal',t=TROPHIES.find(x=>x.d===d);if(!t)return null;
       const all=loadTrophies();
-      if(all[d])return {t,fresh:false,rec:all[d]};
+      const gr=gradeNow();state._grade=gr;
+      if(all[d]){const b=all[d].grade;if(!b||gr.score>b.score){all[d].grade={g:gr.g,score:gr.score};saveTrophies(all);gr.newBest=!!b;}
+        gr.best=all[d].grade;return {t,fresh:false,rec:all[d]};}
+      gr.best={g:gr.g,score:gr.score};
       const c=calendarOf(state.week);
-      all[d]={week:state.week,year:c.year,month:c.month,airline:airlineName(),base:state.base,at:new Date().toISOString().slice(0,10)};
+      all[d]={week:state.week,year:c.year,month:c.month,airline:airlineName(),base:state.base,at:new Date().toISOString().slice(0,10),grade:{g:gr.g,score:gr.score}};
       saveTrophies(all);
       return {t,fresh:true,rec:all[d]};
     }
@@ -7069,7 +7108,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const el=byId('tsTrophy');if(!el)return;
       const all=loadTrophies(),dn=d=>(difficulties[d]||{}).name||d;
       el.innerHTML=`<div class="tr-head">🏆 日本一のトロフィー</div><div class="tr-row">`+TROPHIES.map(t=>{const r=all[t.d];
-        return `<div class="tr-cell${r?' on':''}">${trophySvg(t,!!r,56)}<b>${t.n}</b><small>${r?`${dn(t.d)}で日本一<br>${r.year}年目 ${r.month}・${r.airline}`:`${dn(t.d)}で日本一になると`}</small></div>`;}).join('')+`</div>`;
+        return `<div class="tr-cell${r?' on':''}">${trophySvg(t,!!r,56)}<b>${t.n}</b><small>${r?`${dn(t.d)}で日本一<br>${r.year}年目 ${r.month}・${r.airline}${r.grade?`<br>最高評価 <b class="cg-${r.grade.g}">${r.grade.g}</b>（${r.grade.score}点）`:''}`:`${dn(t.d)}で日本一になると`}</small></div>`;}).join('')+`</div>`;
     }
     /* ── 2026-11-29：日本一のあと ──
        それまでは最終章を越えると「この空を眺める」で終わり、その先が無かった。
@@ -7244,7 +7283,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const wrap=document.createElement('div');wrap.className='event-modal';wrap.id='chapterModal';
       wrap.innerHTML=`<div class="event-card chapter-clear"><div class="event-ic">${last?'👑':extra?ch.ic:'🎉'}</div>
         <div class="cc-label">${last?'ゲームクリア':extra?'やりこみ達成':'章クリア'}</div><h3>${ch.n}</h3><p>${ch.g}　達成！</p>
-        ${last?`<p class="cc-win">あなたの会社が、日本一になりました。<br>飛ばない空を見つけ、そこに線を引いた結果です。</p>${trophyAwardHtml()}${clearLogHtml()}${nextHtml(nx)}`
+        ${last?`<p class="cc-win">あなたの会社が、日本一になりました。<br>飛ばない空を見つけ、そこに線を引いた結果です。</p>${trophyAwardHtml()}${gradeHtml(state._grade)}${clearLogHtml()}${nextHtml(nx)}`
           :extra?nextHtml(nx)
           :`<p class="cc-next"><b>次は ${chapters[state.chapter].n}</b><br>${chapters[state.chapter].g}<br><span>${chapters[state.chapter].hint}</span></p>`}
         <div class="event-btns"><button data-opt="ok">つづける</button></div></div>`;
@@ -11510,11 +11549,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       devNews.push(...moveMarket());   /* 2026-12-10：市場の空気（バブルと低迷） */
       moveStockPrices();
       try{devNews.push(...runEarnings(),...processOrders());}catch(e){}
-      state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,perk,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});if(state.history.length>52)state.history.shift();
+      state.lastWeekReport={week:w,revenue:Math.round(revenue),opcost:Math.round(opcost),night:Math.round(night),lease:Math.round(lease),interest,ally:Math.round(ally),cancelled,net,overhead,handling,hotel,deals,intl:Math.round(intl),intlPax:it.pax,divid,shDiv,perk,depr,profit:net-depr,worth:netWorth(),assets:tangibleAssets(),devNews,passengers:Math.round(passengers),reaction,mood:weekMood,fcNet:Math.round(fcNetTotal-night-lease-interest+ally),rows:rows.sort((a,b)=>b.net-a.net)};state.history.push({week:w,cash:Math.round(state.cash),net,worth:netWorth()});{const ga=gradeAcc();if(!state.won){ga.rev+=Math.max(0,revenue);ga.net+=net;ga.loadRev+=rows.reduce((t2,x)=>t2+(x.load||0)*Math.max(0,x.rev||0),0);}}if(state.history.length>52)state.history.shift();
       /* 2026-12-05：資金がマイナスになったら、まず借入枠から自動で借りて埋める。借りきれないときだけ倒産。
          それまでは借入0・毎週+1.7億円の黒字の会社でも、買収の直後に4億円足りないだけで倒産していた（むずかしい20年目のボット） */
       if(state.cash<0){const need=Math.ceil(-state.cash/1e8)*1e8;
-        if(need<=loanRoom()){state.loan+=need;state.cash+=need;logEvent('🏦',`資金不足を緊急借入 ${yen(need)} で埋めた`);
+        if(need<=loanRoom()){state.loan+=need;state.cash+=need;gradeAcc().emerg++;logEvent('🏦',`資金不足を緊急借入 ${yen(need)} で埋めた`);
           devNews.push(`🏦 資金がマイナスになったので、銀行から ${yen(need)} を緊急で借りました（借入 ${yen(Math.round(state.loan))}・利息は毎週かかります）`);}
         else{
           /* 2026-12-09：借りきれないときは、倒産の前に持ち株を売って埋める（安値で投げ売り：時価の95%） */
@@ -11531,7 +11570,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
             realize(x.k+':'+x.id,n,g,have-n);
             sold.push(`${x.k==='s'?stockCatalog[x.id].n:x.id} ${n}単元`);}
           state.cash+=got;
-          if(got>0){logEvent('📉',`資金不足で持ち株を売った（${yen(got)}）`);
+          if(got>0){gradeAcc().dump++;logEvent('📉',`資金不足で持ち株を売った（${yen(got)}）`);
             devNews.push(`📉 資金がマイナスで借入の枠も足りないので、持ち株を時価の95%で売りました（${sold.join('・')}：${yen(got)}）`);}
           if(state.cash<0){const need2=Math.ceil(-state.cash/1e8)*1e8;
             if(need2<=loanRoom()){state.loan+=need2;state.cash+=need2;}else state.gameOver=true;}}}

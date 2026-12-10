@@ -176,7 +176,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
      if(w%13===0&&!mergeSoon)['academy1','academy2'].forEach(id=>{const it=facilityCatalog[id];
        if(it&&!(state.facilities||[]).includes(id)&&(!it.needs||(state.facilities||[]).includes(it.needs))&&state.cash>it.cost+fixed26+reserve()*4){buyUpgrade('facility',id);logOut(`🎓 w${w} ${it.name}`);}});
      Object.keys(state.trunkWar||{}).forEach(k=>{const wr=state.trunkWar[k];if(wr.won&&!wr._logged){wr._logged=1;logOut(`🏆 w${w} ${k} を奪取`);}});
-     const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）`);}
+     const r=ranking();if(r.selfRank===1&&!rank1){rank1=w;const gr=gradeNow();logOut(`★ 1位 w${w}（${(w/52).toFixed(1)}年）評価 ${gr.g} ${gr.score}点（${gr.parts.map(x=>x.k+x.v+'['+x.tx+']').join(' ')}）`);}
      if(w%52===0){const own=ownOrganicWeight();
        logOut(`${(w/52).toFixed(0)}年 ${state.loan>0?`借${(state.loan/1e8).toFixed(0)}億 `:''}${state.lastTax&&state.lastTax.tax?`税${(state.lastTax.tax/1e8).toFixed(0)}億 `:''}${FIN&&isListed()?`市場${Math.round(ownFloatRate()*100)}% `:''}${INTL?`intl=${intlRouteCount()}本 `:''}${state.seatBonus?`枠+${state.seatBonus} `:''}cash=${(state.cash/1e8).toFixed(0)}億 機体=${state.planes.length} 座席=${fleetSeats()}/${seatCap()} 路線=${state.routes.length} 自力=${Math.round(own)} rank=${r.selfRank} share=${r.selfShare}% | ${r.rows.slice(0,3).map(x=>x.name+':'+x.pax).join(' ')}`);}
      if(rank1&&w>rank1+8)break;}

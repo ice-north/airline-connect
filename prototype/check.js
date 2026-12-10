@@ -1075,6 +1075,22 @@ const SCAN = () => {
       bd.rows === bd.n && /市場平均/.test(bd.t0) && /ANA/.test(bd.t1) && bd.svg && bd.minis === bd.n,
       `${bd.rows}銘柄・チャート ${bd.t0} → ${bd.t1}`);
 
+    /* 2026-12-10：経営評価（日本一の週に5つを採点・難易度ごとの最高を残す） */
+    const gd = await page.evaluate(() => {
+      localStorage.removeItem(TROPHY_KEY);
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal';
+      state.week = 52 * 15; state.gradeAcc = { rev: 1000e8, net: 300e8, loadRev: 1000e8 * 95, emerg: 0, dump: 0 }; state.loan = 0;
+      const g1 = gradeNow(); const t1 = awardTrophy();
+      state.gradeAcc.emerg = 3; state.loan = netWorth(); const g2 = gradeNow(); awardTrophy();
+      const rec = loadTrophies().normal;
+      const d = document.createElement('div'); d.innerHTML = gradeHtml(state._grade);
+      localStorage.removeItem(TROPHY_KEY);
+      return { g1: g1.score, gg1: g1.g, parts: g1.parts.map(x => x.k + x.v).join(' '), g2: g2.score, best: rec.grade, fresh: t1.fresh, rows: d.querySelectorAll('.cg-row').length };
+    });
+    check('経営評価　日本一の週に5つ（速さ・稼ぐ力・搭乗率・ブランド・財務）で採点し、難易度ごとの最高を残す',
+      gd.rows === 5 && gd.g1 > gd.g2 && gd.best.score === gd.g1 && gd.fresh && ['S', 'A', 'B', 'C', 'D'].includes(gd.gg1),
+      `目安どおり・借入なし ${gd.gg1} ${gd.g1}点（${gd.parts}）→ 借入が多く緊急借入3回 ${gd.g2}点・残った最高 ${gd.best.g}`);
+
     /* 2026-12-10：市場の空気（30年で数倍・7割下げもある）・専用の乱数・客足は景気だけ・全期間チャート */
     const mk = await page.evaluate(() => {
       resetGame(); state.selectedBase = '福岡'; startGame(); ensureStockPx(); mkt().s = 22;
