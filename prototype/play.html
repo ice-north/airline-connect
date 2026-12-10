@@ -6233,16 +6233,16 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     //  cash                 … 開業資金。失敗を何回やり直せるか
     // 需要そのもの（MARKET_K）と費用には手を付けない。実際の旅客数に合わせた較正が崩れるため。
     const difficulties={
-      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:440,mergeGap:30,
+      easy:  {ic:'🌤',name:'かんたん',cash:20000000000,aware0:28,awGrow:1.30,awBase:24,awCeil:96,awExpo:45,rivalSlot:0.85,ohMult:0.60,seatInit:320,seatYear:2000,mergeGap:30,
               tag:'ジェットも買える、ゆとりある船出',
               note:'開業からすぐ客がつき、混む空港にも入れます。まずは仕組みを覚えたい人に。'},
-      normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,seatInit:240,seatYear:185,mergeGap:130,
+      normal:{ic:'⛅',name:'ふつう',  cash:10000000000,aware0:20,awGrow:1.00,awBase:18,awCeil:86,awExpo:37,rivalSlot:1.00,ohMult:1.00,seatInit:240,seatYear:800,mergeGap:130,
               tag:'中古機を数機そろえられます',
               note:'標準の難易度。1本目の路線選びが、そのまま会社の行く末になります。'},
       /* 2026-11-30：awGrow 0.75→0.90・awCeil 76→80・ohMult 1.30→1.05。
          座席の上限と買収の間隔を入れたあと、ボットが10〜16年目に倒産した。毎週は黒字でも利益率が8%前後と薄く、
          2年半ごとの買収や拠点の開設費で資金が尽きた（本社経費が売上の18%）。座席の枠（毎年+80席）が歯止めになる程度まで緩めた */
-      hard:  {ic:'🌪',name:'むずかしい',cash:2000000000,aware0:18,awGrow:0.90,awBase:15,awCeil:80,awExpo:31,rivalSlot:1.05,ohMult:1.05,seatInit:160,seatYear:50,mergeGap:185,
+      hard:  {ic:'🌪',name:'むずかしい',cash:2000000000,aware0:18,awGrow:0.90,awBase:15,awCeil:80,awExpo:31,rivalSlot:1.05,ohMult:1.05,seatInit:160,seatYear:450,mergeGap:185,
               tag:'中古のプロペラ機1〜2機から',
               note:'新造機には手が届きません。客がつくまでも長い。腕に覚えのある人に。'}
     };
@@ -6251,6 +6251,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        1位になる週は、ちょうど N 回目の買収の週（ふつう4回・むずかしい6回）。座席の枠より買収の間隔が年数を決めている。
        かんたん seatYear 480→440・ふつう 240→185／mergeGap 156→200・むずかしい 80→50／130→260 で、
        かんたん4.7〜5.1年・ふつう15.5年（乱数2つ）・むずかしい30.1年（乱数3つ）。 */
+    /* 2026-12-10：買収なしでも日本一になれるように、毎年増える座席の枠を かんたん 440→2000・ふつう 185→800・むずかしい 50→450。
+       それまでの枠は「買収で傘下を足す」前提の大きさで、自力だけだと ふつう27年で ANA の4分の1（6.2万人）止まりだった。
+       同じ区間に時間帯を変えて便を重ねるボット（STACK=1・NOMERGE=1・WAR=0）で、かんたん5.1〜5.3年・ふつう14.4〜15.4年・むずかしい29.8年。
+       買収の道は近道として残す（傘下の機体は枠の外のまま。目安より早く着く） */
     function difficultyOf(){return difficulties[state.difficulty]||difficulties.normal;}
     /* ── 2026-11-29：持てる座席の上限 ──
        最適化に近いボットで測ると、ふつうでも1年で44機・約2年で全国1位になった。

@@ -620,8 +620,8 @@ const SCAN = () => {
       state.fleetSetup = null; state.fleetDraft = null;
       return out;
     });
-    check('座席　1年目に持てる座席は イージー760・ふつう425・むずかしい210',
-      seats.easy.cap1 === 760 && seats.normal.cap1 === 425 && seats.hard.cap1 === 210 &&
+    check('座席　1年目に持てる座席は イージー2320・ふつう1040・むずかしい610',
+      seats.easy.cap1 === 2320 && seats.normal.cap1 === 1040 && seats.hard.cap1 === 610 &&
       ['easy', 'normal', 'hard'].every(k => seats[k].first <= seats[k].cap1),
       ['easy', 'normal', 'hard'].map(k => `${k} ${seats[k].first}/${seats[k].cap1}席（Q400 ${seats[k].n}機）`).join('・'));
     check('座席　毎年4月に増え、返すと空く',
