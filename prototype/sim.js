@@ -27,13 +27,14 @@
 let chromium;try{({chromium}=require('playwright'));}catch(e){console.error('playwright が見つかりません（check.js と同じ準備が要ります）');process.exit(2);}const path=require('path');
 const [BASE='福岡',DIFF='normal',YEARS='16',SEED='4242']=process.argv.slice(2);
 /* 2026-12-06：遊び方の切り替え。WAR=0 で幹線の奪い合いをしない、INTL=1 で国際線も使う */
+const NOMERGE=process.env.NOMERGE==='1';   /* 2026-12-10：NOMERGE=1 で買収をしない（自力だけで日本一まで何年か） */
 const WAR=process.env.WAR!=='0',INTL=process.env.INTL==='1',FIN=process.env.FIN==='1',WAR_GIVE=+(process.env.WAR_GIVE||0.4);
 (async()=>{
 const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+path.join(__dirname,'play.html'));await p.waitForTimeout(1200);
 await p.exposeFunction('logOut',s=>console.log(s));
-await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
+await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE])=>{
  Math.random=(()=>{let s=+SEED;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();
  document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e=>e.style.display='none');
  const names=Object.keys(airports);state.selectedBase=BASE;startGame();
@@ -104,7 +105,7 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
      if(cost!=null&&fleetSeats()>=nextBaseSeats()&&state.cash>cost+weeklyFixedCost(0)*26+reserve()*2){const bs=bases();
        const cd=names.filter(a=>!bs.includes(a)&&canDevelop(a)&&bs.every(x=>distanceKm(a,x)>400)).sort((a,b)=>airports[b].p-airports[a].p)[0];
        if(cd){openSecondBase(cd);logOut(`拠点 w${w} ${cd}`);}}
-     if(state.week-(state.lastMergeWeek||-999)>=mergeCooldown()){const org=ownOrganicWeight();
+     if(!NOMERGE&&state.week-(state.lastMergeWeek||-999)>=mergeCooldown()){const org=ownOrganicWeight();
        /* FIN=1：上場していれば、市場の持ち分が過半数にならない範囲で株式交換を使う */
        const swapOf=c=>{if(!FIN||!isListed())return null;const sp=swapPlan(memberCost(c));return sp&&sp.after<=0.5?sp:null;};
        const needOf=c=>{const sp=swapOf(c);return sp?sp.cash:memberCost(c);};
@@ -182,5 +183,5 @@ await p.evaluate(async([BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN])=>{
      if(rank1&&w>rank1+8)break;}
  }
  logOut('chap '+JSON.stringify(chap));
-},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN]);
+},[BASE,DIFF,YEARS,SEED,WAR,INTL,WAR_GIVE,FIN,NOMERGE]);
 console.log('errors',errs.slice(0,5));await b.close();})();
