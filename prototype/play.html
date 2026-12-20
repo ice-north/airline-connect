@@ -4697,19 +4697,19 @@
       return z>=7.2?true:z>=6.2?t<=2:z>=5.2?t<=1:t===0;
     }
     const rivals={
-      'JAL':{color:'#ec5a68',routes:[['羽田','新千歳',18],['羽田','福岡',15],['羽田','伊丹',12],['羽田','那覇',10],['羽田','鹿児島',7],['羽田','仙台',6],['羽田','旭川',3],['羽田','函館',4],['羽田','青森',3],['羽田','秋田',3],['羽田','小松',5],['羽田','広島',4],['羽田','岡山',3],['羽田','高松',4],['羽田','松山',4],['羽田','高知',3],['羽田','熊本',5],['新千歳','福岡',4],['新千歳','伊丹',5],['新千歳','中部',5],['伊丹','福岡',8],['伊丹','那覇',6],['福岡','那覇',8],['福岡','中部',7],['福岡','鹿児島',6],['那覇','石垣',6],['那覇','宮古',5],['羽田','三沢',3],['羽田','花巻',1],['羽田','南紀白浜',3],['羽田','出雲',3],['羽田','徳島',2],['羽田','帯広',2],['伊丹','奄美',1],
+      'JAL':{color:'#ec5a68',routes:[['羽田','新千歳',18],['羽田','福岡',15],['羽田','伊丹',12],['羽田','那覇',10],['羽田','鹿児島',7],['羽田','仙台',6],['羽田','旭川',3],['羽田','函館',4],['羽田','青森',3],['羽田','秋田',3],['羽田','小松',5],['羽田','広島',4],['羽田','岡山',3],['羽田','高松',4],['羽田','松山',4],['羽田','高知',3],['羽田','熊本',5],['新千歳','福岡',4],['新千歳','伊丹',5],['新千歳','中部',5],['伊丹','福岡',8],['伊丹','那覇',6],['福岡','那覇',8],['福岡','中部',7],['福岡','鹿児島',6],['那覇','石垣',6],['那覇','宮古',5],['羽田','三沢',3],['羽田','長崎',5],['羽田','大分',5],['羽田','山形',2],['羽田','花巻',1],['羽田','南紀白浜',3],['羽田','出雲',3],['羽田','徳島',2],['羽田','帯広',2],['伊丹','奄美',1],
         /* 2026-10-11 追加：実在するのに抜けていた路線。空港の発着回数→商圏→実効人口に効くため、
            抜けていると「空白路線」として誤って勧めてしまう */
         ['羽田','女満別',1],['羽田','釧路',1],['福岡','宮崎',2],['福岡','松山',1],['新千歳','函館',1]]},
       // J-AIR：JALグループのリージョナル会社。伊丹をハブにERJで地方路線を面で押さえる。
       'J-AIR':{color:'#e8836b',routes:[['伊丹','仙台',4],['伊丹','松山',4],['伊丹','高知',3],['伊丹','三沢',1],['伊丹','出雲',2],['伊丹','青森',2],['伊丹','花巻',2],['伊丹','山形',2],['伊丹','新潟',2],['伊丹','大分',3],['伊丹','長崎',3],['伊丹','熊本',3],['伊丹','宮崎',2],['伊丹','鹿児島',3],['伊丹','石見',1],['福岡','小松',2],['福岡','新潟',1],['福岡','出雲',1],['新千歳','山形',1],['新千歳','新潟',1]]},
-      'ANA':{color:'#5aa6ff',routes:[['羽田','新千歳',19],['羽田','福岡',20],['羽田','伊丹',12],['羽田','那覇',11],['羽田','仙台',6],['羽田','旭川',3],['羽田','函館',4],['羽田','青森',3],['羽田','秋田',3],['羽田','新潟',4],['羽田','富山',4],['羽田','小松',5],['羽田','広島',4],['羽田','岡山',3],['羽田','高松',4],['羽田','松山',4],['羽田','高知',3],['羽田','熊本',5],['羽田','鹿児島',6],['新千歳','仙台',3],['新千歳','中部',5],['新千歳','神戸',3],['新千歳','福岡',3],['新千歳','広島',2],['伊丹','仙台',4],['伊丹','福岡',9],['伊丹','那覇',6],['中部','福岡',6],['中部','那覇',5],['福岡','仙台',2],['福岡','那覇',8],['福岡','鹿児島',6],['那覇','石垣',7],['那覇','宮古',6],['羽田','稚内',2],['羽田','帯広',2],['羽田','中標津',1],['羽田','紋別',1],['羽田','大館能代',1],['羽田','庄内',1],['羽田','能登',1],['羽田','鳥取',1],['羽田','米子',2],['羽田','石見',1],['羽田','岩国',2],['羽田','山口宇部',5],['羽田','徳島',3],['那覇','岩国',1],['那覇','米子',1],['伊丹','福島',2],['新千歳','福島',1],
+      'ANA':{color:'#5aa6ff',routes:[['羽田','新千歳',19],['羽田','福岡',20],['羽田','伊丹',12],['羽田','那覇',11],['羽田','仙台',6],['羽田','旭川',3],['羽田','函館',4],['羽田','青森',3],['羽田','秋田',3],['羽田','新潟',4],['羽田','富山',4],['羽田','小松',5],['羽田','広島',4],['羽田','岡山',3],['羽田','高松',4],['羽田','松山',4],['羽田','高知',3],['羽田','熊本',5],['羽田','鹿児島',6],['新千歳','仙台',3],['新千歳','中部',5],['新千歳','神戸',3],['新千歳','福岡',3],['新千歳','広島',2],['伊丹','仙台',4],['伊丹','福岡',9],['伊丹','那覇',6],['中部','福岡',6],['中部','那覇',5],['福岡','仙台',2],['福岡','那覇',8],['福岡','鹿児島',6],['那覇','石垣',7],['那覇','宮古',6],['羽田','稚内',2],['羽田','帯広',2],['羽田','中標津',1],['羽田','紋別',1],['羽田','大館能代',1],['羽田','庄内',4],['羽田','能登',1],['羽田','鳥取',5],['羽田','米子',2],['羽田','石見',1],['羽田','岩国',2],['羽田','山口宇部',5],['羽田','徳島',3],['那覇','岩国',1],['那覇','米子',1],['伊丹','福島',2],['羽田','佐賀',5],['羽田','長崎',5],['羽田','大分',5],['新千歳','福島',1],
         /* 2026-10-11 追加：同上 */
         ['羽田','女満別',2],['羽田','釧路',2],['福岡','宮崎',2],['福岡','松山',2],['新千歳','函館',1]]},
-      'スカイマーク':{color:'#ffd268',routes:[['羽田','新千歳',4],['羽田','福岡',4],['羽田','那覇',4],['羽田','鹿児島',3],['羽田','神戸',4],['新千歳','中部',2],['新千歳','神戸',5],['新千歳','福岡',2],['仙台','神戸',2],['中部','鹿児島',2],['中部','那覇',3],['神戸','鹿児島',3],['神戸','那覇',6],['福岡','那覇',7],['茨城','新千歳',1],['茨城','福岡',1],['茨城','神戸',1]]},
+      'スカイマーク':{color:'#ffd268',routes:[['羽田','新千歳',4],['羽田','福岡',4],['羽田','那覇',4],['羽田','鹿児島',3],['羽田','神戸',4],['新千歳','中部',2],['新千歳','神戸',5],['新千歳','福岡',2],['仙台','神戸',2],['中部','鹿児島',2],['中部','那覇',3],['神戸','鹿児島',3],['神戸','那覇',6],['福岡','那覇',7],['茨城','新千歳',2],['茨城','福岡',2],['茨城','神戸',2]]},
       'AIRDO':{color:'#77d6c8',routes:[['羽田','新千歳',12],['羽田','旭川',3],['羽田','函館',2],['新千歳','仙台',3],['新千歳','中部',1],['新千歳','神戸',2],['新千歳','福岡',1],['函館','中部',1]]},
       'ソラシドエア':{color:'#3fb98a',routes:[['羽田','宮崎',8],['羽田','鹿児島',5],['羽田','熊本',5],['羽田','長崎',4],['羽田','大分',3],['羽田','那覇',2],['中部','宮崎',1],['神戸','宮崎',1],['神戸','長崎',1],['那覇','宮崎',1],['那覇','熊本',1],['福岡','宮崎',3]]},
-      'スターフライヤー':{color:'#5a5f66',routes:[['羽田','北九州',12],['羽田','福岡',8],['羽田','関西',6],['中部','福岡',3],['羽田','山口宇部',2],['羽田','福島',2]]},
+      'スターフライヤー':{color:'#5a5f66',routes:[['羽田','北九州',12],['羽田','福岡',8],['羽田','関西',6],['中部','福岡',3],['羽田','山口宇部',2]]},
       'ジェットスター':{color:'#ff7a1a',routes:[['成田','新千歳',6],['成田','福岡',5],['成田','那覇',4],['成田','鹿児島',3],['成田','大分',2],['成田','高松',3],['成田','松山',3],['成田','宮崎',2],['成田','熊本',2],['関西','新千歳',3],['関西','福岡',3],['関西','那覇',3],['関西','鹿児島',2],['中部','新千歳',2],['中部','鹿児島',1],['中部','那覇',1],['成田','下地島',1],['関西','下地島',1],['成田','高知',1]]},
       'スプリングJ':{color:'#e2483a',routes:[['成田','新千歳',2],['成田','広島',2],['成田','佐賀',1]]},
       '琉球エア':{color:'#00a6c0',routes:[['那覇','宮古',3],['那覇','石垣',2],['那覇','久米島',4],['那覇','与那国',1],['那覇','南大東',1],['那覇','北大東',1],['那覇','多良間',1],['宮古','石垣',2],['宮古','多良間',2],['石垣','与那国',2]]},
@@ -5016,6 +5016,33 @@
       '天草エア':'ATR42','新中央航空':'DO228'
     };
     function carrierPlane(c){const t=CARRIER_PLANE[c];return aircraftCatalog[t]?t:'ATR42';}
+    /* 対抗増便（rivalCut が負）で足した便の旅客。順位表と会社の大きさからは引く（区間ごとの1便あたりで） */
+    function rivalBoostPax(c){let p=0;Object.keys(state.rivalCut||{}).forEach(ck=>{const v=state.rivalCut[ck];if(v<0&&ck.startsWith(c+'|')){const [x,y]=ck.slice(c.length+1).split('-');p-=v*paxPerFreq(c,x,y);}});return p;}
+    /* ── 2026-12-20：他社の規模を2024年度の空港別の旅客数に合わせる ──
+       それまで他社の大きさは「便数×470人」で、機体の大きさも空港の大きさも見ていなかった。
+       2024年度の国内線旅客数（発着合計・日本空港コンサルタンツ集計、国交省ベース）と比べると、
+       全体はおよそ3分の1の縮尺だが、羽田0.26倍・佐賀0.11倍・福島1.23倍と空港ごとにばらついていた。
+       1便あたりの旅客＝470×その社の機体の席数の比×両端の空港の係数。空港の係数は、空港ごとの合計が
+       実数の比になるように合わせる（反復比例）。全体の合計は以前と同じ（日本一の物差しの大きさは変えない）。
+       需要（MARKET_K）や便数・発着枠には触れない。数えるのは順位と会社の大きさだけ。 */
+    const REAL_PAX_2024={'羽田':6348,'新千歳':2067,'福岡':1831,'那覇':1821,'伊丹':1493,'成田':737,'関西':657,'中部':604,'鹿児島':532,'神戸':351,
+      '仙台':322,'熊本':314,'宮崎':307,'長崎':295,'松山':273,'石垣':260,'広島':243,'宮古':190,'大分':179,'函館':170,'高松':162,'高知':151,
+      '小松':122,'秋田':121,'青森':118,'旭川':111,'岡山':110,'北九州':105,'出雲':104,'徳島':102,'新潟':102,'名古屋小牧':90,'山口宇部':87,
+      '女満別':79,'釧路':74,'茨城':69,'帯広':64,'米子':58,'丘珠':57,'岩国':52,'佐賀':46,'花巻':44,'静岡':42,'鳥取':40,'庄内':35,'山形':35,
+      '三沢':33,'富山':32,'松本':25,'南紀白浜':23,'福島':22};   /* 万人。表の「岩手・長野・和歌山」は花巻・松本・南紀白浜 */
+    const PAX_PER_FREQ=470;let _paxW=null;
+    function paxFit(){if(_paxW)return _paxW;
+      const rr=rivalRoutesBase,seat=c=>(aircraftCatalog[carrierPlane(c)]||{seats:100}).seats;
+      const f0=rr.reduce((t,r)=>t+r.frequency,0),sBar=rr.reduce((t,r)=>t+r.frequency*seat(r.carrier),0)/f0;
+      const g={};Object.keys(airports).forEach(a=>g[a]=1);
+      const w=r=>r.frequency*seat(r.carrier)/sBar*g[r.from]*g[r.to];
+      const real=Object.keys(REAL_PAX_2024).filter(a=>airports[a]),realT=real.reduce((t,a)=>t+REAL_PAX_2024[a],0);
+      for(let it=0;it<120;it++){const sum={};rr.forEach(r=>{const x=w(r);sum[r.from]=(sum[r.from]||0)+x;sum[r.to]=(sum[r.to]||0)+x;});
+        const T=real.reduce((t,a)=>t+(sum[a]||0),0);real.forEach(a=>{if(sum[a])g[a]*=Math.sqrt(REAL_PAX_2024[a]/realT*T/sum[a]);});}
+      const k=f0/rr.reduce((t,r)=>t+w(r),0);
+      return _paxW={g,k,sBar,seat};}
+    /* 他社の1便（1日1往復）あたりの週の旅客 */
+    function paxPerFreq(c,from,to){const P=paxFit();return PAX_PER_FREQ*P.k*P.seat(c)/P.sBar*(P.g[from]||1)*(P.g[to]||1);}
     /* その社がその区間を1日freq往復したときの、1週間の損益（概算） */
     /* 区間の1日あたりの市場（片道）。他社の採算と同じ土台。幹線は上限つき */
     function rawLegBase(from,to,type){
@@ -9087,7 +9114,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function carrierValue(c){return Math.round(carrierFleetN(c)*((aircraftCatalog[carrierPlane(c)]||{cost:0}).cost)*BOOK_RATIO);}
     function membersBook(){return Object.keys(state.alliances||{}).filter(c=>state.alliances[c]==='member').reduce((s,c)=>s+carrierValue(c),0);}
     /* 旅客数で測った会社の大きさ。ランキングと同じ物差しで自社と他社を比べる */
-    function carrierWeight(c){return carrierFreq(c)*470;}
+    function carrierWeight(c){return Math.max(0,rivalRoutes.filter(r=>r.carrier===c).reduce((s,r)=>s+r.frequency*paxPerFreq(c,r.from,r.to),0)-rivalBoostPax(c));}   /* 2026-12-20：便数×470 → 1便ごとの旅客（paxPerFreq） */
     function ownWeight(){
       let s=0;state.routes.filter(r=>r.aircraftId).forEach(r=>{
         const pl=state.planes.find(p=>p.id===r.aircraftId);
@@ -9322,9 +9349,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function assetLine(icon,name,desc){return `<div class="asset-row"><div class="asset-ic">${icon}</div><div class="asset-info"><b>${name}</b><span>${desc}</span></div></div>`;}
     // ── 全国ランキング（週間旅客数で会社規模を比較） ──
     const CARRIER_COLOR={'自社':'#1f9fe0','JAL':'#ec5a68','ANA':'#5aa6ff','スカイマーク':'#ffb02e','AIRDO':'#43c265'};
-    function carrierScores(){const PER_FREQ=470,scores={};Object.keys(rivals).forEach(c=>{if(!(state.rivalMerged||{})[c])scores[c]=0;});rivalRoutes.forEach(r=>{if(scores[r.carrier]!=null)scores[r.carrier]+=r.frequency*PER_FREQ;});
-      (state.rivalAllies||[]).forEach(p=>{if(scores[p[0]]!=null)scores[p[0]]*=1.10;if(scores[p[1]]!=null)scores[p[1]]*=1.10;});(state.rivalAdds||[]).forEach(a=>{if(scores[a.carrier]!=null)scores[a.carrier]+=a.frequency*PER_FREQ;});
-      Object.keys(scores).forEach(c=>{const b=rivalBoostOf(c);if(b)scores[c]=Math.max(0,scores[c]-b*PER_FREQ);});let self=0;state.routes.filter(r=>r.aircraftId).forEach(r=>{const pl=state.planes.find(p=>p.id===r.aircraftId);if(pl)self+=weeklyEstimate(r,pl).passengers;});scores['自社']=self;
+    function carrierScores(){const scores={};Object.keys(rivals).forEach(c=>{if(!(state.rivalMerged||{})[c])scores[c]=0;});rivalRoutes.forEach(r=>{if(scores[r.carrier]!=null)scores[r.carrier]+=r.frequency*paxPerFreq(r.carrier,r.from,r.to);});
+      (state.rivalAllies||[]).forEach(p=>{if(scores[p[0]]!=null)scores[p[0]]*=1.10;if(scores[p[1]]!=null)scores[p[1]]*=1.10;});(state.rivalAdds||[]).forEach(a=>{if(scores[a.carrier]!=null)scores[a.carrier]+=a.frequency*paxPerFreq(a.carrier,a.from,a.to);});
+      Object.keys(scores).forEach(c=>{const b=rivalBoostPax(c);if(b)scores[c]=Math.max(0,scores[c]-b);});let self=0;state.routes.filter(r=>r.aircraftId).forEach(r=>{const pl=state.planes.find(p=>p.id===r.aircraftId);if(pl)self+=weeklyEstimate(r,pl).passengers;});scores['自社']=self;
       Object.keys(state.alliances||{}).forEach(c=>{if(state.alliances[c]==='member'&&scores[c]!=null){scores['自社']+=scores[c];delete scores[c];}});
       Object.keys(scores).forEach(k=>scores[k]=Math.round(scores[k]));return scores;}
     function ranking(){const s=carrierScores(),total=Object.values(s).reduce((a,b)=>a+b,0)||1,max=Math.max(...Object.values(s),1);const rows=Object.entries(s).map(([name,pax])=>({name,pax,share:+(pax/total*100).toFixed(1),pct:Math.max(2,Math.round(pax/max*100)),color:(name==='自社'?'#1f9fe0':(rivals[name]?.color||'#888'))})).sort((a,b)=>b.pax-a.pax);const self=rows.find(r=>r.name==='自社');return{rows,selfRank:rows.indexOf(self)+1,selfShare:self.share,n:rows.length};}
