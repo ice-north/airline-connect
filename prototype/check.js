@@ -99,7 +99,7 @@ const SCAN = () => {
      320px は、いちばん狭い端末での下限確認 */
   for (const vp of [{ w: 1440, h: 1200, tag: 'PC 1440px' }, { w: 1024, h: 900, tag: 'タブレット 1024px' },
                     { w: 375, h: 900, tag: 'スマホ 375px' }, { w: 320, h: 900, tag: 'スマホ 320px' }]) {
-    const page = await browser.newPage({ viewport: { width: vp.w, height: vp.h } });
+    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: vp.w, height: vp.h } });
     const errs = [];
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errs.push(m.text()); });
@@ -128,7 +128,7 @@ const SCAN = () => {
 
   /* ───── 盤面の整合 ───── */
   {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(900);
     await page.evaluate(SETUP, '松山');
@@ -318,7 +318,7 @@ const SCAN = () => {
 
     /* 1列になる狭い画面では、選択肢が中身より先に来ていないと選べない */
     for (const w of [900, 793, 375]) {
-      const page2 = await browser.newPage({ viewport: { width: w, height: 900 } });
+      const page2 = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: w, height: 900 } });
       await page2.goto(url, { waitUntil: 'domcontentloaded' });
       await page2.waitForTimeout(900);
       const ord = await page2.evaluate(() => {
@@ -393,7 +393,7 @@ const SCAN = () => {
 
   /* ───── セーブ：古い欄なしのセーブが読めるか ───── */
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
     const page = await ctx.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(900);
@@ -474,7 +474,7 @@ const SCAN = () => {
      画面の切れは毎回見ていたのに、「同じ区間に便を足すと、関係ない行き先の客が減る」は
      ボットで2年まわすまで見つからなかった。お金が動く式は、数えて見張る */
   {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
     const errs = [];
     page.on('pageerror', e => errs.push(e.message));
     await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -936,6 +936,32 @@ const SCAN = () => {
       `${book.books}冊・出来事 ${book.ev.join('・')}`);
     check('節目　届いた週に1度だけ祝う（帯は閉じなくていい）', book.ms.filter(x => x === 'r10').length === 1 && book.banner,
       `届いた節目 ${book.ms.join(',')}`);
+
+    /* モーショングラフィックス（2026-12-22）。check.js は「動きを減らす」で開くので、ふだんは出ない */
+    const mgr = await page.evaluate(() => {
+      const o = { quiet: !mgOn() && !document.getElementById('mgLayer') };
+      resetGame(); state.selectedBase = '福岡'; startGame(); o.quiet = o.quiet && !mgNow;
+      mgSet(true); const snap = () => JSON.stringify([state.cash, state.week, state.planes.length, state.routes.length]), s0 = snap(); o.kinds = [];
+      mgOpening(); o.kinds.push(mgNow && mgNow.kind); mgStop();
+      mgBaseOpen(); o.kinds.push(mgNow && mgNow.kind); mgStop();
+      showChapterClear({ n: '第1章　就航', g: '' }); o.kinds.push(mgNow && mgNow.kind);
+      o.under = !!document.getElementById('chapterModal');           /* 札は映像の下に先に出来ている */
+      document.getElementById('mgLayer').click(); o.skip = !mgNow && !document.getElementById('mgLayer') && !!document.getElementById('chapterModal');
+      document.getElementById('chapterModal').remove();
+      mgChapter({ n: '最終章　日本一' }, true); o.kinds.push(mgNow && mgNow.kind);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); o.key = !mgNow;
+      /* どの場面も、最後のコマでは画面が抜けきっている（下が見えないまま消えない） */
+      const c = document.createElement('canvas'); c.width = 390; c.height = 844; const g = c.getContext('2d'); o.left = [];
+      [['open', {}], ['base', { base: '福岡', air: 'あ', x: 195, y: 380 }], ['chap', { no: '第1章', name: '就航', sub: '章クリア' }], ['top', mgTopData()]].forEach(([k, d]) => {
+        mgFrame(k, d, MG_SEC[k] * .4, g, 390, 844); const mid = g.getImageData(195, 60, 1, 1).data[3];
+        mgFrame(k, d, MG_SEC[k], g, 390, 844); const px = g.getImageData(0, 0, 390, 844).data; let n = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) n++;
+        o.left.push(mid === 255 ? n : -1); });
+      o.same = s0 === snap(); mgSet(false); mgBaseOpen(); o.off = !mgNow; localStorage.removeItem(MG_KEY);
+      return o;
+    });
+    check('映像　起動時・開業・章・日本一で出て、押せば飛ばせて、設定で消える（ゲームの状態は変えない）',
+      mgr.quiet && mgr.kinds.join() === 'open,base,chap,top' && mgr.under && mgr.skip && mgr.key && mgr.off && mgr.same && mgr.left.every(n => n === 0),
+      JSON.stringify(mgr));
 
     /* 地図で戦況と空白（2026-12-01） */
     const mapv = await page.evaluate(() => {

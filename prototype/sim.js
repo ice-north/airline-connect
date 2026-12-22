@@ -30,7 +30,7 @@ const [BASE='福岡',DIFF='normal',YEARS='16',SEED='4242']=process.argv.slice(2)
 const STACK=process.env.STACK==='1',NOMERGE=process.env.NOMERGE==='1',DIAG=process.env.DIAG==='1';   /* 2026-12-10：NOMERGE=1 で買収をしない（自力だけで日本一まで何年か） */
 const WAR=process.env.WAR!=='0',INTL=process.env.INTL==='1',FIN=process.env.FIN==='1',WAR_GIVE=+(process.env.WAR_GIVE||0.4);
 (async()=>{
-const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage();
+const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({reducedMotion:'reduce'});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+path.join(__dirname,'play.html'));await p.waitForTimeout(1200);
 await p.exposeFunction('logOut',s=>console.log(s));

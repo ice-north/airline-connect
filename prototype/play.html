@@ -2314,6 +2314,17 @@
       color:#c0392b;font-weight:500;font-size:14px;cursor:pointer}
     .ts-danger button:disabled{opacity:.45;cursor:not-allowed}
     .ts-foot{margin:18px 0 0;font-size:14px;color:#405964;line-height:1.6}
+    /* モーショングラフィックス（mgPlay）。いちばん上に重ね、終わったら消える */
+    .mg{position:fixed;inset:0;z-index:9999;cursor:pointer;overflow:hidden}
+    .mg canvas{display:block;width:100%;height:100%}
+    .mg span{position:absolute;right:16px;top:14px;color:#fff;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+    .title-screen.mg-wait .ts-logo>*,.title-screen.mg-wait .ts-logo h1 b,.title-screen.mg-wait .ts-btn,.title-screen.mg-wait .ts-trophy{opacity:0}
+    .title-screen.mg-in .ts-logo>*,.title-screen.mg-in .ts-btn,.title-screen.mg-in .ts-trophy{animation:mgRise .6s cubic-bezier(.16,1,.3,1) both}
+    .title-screen.mg-in .ts-logo h1{animation-delay:.05s}.title-screen.mg-in .ts-logo h1 b{animation:mgRise .6s .14s cubic-bezier(.16,1,.3,1) both}
+    .title-screen.mg-in .ts-logo p{animation-delay:.24s}
+    .title-screen.mg-in .ts-btn:nth-child(1){animation-delay:.28s}.title-screen.mg-in .ts-btn:nth-child(2){animation-delay:.35s}
+    .title-screen.mg-in .ts-btn:nth-child(3){animation-delay:.42s}.title-screen.mg-in .ts-btn:nth-child(4){animation-delay:.49s}.title-screen.mg-in .ts-trophy{animation-delay:.56s}
+    @keyframes mgRise{from{opacity:0;transform:translateY(26px)}}   /* 終わりは書かない。押せないボタンの薄さ（.52）に戻すため */
     .toast{z-index:70 !important}   /* タイトル画面の上にも出す */
     @media(max-height:620px){.ts-logo{margin-bottom:14px}.ts-logo p{margin-top:6px}.ts-foot{display:none}}
     /* ── 2026-10-21：指で押せる大きさに ──
@@ -2401,7 +2412,7 @@
         <button type="button" class="ts-btn tut" data-t="tutorial"><span class="ts-ic">🎓</span><span class="ts-tx"><b>はじめての1年</b><small>空港えらびから案内つき。1年まわして黒字にできたらクリア</small></span><span class="ts-go">▶</span></button>
         <button type="button" class="ts-btn primary" data-t="new"><span class="ts-ic">✈</span><span class="ts-tx"><b>ニューゲーム</b><small>本社にする空港を選ぶところから</small></span><span class="ts-go">▶</span></button>
         <button type="button" class="ts-btn" data-t="continue" id="tsContinue"><span class="ts-ic">📂</span><span class="ts-tx"><b>コンティニュー</b><small id="tsSaveInfo">記録がありません</small></span><span class="ts-go">▶</span></button>
-        <button type="button" class="ts-btn" data-t="config"><span class="ts-ic">⚙️</span><span class="ts-tx"><b>設定</b><small>効果音と金額の表示</small></span><span class="ts-go">▶</span></button>
+        <button type="button" class="ts-btn" data-t="config"><span class="ts-ic">⚙️</span><span class="ts-tx"><b>設定</b><small>効果音・映像・金額の表示</small></span><span class="ts-go">▶</span></button>
       </div>
       <div class="ts-trophy" id="tsTrophy" aria-label="トロフィー"></div>
       <div class="ts-config" id="tsConfig" hidden></div>
@@ -6390,7 +6401,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(!state.weather)state.weather=rollWeather(state.week);ensureOutlook();sfx.launch();
       notice(`${state.base} を本社に開業しました。まずは飛行機を1機買いましょう。`);saveGame();render();
       /* 開業したら、機体を買うところまで無線で連れていく */
-      radioSeq([{k:'open1',s:{name:airlineName(),base:state.base}},'open2','open3','open4'],2600);}
+      mgBaseOpen();radioSeq([{k:'open1',s:{name:airlineName(),base:state.base}},'open2','open3','open4'],2600);}
     const WEEK_BTN_LABEL='▶ 1週間を運航して決算する';
     /* ── 2026-10-26：描き直しで「瞬く」のを止める ──
        render() は、どこを押しても画面ぜんぶを描き直す作りになっている。
@@ -7359,6 +7370,175 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       dc.querySelector('.date-chip b').textContent=`${c.year}年目 ${c.month}`;
       dc.querySelector('.date-chip small').innerHTML=`第${c.weekOfMonth}週${c.event?` · <em>${c.event}</em>`:''}`;
       if(!cashRollRAF)byId('cashRoll').textContent=yen(state.cash);}
+    /* ── 2026-12-22：モーショングラフィックス ──
+       > モーショングラフィックを入れて
+       飾りの動きではなく、このゲームの芯（飛ばない空に線を引く）を、ゲームの中のデータで見せる。
+         open  起動時　　空港が灯る → 大手の路線（rivalRoutesBase）→ だれも飛ばない線を1本 → タイトルへ
+         base  開業　　　日本全体から本社へ寄る。届く空港へ線の候補が伸びる
+         chap  章クリア　帯が走り、章の名前を1本の線が引いていく
+         top   日本一　　自分が引いた路線が順に日本を埋めていく
+       ・外の部品や画像は使わない（1つの HTML のまま）。canvas に毎コマ描くだけで、ゲームの状態には触れない
+       ・下の画面（札やタイトル）は先に出来上がっている。上に重ねて、終わったらどく。どこを押しても・どのキーでも飛ばせる
+       ・設定で消せる。端末が「視差効果を減らす」になっていれば、はじめから出さない
+       mgFrame(種類,データ,秒,…) は時刻だけで絵が決まる（同じ秒なら同じ絵）。見た目はこれで確かめられる */
+    const MG_KEY='am_motion_v1',MG_SEC={open:5.2,base:3.1,chap:2.5,top:8};
+    const MG_C={ink:'#12405c',deep:'#0d3049',blue:'#1a93d6',sky:'#8fd4fb',gold:'#ffd23d',white:'#ffffff'};
+    let mgNow=null;
+    function mgOn(){let v=null;try{v=localStorage.getItem(MG_KEY);}catch(e){}
+      if(v)return v==='on';
+      return !(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);}
+    function mgSet(on){try{localStorage.setItem(MG_KEY,on?'on':'off');}catch(e){}}
+    const mgSeg=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
+    const mgOut=x=>1-Math.pow(1-x,4),mgIn=x=>x*x*x,mgIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+    const mgBack=x=>{const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);};
+    /* 日本を平らに置く（経度は北緯36度あたりの縮みで掛ける） */
+    function mgXY(n){const g=geo[n];return g?[(g[1]-135.2)*.81,-(g[0]-35)]:null;}
+    let _mgAir=null,_mgPairs=null;
+    function mgAir(){return _mgAir||(_mgAir=Object.keys(airports).filter(n=>geo[n]).map(n=>({n,p:mgXY(n)})).sort((a,b)=>(a.p[0]-a.p[1])-(b.p[0]-b.p[1])));}
+    /* 大手の路線（区間ごとに便数を足して、多い順に90本） */
+    function mgPairs(){if(_mgPairs)return _mgPairs;const m={};
+      rivalRoutesBase.forEach(r=>{if(!geo[r.from]||!geo[r.to])return;const k=[r.from,r.to].sort().join('|');m[k]=(m[k]||0)+r.frequency;});
+      return _mgPairs=Object.keys(m).sort((a,b)=>m[b]-m[a]).slice(0,90).map(k=>({k:k.split('|'),f:m[k]}));}
+    const mgPlaneShape=()=>new Path2D('M18 0C18-2 14-2.6 10-2.6L4-2.6-4-15-8-15-4-2.6-11-2.4-14-7-17-7-15 0-17 7-14 7-11 2.4-4 2.6-8 15-4 15 4 2.6 10 2.6C14 2.6 18 2 18 0Z');
+    function mgPlane(g,x,y,a,s,c){g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);g.fillStyle=c;g.fill(mgPlaneShape());g.restore();}
+    /* 弧を途中まで引く。先端の位置と向きを返す */
+    function mgArc(g,a,b,k,bend){const dx=b[0]-a[0],dy=b[1]-a[1],cx=(a[0]+b[0])/2+dy*bend,cy=(a[1]+b[1])/2-dx*bend;
+      const q=t=>{const u=1-t;return[u*u*a[0]+2*u*t*cx+t*t*b[0],u*u*a[1]+2*u*t*cy+t*t*b[1]];};
+      if(k>0){const n=Math.max(2,Math.ceil(26*k));g.beginPath();g.moveTo(a[0],a[1]);for(let i=1;i<=n;i++){const p=q(k*i/n);g.lineTo(p[0],p[1]);}g.stroke();}
+      const e=q(k),f=q(Math.max(0,k-.02)),h=q(Math.min(1,k+.02));return{x:e[0],y:e[1],a:Math.atan2(h[1]-f[1],h[0]-f[0])};}
+    /* 文字：1字ずつ下からせり上がる。xが基準、alignは left/right/center。幅に収まるように縮める */
+    function mgText(g,s,x,y,size,o){o=o||{};const w=o.weight||800,t=o.t==null?9:o.t,step=o.step==null?.035:o.step,out=o.out||0;
+      const font=z=>`${w} ${z}px "M PLUS Rounded 1c","Yu Gothic",sans-serif`;
+      g.save();g.font=font(size);g.textBaseline='alphabetic';g.textAlign='left';
+      const sp=(o.sp||0),full=z=>[...s].reduce((a,c)=>a+g.measureText(c).width+z*sp,0)-z*sp;
+      let tw=full(size);if(o.max&&tw>o.max){size=size*o.max/tw;g.font=font(size);tw=full(size);}
+      let cx=o.align==='right'?x-tw:o.align==='center'?x-tw/2:x;
+      g.beginPath();g.rect(cx-size*.3,y-size*1.02,tw+size*.6,size*1.3);g.clip();g.fillStyle=o.c||MG_C.white;
+      [...s].forEach((ch,i)=>{const e=mgOut(mgSeg(t-i*step,0,.5)),l=mgIn(mgSeg(out,i*.02,.3+i*.02));
+        if(e>0&&l<1)g.fillText(ch,cx,y+(1-e)*size*1.3-l*size*1.35);cx+=g.measureText(ch).width+size*sp;});
+      g.restore();return tw;}
+    /* 斜めの帯で画面を覆う／どかす（k:0→1） */
+    function mgWipe(g,W,H,k,c){if(k<=0)return;const s=H*.35,x=(W+s*2)*k-s;g.fillStyle=c;g.beginPath();g.moveTo(-s,0);g.lineTo(x+s*.5,0);g.lineTo(x-s*.5,H);g.lineTo(-s,H);g.fill();}
+    function mgHole(g,W,H,x,y,k){if(k<=0)return;const R=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))*1.05;
+      g.save();g.globalCompositeOperation='destination-out';g.beginPath();g.arc(x,y,R*k,0,7);g.fill();g.restore();}
+    /* 覆いを抜くときの輪：金→白→穴 と少しずつ遅れて広がる */
+    function mgIris(g,W,H,x,y,t,a,rim){const R=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))*1.05;
+      rim.forEach((c,i)=>{const k=mgIO(mgSeg(t,a+i*.09,a+.62+i*.09));if(k>0){g.fillStyle=c;g.beginPath();g.arc(x,y,R*k,0,7);g.fill();}});
+      mgHole(g,W,H,x,y,mgIO(mgSeg(t,a+rim.length*.09,a+.62+rim.length*.09)));}
+    function mgFit(W,H){return Math.min(W*.9/21.5,H*.86/21.5);}   /* 1度あたりの画素。石垣から稚内までが収まる */
+    function mgDots(g,P,s,t,step,c){mgAir().forEach((a,i)=>{const k=mgSeg(t,i*step,i*step+.4);if(k<=0)return;const p=P(a.p),r=Math.max(1.7,s*.085)*mgBack(k);
+      if(k<1){g.globalAlpha=(1-k)*.7;g.strokeStyle=MG_C.sky;g.lineWidth=1.5;g.beginPath();g.arc(p[0],p[1],r+k*s*.55,0,7);g.stroke();g.globalAlpha=1;}
+      g.fillStyle=c;g.beginPath();g.arc(p[0],p[1],r,0,7);g.fill();});}
+    function mgFrame(kind,d,t,g,W,H){
+      const U=Math.min(W,H),wide=W>H,m=Math.max(22,W*.065);
+      g.clearRect(0,0,W,H);g.lineCap='round';g.lineJoin='round';
+      if(kind==='open'){
+        g.fillStyle=MG_C.ink;g.fillRect(0,0,W,H);
+        const A=mgXY('石垣'),B=mgXY('女満別'),go=mgIO(mgSeg(t,2.25,3.95)),z=1+.16*mgIO(mgSeg(t,2.1,4.3))+.03*mgSeg(t,0,2.1);
+        const s=mgFit(W,H)*z*.86,P=p=>[W/2+(p[0]-.1)*s,H/2+(p[1]+.6)*s];
+        /* 大手の空。線が1本引かれるあいだは奥へ引く */
+        const dim=.62-.4*mgSeg(t,2.1,2.7);g.strokeStyle=MG_C.sky;
+        mgPairs().forEach((r,i)=>{const k=mgOut(mgSeg(t,.85+i*.011,1.55+i*.011));if(k<=0)return;
+          g.globalAlpha=dim;g.lineWidth=Math.min(3.4,.7+r.f*.055)*Math.max(.7,s/34);mgArc(g,P(mgXY(r.k[0])),P(mgXY(r.k[1])),k,.12);});
+        g.globalAlpha=1;mgDots(g,P,s,t-.1,.0095,MG_C.white);
+        const ts=wide?Math.min(U*.085,W*.052):W*.088;
+        mgText(g,'飛ばない空を見つけ、',m,wide?H*.2:H*.17,ts,{t:t-.95,out:Math.max(0,t-3.75),max:W-m*2});
+        mgText(g,'そこに線を引け。',W-m,wide?H*.86:H*.86,ts,{t:t-2.35,out:Math.max(0,t-3.8),align:'right',c:MG_C.gold,max:W-m*2});
+        if(go>0){g.strokeStyle=MG_C.gold;g.lineWidth=Math.max(3.5,s*.13);const e=mgArc(g,P(A),P(B),go,.1);
+          [A,B].forEach((q,i)=>{const k=mgSeg(t,i?3.85:2.2,i?4.25:2.6);if(k>0){const p=P(q);g.fillStyle=MG_C.gold;g.beginPath();g.arc(p[0],p[1],s*.2*mgBack(k),0,7);g.fill();}});
+          mgPlane(g,e.x,e.y,e.a,Math.max(1.1,s*.038)*mgBack(mgSeg(t,2.2,2.6)),MG_C.white);
+          mgIris(g,W,H,e.x,e.y,t,4.1,[MG_C.gold,MG_C.white]);}
+      }else if(kind==='base'){
+        [MG_C.gold,MG_C.blue,MG_C.ink].forEach((c,i)=>mgWipe(g,W,H,mgOut(mgSeg(t,i*.08,.5+i*.08)),c));
+        const v=mgSeg(t,.4,.7);if(v<=0)return;
+        const o=mgXY(d.base)||[0,0],k=mgIO(mgSeg(t,.45,1.5)),s0=mgFit(W,H),s=s0*(1+k*2.1),c=[.1*(1-k)+o[0]*k,-.6*(1-k)+o[1]*k];
+        const fx=W/2+(d.x-W/2)*k,fy=H/2+(d.y-H/2)*k,P=p=>[fx+(p[0]-c[0])*s,fy+(p[1]-c[1])*s],O=P(o);
+        g.globalAlpha=v;g.fillStyle=MG_C.white;mgAir().forEach(a=>{const p=P(a.p);if(p[0]<-9||p[0]>W+9||p[1]<-9||p[1]>H+9)return;g.globalAlpha=v*.75;g.beginPath();g.arc(p[0],p[1],Math.max(2,s*.045),0,7);g.fill();});
+        g.globalAlpha=1;
+        const near=mgAir().filter(a=>a.n!==d.base).map(a=>({p:a.p,q:Math.hypot(a.p[0]-o[0],a.p[1]-o[1])})).sort((a,b)=>a.q-b.q).slice(3,19);
+        g.strokeStyle=MG_C.sky;g.lineWidth=2;near.forEach((a,i)=>{const e=mgOut(mgSeg(t,1.2+i*.03,1.9+i*.03));if(e<=0)return;g.setLineDash([2,9]);g.lineDashOffset=-t*14;mgArc(g,O,P(a.p),e,.12);});g.setLineDash([]);
+        for(let i=0;i<3;i++){const q=mgSeg(t,1.15+i*.22,2+i*.22);if(q>0&&q<1){g.globalAlpha=1-q;g.strokeStyle=MG_C.gold;g.lineWidth=5*(1-q)+1;g.beginPath();g.arc(O[0],O[1],U*.05+mgOut(q)*U*.3,0,7);g.stroke();}}
+        g.globalAlpha=1;const b=mgSeg(t,1.0,1.4);if(b>0){g.fillStyle=MG_C.gold;g.beginPath();g.arc(O[0],O[1],U*.03*mgBack(b),0,7);g.fill();}
+        /* 文字は本社の点を避けて、上か下の広いほうへ */
+        const big=wide?U*.19:W*.22,sm=Math.max(16,big*.24),low=d.y<H*.52,y=low?H-Math.max(m,H*.09)-(wide?0:sm*1.2):Math.max(m,H*.09)+big+sm*1.7,out=Math.max(0,t-2.3);
+        mgText(g,d.air,m,y-big*1.12,sm,{t:t-.75,step:.02,c:MG_C.sky,out,weight:700,max:W-m*2});
+        const w=mgText(g,d.base,m,y,big,{t:t-.85,step:.07,out,max:W-m*2-(wide?sm*6:0)});
+        mgText(g,'本社、開業。',wide?m+w+sm:m,wide?y:y+sm*1.95,sm*(wide?1.15:1),{t:t-1.15,c:MG_C.gold,out});
+        mgIris(g,W,H,O[0],O[1],t,2.3,[MG_C.gold]);
+      }else if(kind==='chap'){
+        const a=mgSeg(t,1.85,2.5);
+        [MG_C.gold,MG_C.blue,MG_C.ink].forEach((c,i)=>mgWipe(g,W,H,mgOut(mgSeg(t,i*.08,.5+i*.08)),c));
+        const big=Math.min(wide?U*.17:W*.17,W*.17),sm=Math.max(17,big*.34),y=H*.5,out=Math.max(0,t-1.7);
+        const k=mgIO(mgSeg(t,.45,1.45)),x=-40+(W+90)*k;
+        if(k>0){g.strokeStyle=MG_C.gold;g.lineWidth=Math.max(3,big*.045);g.beginPath();g.moveTo(-10,y+big*.42);g.lineTo(x,y+big*.42);g.stroke();mgPlane(g,x,y+big*.42,0,big*.03,MG_C.white);}
+        mgText(g,d.no,m,y-big*1.12,sm,{t:t-.4,c:MG_C.sky,out,weight:700,max:W-m*2});
+        mgText(g,d.name,m,y,big,{t:t-.5,step:.05,out,max:W-m*2});
+        mgText(g,d.sub,m,y+big*.42+sm*1.75,sm,{t:t-.95,c:MG_C.gold,out,max:W-m*2});
+        /* 帯のまま右へ抜けて、下の札を見せる */
+        if(a>0){g.save();g.globalCompositeOperation='destination-out';mgWipe(g,W,H,mgIO(a),'#000');g.restore();
+          const s=H*.35,e=mgIO(a),xx=(W+s*2)*e-s;g.fillStyle=MG_C.gold;const b=U*.05*(1-e);g.beginPath();g.moveTo(xx+s*.5,0);g.lineTo(xx+s*.5+b,0);g.lineTo(xx-s*.5+b,H);g.lineTo(xx-s*.5,H);g.fill();}
+      }else if(kind==='top'){
+        [MG_C.gold,MG_C.blue,MG_C.deep].forEach((c,i)=>mgWipe(g,W,H,mgOut(mgSeg(t,i*.08,.5+i*.08)),c));
+        const v=mgSeg(t,.35,.7);if(v<=0)return;
+        const s=mgFit(W,H)*(1+.05*mgSeg(t,0,8)),P=p=>[W/2+(p[0]-.1)*s,H/2+(p[1]+.6)*s],hit=4.55,won=mgSeg(t,hit,hit+.35),L=d.legs,n=Math.max(1,L.length);
+        g.globalAlpha=1-.55*won;mgDots(g,P,s,t-.4,.004,MG_C.white);
+        g.strokeStyle=MG_C.gold;g.lineWidth=Math.max(1.2,Math.min(3,s*.09*Math.sqrt(40/Math.max(40,n))));const al=(.9-.55*won)*Math.max(.45,Math.min(1,60/n+.4));
+        /* 引いた順。だんだん速く */
+        L.forEach((r,i)=>{const a=.8+3.1*Math.pow(i/n,.62),k=mgOut(mgSeg(t,a,a+.55));if(k<=0)return;g.globalAlpha=al;const e=mgArc(g,P(r[0]),P(r[1]),k,.12);
+          if(k<.97){g.globalAlpha=1;mgPlane(g,e.x,e.y,e.a,Math.max(.5,s*.016),MG_C.white);}});
+        g.globalAlpha=1;
+        const c=mgIO(mgSeg(t,.8,4.3)),ns=wide?U*.13:W*.17,ls=Math.max(16,ns*.26),o1=Math.max(0,t-hit+.15);
+        mgText(g,Math.max(1,Math.round(d.years*c))+'年目',m,wide?H*.22:H*.16,ns,{t:t-.6,step:0,out:o1});
+        mgText(g,'路線 '+Math.round(d.routes*c)+'本　機体 '+Math.round(d.planes*c)+'機',m,(wide?H*.22:H*.16)+ls*1.7,ls,{t:t-.75,step:0,c:MG_C.sky,out:o1,weight:700,max:W-m*2});
+        if(t>hit-.05){
+          for(let i=0;i<2;i++){const q=mgSeg(t,hit+i*.14,hit+1+i*.14);if(q>0&&q<1){g.globalAlpha=1-q;g.strokeStyle=i?MG_C.white:MG_C.gold;g.lineWidth=U*.05*(1-q);g.beginPath();g.arc(W/2,H/2,mgOut(q)*Math.hypot(W,H)*.55,0,7);g.stroke();}}
+          g.globalAlpha=1;
+          /* 日本じゅうへ飛び立つ */
+          for(let i=0;i<14;i++){const q=mgOut(mgSeg(t,hit+.05,hit+2.6)),A=i/14*Math.PI*2+.2,r=q*Math.hypot(W,H)*.62;if(q>0)mgPlane(g,W/2+Math.cos(A)*r,H/2+Math.sin(A)*r,A,U*.0016+.35,i%2?MG_C.gold:MG_C.white);}
+          const big=Math.min(U*.34,W*.27),out=Math.max(0,t-7);
+          ['日','本','一'].forEach((ch,i)=>{const q=mgSeg(t,hit+i*.13,hit+.42+i*.13);if(q<=0)return;const z=1+(1-mgOut(q))*1.5,l=mgIn(mgSeg(out,i*.03,.35+i*.03));
+            g.save();g.globalAlpha=Math.min(1,q*3)*(1-l);g.translate(W/2+(i-1)*big*1.06,H/2+big*.02-l*big*.4);g.scale(z,z);g.font=`800 ${big}px "M PLUS Rounded 1c","Yu Gothic",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=MG_C.gold;g.fillText(ch,0,0);g.restore();});
+          mgText(g,d.air,W/2,H/2+big*.5+ls*2,ls*1.5,{t:t-hit-.6,align:'center',out,max:W-m*2});
+          mgText(g,d.years+'年目、飛ばない空に線を引いて。',W/2,H/2+big*.5+ls*3.9,ls,{t:t-hit-.85,step:.02,align:'center',c:MG_C.sky,out,weight:700,max:W-m*2});}
+        mgIris(g,W,H,W/2,H/2,t,7.1,[MG_C.gold,MG_C.white]);
+      }
+    }
+    function mgStop(){if(!mgNow)return;const n=mgNow;mgNow=null;cancelAnimationFrame(n.raf);clearTimeout(n.timer);document.removeEventListener('keydown',n.key,true);n.el.remove();if(n.end)n.end();}
+    /* 字の書体は使う字のぶんだけ後から届く。先に頼んでおかないと、その字だけ別の書体で描かれる */
+    function mgFonts(s){try{document.fonts.load('800 40px "M PLUS Rounded 1c"',s);document.fonts.load('700 40px "M PLUS Rounded 1c"',s);}catch(e){}}
+    function mgPlay(kind,d,end){
+      if(!mgOn()||document.hidden)return false;
+      mgStop();mgFonts(Object.values(d).filter(v=>typeof v==='string').join('')+'日本一年目飛ばない空に線を引いて見つけ、そこ引け。本社開業章クリア路機体0123456789');
+      const el=document.createElement('div');el.className='mg';el.id='mgLayer';el.setAttribute('aria-hidden','true');
+      if(kind==='open')el.style.background=MG_C.ink;   /* 最初のコマまでタイトルがちらつかないように */
+      const cv=document.createElement('canvas'),g=cv.getContext('2d');el.appendChild(cv);
+      const tip=document.createElement('span');tip.textContent='タップでとばす';el.appendChild(tip);document.body.appendChild(el);
+      const T=MG_SEC[kind];let W=0,H=0,t=0,last=0;
+      /* 重い瞬間（決算の直後など）でも動きを飛ばさないよう、1コマで進む時間に上限をつける */
+      const step=now=>{if(mgNow!==me)return;if(last)t+=Math.min(.05,(now-last)/1000);last=now;me.t=t;
+        const w=window.innerWidth,h=window.innerHeight;if(w!==W||h!==H){W=w;H=h;const r=Math.min(2,window.devicePixelRatio||1);cv.width=W*r;cv.height=H*r;g.setTransform(r,0,0,r,0,0);}
+        if(t>=T)return mgStop();
+        try{mgFrame(kind,d,t,g,W,H);}catch(e){return mgStop();}
+        el.style.background='none';tip.style.opacity=t>.6&&t<T-1.1?1:0;
+        me.raf=requestAnimationFrame(step);};
+      const me=mgNow={el,end,kind,key:e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();e.stopPropagation();mgStop();},raf:0,timer:0};
+      el.addEventListener('click',mgStop);document.addEventListener('keydown',me.key,true);
+      me.timer=setTimeout(()=>{if(mgNow===me)mgStop();},(T*2+2)*1000);   /* 裏のタブで止まっても、覆いを残さない */
+      me.raf=requestAnimationFrame(step);return true;}
+    function mgOpening(){const ts=byId('titleScreen');
+      if(mgOn())mgFonts(Object.keys(airports).join('')+'日本一');
+      if(!mgPlay('open',{},()=>{}))return;
+      /* 輪が開くのに合わせて、タイトルの文字とボタンが順に入る */
+      ts.classList.remove('mg-in');ts.classList.add('mg-wait');const end=()=>{ts.classList.remove('mg-wait');ts.classList.add('mg-in');setTimeout(()=>ts.classList.remove('mg-in'),1600);};
+      const me=mgNow;let done=false;const once=()=>{if(!done){done=true;end();}};
+      me.end=once;(function w(){if(mgNow!==me)return once();if(done)return;setTimeout(w,40);if(me.t>=4.35)once();})();}
+    function mgBaseOpen(){const r=byId('mainMap').getBoundingClientRect(),W=window.innerWidth,H=window.innerHeight,on=r.width&&r.bottom>60&&r.top<H-60;
+      const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+      mgPlay('base',{base:state.base,air:airlineName(),x:on?cl(r.left+r.width/2,W*.2,W*.8):W/2,y:on?cl(r.top+r.height/2,H*.25,H*.7):H/2});}
+    function mgTopData(){const legs=[];state.routes.forEach(r=>{const p=routePath(r).map(mgXY);for(let i=1;i<p.length&&legs.length<320;i++)if(p[i-1]&&p[i])legs.push([p[i-1],p[i]]);});
+      return{legs,years:calendarOf(state.week).year,routes:flyingRouteCount(),planes:state.planes.length,air:airlineName()};}
+    function mgChapter(ch,top){if(top)return mgPlay('top',mgTopData());
+      const p=ch.n.split('　');mgPlay('chap',{no:p.length>1?p[0]:ch.extra?'やりこみ':'章',name:p.length>1?p.slice(1).join(' '):ch.n,sub:ch.extra?'やりこみ達成':'章クリア'});}
     function showChapterClear(ch){
       const last=state.won&&!ch.extra,extra=!!ch.extra,nx=EXTRA_GOALS[state.extra||0];
       const nextHtml=g=>g?`<p class="cc-next"><b>次は ${g.n}</b><br>${g.g}</p>`:`<p class="cc-win">すべてのやりこみを達成しました。おつかれさまでした！</p>`;
@@ -7371,6 +7551,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         <div class="event-btns"><button data-opt="ok">つづける</button></div></div>`;
       document.body.appendChild(wrap);
       sfx.launch();radio(last||(extra&&!nx)?'win':'chapter',{name:ch.n,next:last?'':extra?(nx?nx.n:''):chapters[state.chapter].n});
+      mgChapter(ch,last);   /* 札は下に出来ている。上に映像を重ね、終わると札が見える */
       wrap.querySelector('button').addEventListener('click',()=>{sfx.pop();wrap.remove();
         if(state.pendingQuarter)showQuarterReport();else render();});
     }
@@ -11772,6 +11953,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       return `<div class="field"><label>効果音</label><div class="seg">`
         +[{v:'on',label:'🔊 オン'},{v:'off',label:'🔇 オフ'}].map(o=>`<button type="button" class="seg-btn${(sfx.muted?'off':'on')===o.v?' on':''}" data-ts-sfx="${o.v}">${o.label}</button>`).join('')
         +`</div></div>`
+        +`<div class="field"><label>映像（起動時・開業・章クリア・日本一）</label><div class="seg">`
+        +[{v:'on',label:'🎬 あり'},{v:'off',label:'なし'}].map(o=>`<button type="button" class="seg-btn${(mgOn()?'on':'off')===o.v?' on':''}" data-ts-mg="${o.v}">${o.label}</button>`).join('')
+        +`</div></div>`
         +`<div class="field"><label>金額の表示</label><div class="seg">`
         +Object.keys(moneyFormats).map(k=>`<button type="button" class="seg-btn${(state.moneyFmt||'sen')===k?' on':''}" data-ts-money="${k}">${moneyFormats[k]}<small>${(function(){const f=state.moneyFmt;state.moneyFmt=k;const s=yen(123456789);state.moneyFmt=f;return s;})()}</small></button>`).join('')
         +`</div></div>`
@@ -11899,6 +12083,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         const wantMuted=b.dataset.tsSfx==='off';
         if(sfx.muted!==wantMuted)sfx.toggle();
         sfx.tap();renderTitleConfig();}));
+      box.querySelectorAll('[data-ts-mg]').forEach(b=>b.addEventListener('click',()=>{mgSet(b.dataset.tsMg==='on');sfx.tap();renderTitleConfig();}));
       box.querySelectorAll('[data-ts-money]').forEach(b=>b.addEventListener('click',()=>{
         state.moneyFmt=b.dataset.tsMoney;sfx.tap();renderTitleConfig();refreshTitle();}));
       {const pb=byId('tsPedia');if(pb)pb.addEventListener('click',()=>{sfx.tap();openPedia();});}
@@ -12087,6 +12272,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }));
     showTitle();
     render();
+    mgOpening();
   </script>
 </body>
 </html>
