@@ -269,7 +269,7 @@ const SCAN = () => {
       mk('対馬', 2, [1, 4]); mk('福江', 2, [2, 5]); tutFillRest();
       state.panelView = 'routes'; state.draftOpen = true;
       state.draft = { stops: ['屋久島'], park: state.base, frequency: 7, fare: '普通', timeBand: 14,
-                      season: 'all', days: [0,1,2,3,4,5,6], trips: 1, planeId: pl.id, pick: null };
+                      season: 'all', days: [0,1,2,3,4,5,6], trips: 1, planeId: pl.id, pick: null, step: 2 };
       render();
       const cells = [...document.querySelectorAll('.slot-seg .seg-btn')];
       return { n: cells.length,
@@ -1467,12 +1467,23 @@ const SCAN = () => {
         ['pl', 'cost', 'deep', 'plane', 'time', 'fare'].forEach(t => { openListWin({ k: 'route', id: lbUi.ids.route[1], tab: t }); body(t); });
         openListWin({ k: 'time' }); body('時刻表'); openListWin({ k: 'fare', tab: 'set' }); body('一括'); openListWin({ k: 'fare', tab: 'trade' }); body('どれが得か');
         openListWin({ k: 'plane', id: state.planes[0].id }); body('機体'); closeListWin();
+        /* つくる欄：3枚の札と、機体えらびの窓 */
+        state.panelView = 'routes'; render(); byId('makeRouteTop').click();
+        const mk = k => { if (de.scrollHeight > innerHeight || big(byId('panel')) || big(document.querySelector('.dm-main'))) out.over.push('つくる' + k); };
+        mk('1'); document.querySelector('.dp-card').click(); mk('1b'); byId('draftNext').click(); mk('2');
+        if (document.querySelectorAll('.dm-main .slot-seg .seg-btn').length !== 16) out.miss.push('時刻のマス');
+        byId('draftNext').click(); mk('3'); document.querySelector('.plane-slot').click();
+        if (big(document.querySelector('#planeModal .pw-body')) || [...document.querySelectorAll('.pw-card')].some(big)) out.over.push('機体えらび');
+        document.querySelector('.pw-use:not([disabled])').click(); mk('3b');
+        if (byId('commitRoute').disabled) out.miss.push('就航ボタン');
+        const n0 = state.routes.length; byId('commitRoute').click(); if (state.routes.length !== n0 + 1) out.miss.push('就航');
+        deleteRoute(state.routes[n0].id);
         return out;
       });
       r.over.forEach(x => over.push(w + ':' + x)); r.miss.forEach(x => miss.push(w + ':' + x)); if (r.nav.length) nav[w] = r.nav;
     }
-    check('1画面　機材・航路と明細の窓が、PCでもスマホでも縦にも横にもはみ出さない', !over.length, [...new Set(over)].slice(0, 6).join(' / '));
-    check('1画面　ページをめくると、全部の路線と機体が1回ずつ出る', !miss.length, miss.join(' / '));
+    check('1画面　機材・航路・つくる欄・明細の窓が、PCでもスマホでも縦にも横にもはみ出さない', !over.length, [...new Set(over)].slice(0, 6).join(' / '));
+    check('1画面　ページをめくると、全部の路線と機体が1回ずつ出る・つくる欄から就航できる', !miss.length, miss.join(' / '));
     check('1画面　スマホでタブを替えても、タブの帯の場所が動かない', Object.values(nav).every(a => new Set(a).size === 1), JSON.stringify(nav));
     const op = await page.evaluate(() => {
       state.routes = state.routes.slice(0, 3); state.routes.forEach((r, i) => { r.timeBand = DEP_SLOTS[2 + i * 2].k; });   /* 枠を詰めこまない、普通の会社で */
