@@ -1426,6 +1426,73 @@ const SCAN = () => {
     await page.close();
   }
 
+  /* ───── 1画面に収める（2026-12-22）：機材と航路は縦に伸ばさず、ページでめくる ───── */
+  {
+    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } });
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+    await page.goto(url, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(700);
+    await page.evaluate(() => {
+      hideTitle(); window.showEventCard = () => {}; resetGame(); state.selectedBase = '福岡'; startGame(); state.cash = 1e12; state.tutorial.done = true; seatCap = () => 1e6;
+      const dests = Object.keys(airports).filter(d => d !== '福岡' && distanceKm('福岡', d) < 2000 && parseRunway(d) >= 1500).slice(0, 40);
+      dests.forEach((d, i) => { leasePlaneById('A320'); const pl = state.planes[state.planes.length - 1];
+        state.routes.push({ id: 'fit' + i, from: '福岡', stops: [d], park: '福岡', frequency: 7, fare: '普通', timeBand: DEP_SLOTS[2].k,
+          days: [0, 1, 2, 3, 4, 5, 6], trips: 1, season: 'all', matWeeks: 16, aircraftId: pl.id }); });
+      state.fleetSetup = null; settleWeek(); state.suggestions = buildSuggestions();
+      document.querySelectorAll('.event-modal').forEach(e => e.remove()); render();
+    });
+    const over = [], miss = [], nav = {};
+    for (const [w, h] of [[1280, 800], [1366, 650], [390, 844], [375, 667]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+      const r = await page.evaluate(() => {
+        const out = { over: [], miss: [], nav: [] };
+        const de = document.documentElement, big = e => e.scrollHeight - e.clientHeight > 1 || e.scrollWidth - e.clientWidth > 1;
+        ['airport', 'fleet', 'routes'].forEach(v => { state.panelView = v; render(); pinNav();
+          if (innerWidth <= 900) out.nav.push(Math.round(document.querySelector('.map-actions').getBoundingClientRect().top));
+          if (v === 'airport') return;
+          if (de.scrollHeight > innerHeight || big(byId('panel'))) out.over.push(v);
+          /* 全ページをめくって、1件も欠けず重ならないか。行が箱からはみ出していないか */
+          const key = v === 'fleet' ? 'fleet' : 'routes', at = v === 'fleet' ? 'lbplane' : 'lbroute', got = [];
+          lbUi.page[key] = 0; fillPage(key);
+          for (let i = 0; i < 99; i++) {
+            const box = document.querySelector('#panel .pg-box'), b = box.getBoundingClientRect();
+            box.querySelectorAll('.lb-row').forEach(e => { got.push(e.dataset[at]); if (e.getBoundingClientRect().bottom > b.bottom + 1) out.over.push(v + 'の行'); });
+            const nx = document.querySelector('#panel [data-pgd="1"]'); if (!nx || nx.disabled) break; nx.click();
+          }
+          const want = v === 'fleet' ? state.planes.length : state.routes.length;
+          if (got.length !== want || new Set(got).size !== want) out.miss.push(v + got.length + '/' + want);
+        });
+        const body = k => { const e = document.querySelector('#listWin .lw-body'); if (!e || big(e)) out.over.push('窓' + k); };
+        ['pl', 'cost', 'deep', 'plane', 'time', 'fare'].forEach(t => { openListWin({ k: 'route', id: lbUi.ids.route[1], tab: t }); body(t); });
+        openListWin({ k: 'time' }); body('時刻表'); openListWin({ k: 'fare', tab: 'set' }); body('一括'); openListWin({ k: 'fare', tab: 'trade' }); body('どれが得か');
+        openListWin({ k: 'plane', id: state.planes[0].id }); body('機体'); closeListWin();
+        return out;
+      });
+      r.over.forEach(x => over.push(w + ':' + x)); r.miss.forEach(x => miss.push(w + ':' + x)); if (r.nav.length) nav[w] = r.nav;
+    }
+    check('1画面　機材・航路と明細の窓が、PCでもスマホでも縦にも横にもはみ出さない', !over.length, [...new Set(over)].slice(0, 6).join(' / '));
+    check('1画面　ページをめくると、全部の路線と機体が1回ずつ出る', !miss.length, miss.join(' / '));
+    check('1画面　スマホでタブを替えても、タブの帯の場所が動かない', Object.values(nav).every(a => new Set(a).size === 1), JSON.stringify(nav));
+    const op = await page.evaluate(() => {
+      state.routes = state.routes.slice(0, 3); state.routes.forEach((r, i) => { r.timeBand = DEP_SLOTS[2 + i * 2].k; });   /* 枠を詰めこまない、普通の会社で */
+      state.panelView = 'routes'; render();
+      const q = s => document.querySelector('#listWin ' + s), r = state.routes[0], o = {};
+      const f = byId('lbRouteFilter'); f.value = 'loss'; f.dispatchEvent(new Event('change'));
+      o.filter = lbUi.ids.route.length === routeRows().filter(x => x.wk && !x.rest && x.wk.net < 0).length; lbUi.rf = 'all'; render();
+      document.querySelector('#panel .lb-row').click(); o.open = !!q('.lw-body');
+      openListWin({ k: 'route', id: r.id, tab: 'fare' }); const f0 = fareOf(r); q('[data-redit="fare"][data-v="1000"]').click(); o.fare = fareOf(r) === f0 + 1000;
+      q('[data-lwtab="plane"]').click(); const p0 = r.aircraftId; q('.pick-plane:not(.on):not([disabled])').click(); o.plane = !!r.aircraftId && r.aircraftId !== p0;
+      q('.rp-off').click(); o.off = !r.aircraftId && !!q('.lw-body');
+      const n = state.routes.length; q('.rt-del').click(); o.ask = state.routes.length === n; q('.rt-del').click(); o.del = state.routes.length === n - 1 && !byId('listWin');
+      state.panelView = 'fleet'; render(); document.querySelector('#panel .lb-row').click(); q('.fl-setup').click(); o.setup = !!byId('fleetModal'); closeFleetSetup(true); closeListWin();
+      return o;
+    });
+    check('1画面　窓の中の操作（運賃・機材の載せ替え・外す・撤退の2度押し・機体の設定）が効く', Object.values(op).every(Boolean), JSON.stringify(op));
+    check('1画面　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
+    await page.close();
+  }
+
   await browser.close();
   srv.close();
 

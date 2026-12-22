@@ -646,7 +646,15 @@
        航路タブの中だと、路線を組んでいる最中ずっと視界に入って邪魔になる。
        ここなら画面のどこを見ていても同じ場所にあり、押し間違えもしない。 */
     .top-week{width:auto;margin:0 0 0 18px;padding:9px 16px;font-size:14px;white-space:nowrap;flex:0 0 auto}
-    @media(max-width:760px){.top-week{margin:8px 0 0;width:100%}}
+    /* 2026-12-22：スマホでは社名と同じ段に置く（1画面に収めるため、1段ぶん詰める） */
+    @media(max-width:760px){
+      header.top{flex-direction:row!important;flex-wrap:wrap;align-items:center!important;gap:6px 10px!important}
+      header.top>div:first-child{flex:1 1 0;min-width:0}
+      header.top .logo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+      .top-week{margin:0;padding:8px 9px;flex:0 0 auto}
+      header.top>.stats{flex:1 0 100%}
+      #netStat strong,#brand{display:inline-block;margin-left:4px}
+    }
     .layout>#mainMap{min-width:0}
     #wide:empty{display:none}
     #wide>h2{font-size:18px;margin:0 0 4px;color:#17384a}
@@ -672,6 +680,90 @@
          ページ全体が20pxはみ出し、地図まで横に広がっていた。
          縮んでよいことを明示する（#wide には最初から入っている）。 */
       .layout>#panel,.layout>#mainMap{min-width:0}
+    }
+    /* ===== 1画面に収める（2026-12-22）=====
+       機材と航路は、一覧を縦に伸ばさずページでめくる。
+       PC＝地図の右の欄に一覧。スマホ＝地図をしまって、その場所に一覧。
+       1ページの行数は、空いている高さから計算する（fillPage）。 */
+    @media(min-width:901px){.map{height:clamp(440px,calc(100vh - 142px),650px)}}
+    .layout.fit>#panel{display:flex;flex-direction:column;overflow:hidden;max-height:none;padding:14px;min-height:0}
+    .layout.fit>#wide{display:none}
+    .layout.fold>#mainMap{position:fixed!important;left:-200vw;top:0;width:calc(100vw - 34px);z-index:auto}
+    .lb-head{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+    .lb-head h2{margin:0;font-size:17px;color:#17384a}
+    .lb-head small{font-size:14px;color:#496572}
+    .lb-head b{margin-left:auto;font-size:14px}
+    .lb-head b.pos,.lb-row .pos{color:#1e7c37}.lb-head b.neg,.lb-row .neg{color:#c0392b}
+    .lb-act{display:flex;gap:6px;margin:0 0 8px}
+    .lb-act .btn{flex:1 1 auto;width:auto;margin:0!important;padding:10px 8px;font-size:14px;min-height:44px}
+    .lb-act .mini-btn{flex:0 0 auto;margin:0;padding:6px 10px;min-height:44px;font-size:14px}
+    .lb-pick{display:flex;gap:6px;margin:0 0 8px}
+    .lb-pick select,.pg-bar select{flex:1 1 0;min-width:0;min-height:44px;padding:4px 8px;border:2px solid #cfe6f2;border-radius:12px;
+      background:#fff;color:#17384a;font-family:inherit;font-size:14px}
+    .lb-sug{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0 0 8px;padding:4px 10px;border:2px solid #f0d79a;
+      border-radius:12px;background:#fffaf0;color:#5f4a12;font-family:inherit;font-size:14px;text-align:left;cursor:pointer}
+    .lb-sug span{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pg{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+    .pg-box{flex:1 1 auto;min-height:0;overflow:hidden;touch-action:pan-y}
+    .pg-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin-top:6px;min-height:44px}
+    .pg-bar button{flex:0 0 72px;min-height:44px;border:2px solid #cfe6f2;border-radius:12px;background:#eef8fd;color:#1f6a8e;
+      font-family:inherit;font-size:16px;cursor:pointer}
+    .pg-bar button:disabled{opacity:.35;cursor:default}
+    .pg-bar select{text-align:center;text-align-last:center}
+    .pg-empty{padding:22px 10px;text-align:center;color:#496572;font-size:14px;line-height:1.7}
+    .lb-row{display:flex;align-items:center;gap:8px;width:100%;height:48px;margin:0 0 5px;padding:2px 10px;box-sizing:border-box;
+      border:1.5px solid #dcecf5;border-radius:12px;background:#fff;color:#17384a;font-family:inherit;text-align:left;cursor:pointer}
+    .lb-row:hover{border-color:#9fcbe2;background:#f6fbfe}
+    .lb-row.idle{border-style:dashed;background:#fcfdfe}
+    .lb-ic{flex:0 0 22px;text-align:center;font-size:17px}
+    .lb-main{flex:1 1 auto;min-width:0}
+    .lb-main b,.lb-main small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;font-size:14px}
+    .lb-main b{font-weight:500}.lb-main small{color:#496572}
+    .lb-num{flex:0 0 auto;text-align:right}
+    .lb-num b,.lb-num small{display:block;line-height:1.35;font-size:14px}
+    .lb-num small{color:#547482}
+    @media(max-width:360px){.lb-row{padding:2px 7px;gap:5px}.lb-ic{flex-basis:19px}.layout.fold>#panel{padding:12px 10px}}
+    /* 1件の明細・時刻表・一括設定の窓。大きさは固定（中身で伸び縮みさせない） */
+    .lw-win{width:min(760px,95vw);height:min(690px,calc(100vh - 28px));height:min(690px,calc(100dvh - 28px));max-height:none}
+    .lw-win.wide{width:min(980px,96vw)}
+    .shop-modal.lw{padding:14px 8px}
+    .lw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px;background:#eef7fb;border-bottom:2px solid #d8e9f2}
+    .lw-head .lw-ttl{flex:1 1 auto;min-width:0}
+    .lw-ttl b,.lw-ttl small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .lw-ttl b{font-size:16px;color:#17384a}.lw-ttl small{font-size:14px;color:#496572}
+    .lw-head button{flex:0 0 auto;min-width:44px;min-height:44px;border:2px solid #cfe6f2;border-radius:12px;background:#fff;color:#1f6a8e;
+      font-family:inherit;font-size:14px;cursor:pointer}
+    .lw-tabs{flex:0 0 auto;display:flex;gap:4px;padding:8px 12px 0}
+    .lw-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:2px;border:2px solid #cfe6f2;border-radius:12px;background:#eef8fd;color:#1f6a8e;
+      font-family:inherit;font-size:14px;cursor:pointer}
+    .lw-tabs button.on{background:#1f9ddb;border-color:#1f86bd;color:#fff}
+    .lw-body{flex:1 1 auto;min-height:0;overflow:auto;padding:8px 12px;color:#17384a;display:flex;flex-direction:column}
+    .lw-body>*{flex-shrink:0}.lw-body>.pg{flex:1 1 auto}
+    .lw-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1.5px solid #d8e9f2;background:#f8fcfe}
+    .lw-foot .mini-btn{flex:1 1 auto;margin:0;min-height:44px;font-size:14px}
+    .lw .pick-plane{height:52px;margin:0 0 9px;padding:2px 10px;overflow:hidden;line-height:1.35}
+    .lw .tt-wrap{overflow:hidden;margin:0}.lw .tt tbody tr{height:48px}
+    .lw table.tt{min-width:0}.lw table.tt td{padding-top:1px;padding-bottom:1px;line-height:1.3}
+    /* 収支と内訳で、見せる塊を分ける */
+    .lw-body[data-t=pl] .rl-cost,.lw-body[data-t=pl] .rl-swing{display:none}
+    .lw-body[data-t=cost]>:not(.rl-cost):not(.rl-swing):not(.pg-empty){display:none}
+    .lw .rl-up small b{display:inline;font-weight:500}
+    .lw .ref-note{display:none}
+    .lw .slot-seg{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(4,1fr)}
+    .lw .rt-edit-box{margin:0;padding:6px 8px}
+    @media(max-width:700px){.lw .slot-seg{grid-template-columns:repeat(3,1fr)}.lw .slot-seg .seg-btn{padding:4px 5px;overflow:hidden}
+      .lw .pick-plane{height:70px}.lw-tabs button i{display:none}.lw-tabs{padding:8px 8px 0}
+      .lw .rt-edit-box small{line-height:1.35}
+      .lw .fare-row{flex-wrap:wrap}.lw .fare-now{order:-1;flex:1 0 100%}.lw .fare-step{flex:1 1 0}
+      .lw .fare-quick .mini-btn{padding-left:4px;padding-right:4px}}
+    @media(max-height:700px){.lw .fp-note{line-height:1.35;margin:3px 0}.lw .fp-lab{margin:4px 0 2px}.lw .fp-seg .seg-btn{padding-top:3px;padding-bottom:3px}}
+    .lw-tabs button i{font-style:normal}
+    .lw .tt td,.lw .tt th{white-space:nowrap}
+    @media(max-width:700px){
+      .lw .tt th:nth-child(5),.lw .tt td:nth-child(5),.lw .tt th:nth-child(7),.lw .tt td:nth-child(7),
+      .lw .tt th:nth-child(8),.lw .tt td:nth-child(8),.lw .tt th:nth-child(6),.lw .tt td:nth-child(6),.lw .tt .tt-tag{display:none}
+      .lw table.tt td,.lw table.tt th{padding-left:4px;padding-right:4px}
+      .lw .tt tbody tr{height:38px}
     }
     /* ===== 開業の2画面（社名・難易度）：共通の作り ===== */
     .setup-card{width:min(640px,94vw)!important;padding:26px 28px 24px!important;text-align:left!important}
@@ -1433,8 +1525,6 @@
       border-color:#a33327 !important;font-weight:700}
     .shop-group{margin:12px 0 2px;font-size:14px;font-weight:500;color:#1273a2;letter-spacing:.04em;}
     /* 地図の下の一覧の先頭に置く「＋ 航路をつくる」。ここがいちばん目に入る場所 */
-    .rl-make{width:100%;margin:2px 0 10px;padding:12px 14px;line-height:1.35}
-    .rl-make small{display:block;margin-top:3px;font-size:14px;font-weight:500;opacity:.92}
     /* ── 航路をつくる：旅行サイトの予約フォームの並び（2026-10-22） ── */
     .bk-tabs{display:flex;gap:0;margin:8px 0 10px;border-bottom:2px solid #cfe6f1}
     .bk-tab{flex:1 1 0;min-height:44px;padding:9px 6px;border:0;border-bottom:3px solid transparent;
@@ -1483,21 +1573,6 @@
     .rt-mk .step-title{flex:1 1 auto;margin:0}
     .rt-mk .mini-btn{flex:0 0 auto;width:auto;padding:6px 12px}
     /* 航路タブの「就航中の便」要約（2026-10-21） */
-    .rm-list{display:flex;flex-direction:column;gap:5px;margin:4px 0 2px}
-    .rm-row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;
-      padding:7px 10px;border:1.5px solid #dcecf5;border-radius:11px;background:#fff;
-      text-align:left;cursor:pointer;font:inherit}
-    .rm-row:hover{border-color:#9fcbe2;background:#f6fbfe}
-    .rm-row.idle{border-style:dashed;background:#fcfdfe}
-    .rm-row.rest{opacity:.72}
-    .rm-main{flex:1 1 auto;min-width:0}
-    .rm-main b{display:block;font-size:14px;font-weight:500;color:#17384a;line-height:1.3}
-    .rm-main small{display:block;margin-top:1px;font-size:14px;color:#496572;line-height:1.3}
-    .rm-num{flex:0 0 auto;text-align:right}
-    .rm-num b{display:block;font-size:14px;font-weight:700;line-height:1.3}
-    .rm-num b.pos{color:#1e7c37}.rm-num b.neg{color:#c0392b}
-    .rm-num small{display:block;margin-top:1px;font-size:14px;color:#547482;line-height:1.3}
-    .rm-empty{margin:6px 0 2px;font-size:14px;color:#496572;line-height:1.5}
     /* 保有機材の設定（座席・サービス・装備）。
        2026-10-17：行先ブロックのドラッグ＆ドロップは廃止したので、
        .unassigned-blocks / .route-block / .drop-slot / .pick-bar は削除した。
@@ -2327,6 +2402,7 @@
     .title-screen.mg-in .ts-btn:nth-child(3){animation-delay:.42s}.title-screen.mg-in .ts-btn:nth-child(4){animation-delay:.49s}.title-screen.mg-in .ts-trophy{animation-delay:.56s}
     @keyframes mgRise{from{opacity:0;transform:translateY(26px)}}   /* 終わりは書かない。押せないボタンの薄さ（.52）に戻すため */
     .toast{z-index:70 !important}   /* タイトル画面の上にも出す */
+    @media(max-width:900px){.toast{bottom:72px !important}}   /* タブの帯に重ねない */
     @media(max-height:620px){.ts-logo{margin-bottom:14px}.ts-logo p{margin-top:6px}.ts-foot{display:none}}
     /* ── 2026-10-21：指で押せる大きさに ──
        路線カードの操作列は7つとも高さ27px・すきま0pxで並んでいた（指の目安は44px）。
@@ -6460,7 +6536,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         :!flying.length&&!intlRouteCount()?'待機中：<b>「航路」タブで路線を作り、機体を載せる</b>'
         :`運航中 <b>${flying.length}路線</b>／週<b>${flying.reduce((s,r)=>s+r.frequency,0)}便</b>${intlRouteCount()?`＋国際線 <b>${intlRouteCount()}路線</b>`:''}`
           +(idle.length?`　<span class="idle-warn">⚠ 遊休機 ${idle.length}機</span>`:'');}applyTutTabs();
-      renderMap();renderPanel();renderTutorial();renderShop();renderPlanePicker();renderFleetModal();renderChapterBar();scheduleSave()}
+      renderMap();renderPanel();fitLayout();renderTutorial();renderShop();renderPlanePicker();renderListWin();renderFleetModal();renderChapterBar();scheduleSave()}
     function renderMap(){refreshMainMap();renderOverlay();}
     function renderOverlay(){
       const mapEl=byId('mainMap'),host=byId('airports');
@@ -7324,8 +7400,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function pinNav(){
       const nav=document.querySelector('.map-actions');if(!nav)return;
       const host=nav.parentElement;if(!host)return;
-      const hr=host.getBoundingClientRect(),h=nav.offsetHeight||52;
-      const pin=!!state.base&&(hr.bottom<h+4||hr.bottom>window.innerHeight+4);
+      /* 2026-12-22：狭い画面では、いつも画面の下に置く。
+         地図をしまうタブと出すタブで帯の場所が変わると、押す所が動いてしまう */
+      const fold=!!document.querySelector('.layout.fold');
+      const hr=(fold?byId('panel'):host).getBoundingClientRect(),h=nav.offsetHeight||52;
+      const pin=!!state.base&&(isNarrow()||hr.bottom<h+4||hr.bottom>window.innerHeight+4);
       if(pin){
         nav.classList.add('pinned');
         nav.style.left=Math.round(hr.left)+'px';
@@ -7336,7 +7415,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         nav.style.left='';nav.style.width='';nav.style.right='';
       }
       const wk=byId('pinWeek');
-      if(wk){const show=pin&&window.innerWidth<=760&&!!state.base&&!state.gameOver;
+      if(wk){const show=pin&&!fold&&window.scrollY>120&&window.innerWidth<=760&&!!state.base&&!state.gameOver;
         wk.hidden=!show;}
     }
     /* requestAnimationFrame は、タブが裏にあるあいだ止まる。
@@ -7649,7 +7728,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       {/* 2026-10-26：設定が窓に移ったので `.plane-card` は案内中は存在しない
             （窓はチュートリアルでは自動で開かない）。この手順が言っているのは
             「機体記号・座席数・いまの状態」＝一覧の行なので、そこを指す。 */
-       sel:['.fl-row','.plane-card'],ic:'✈',who:'管制塔カンセ',ack:'なるほど',
+       sel:['.lb-plane','.plane-card'],ic:'✈',who:'管制塔カンセ',ack:'なるほど',
        tx:'これが<b>あなたの1機目</b>。機体記号・座席数・いまの状態が出ているよ。<br>まだ何も積んでいないから、<b>仕事がなくて止まっている</b>状態なんだ。<br>次は、この機体に載せる<b>路線</b>を作るよ。',
        done:()=>state.tutorial.ack>=5},
       {sel:'[data-panel="routes"]',ic:'🗺️',who:'管制塔カンセ',
@@ -8689,7 +8768,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(!held.length&&ol.intl){const ir=ol.intl;
         return `<div class="fl-idle">🌏 国際線 <b>${ir.from}—${ir.city}</b>（${intlFreqLabel(ir.freq||7)}）　<small>「企画」タブの〔🌏 国際線〕で運休・変更できます</small></div>`
           +`<div class="fl-sum ${ol.net>=0?'pos':'neg'}"><span>週の見込み</span><b>${money(ol.net)}</b><small>運航の稼ぎ ${money(ol.gross)}　−　夜間格納 ${yen(Math.round(ol.night))}${ol.lease?`　−　リース料 ${yen(Math.round(ol.lease))}`:''}</small></div>`;}
-      if(!held.length)return `<div class="fl-idle">💤 待機中　<small>「航路」タブの路線カードで「機材をえらぶ」から積めます</small></div>`
+      if(!held.length)return `<div class="fl-idle">💤 待機中　<small>「航路」タブで路線を押し、〔✈ 機材〕から積めます</small></div>`
         +`<div class="fl-sum neg"><span>週の見込み</span><b>${money(ol.net)}</b><small>飛ばさなくても 夜間格納 ${yen(Math.round(ol.night))}${ol.lease?`・リース料 ${yen(Math.round(ol.lease))}`:''} はかかります</small></div>`;
       return held.map(r=>{
         const live=routeActive(r),ts=routeLegTimes(r,p.type);
@@ -8711,39 +8790,6 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           return free.length?`<div class="fl-free">空いている曜日：<b>${free.join('')}</b></div>`:'';})()
         +`<div class="fl-sum ${ol.net>=0?'pos':'neg'}"><span>週の見込み</span><b>${money(ol.net)}</b>`
         +`<small>運航の稼ぎ ${money(ol.gross)}　−　夜間格納 ${yen(Math.round(ol.night))}${ol.lease?`　−　リース料 ${yen(Math.round(ol.lease))}`:''}</small></div>`;
-    }
-    function fleetListHtml(){
-      if(!state.planes.length)return '';
-      const flying=state.planes.filter(p=>!planeFree(p)).length;
-      const tot=state.planes.reduce((s,p)=>s+planeWeeklyOutlook(p).net,0);
-      return `<h2>保有機材の一覧</h2>
-        <p style="font-size:14px;color:var(--muted);margin:2px 0 6px">${state.planes.length}機（運航中 ${flying}機／待機 ${state.planes.length-flying}機）。機体ごとに、いま飛んでいる便と曜日・時刻、そして<b>週の見込み</b>です。<br>本社経費・借入利息はここに含みません（会社全体の費用です）。</p>
-        <div class="fl-total ${tot>=0?'pos':'neg'}"><span>全機あわせた週の見込み</span><b>${tot>=0?'+':'−'}${yen(Math.abs(Math.round(tot)))}</b></div>
-        <div class="fleet-list">${state.planes.map(p=>{
-          const m=aircraftCatalog[p.type],cfg=cabinConfig(p);
-          return `<div class="fl-row">
-            <div class="fl-plane">
-              <div class="fl-art">${planeArt(p.type,m)}</div>
-              <div class="fl-id"><b>${p.id}</b><span class="fl-model">${m.name}</span><span class="fl-spec">${cfg.effSeats}席・品質${cfg.quality}${p.leased?'・<i class="lease-tag">リース</i>':''}</span></div>
-            </div>
-            <div class="fl-duties">${fleetDutyRows(p)}</div>
-            ${/* 2026-10-26：一覧には「いまどう設定してあるか」だけを出し、
-                 変更は窓でやる。以前はこの下に折りたたみの設定板が並んでいた。 */''}
-            <div class="fl-cfg">
-              <span class="fl-cfgnow"><i>${densityPresets[p.density||'std'].label}</i>${svcLabelOf(p)}</span>
-              <button type="button" class="mini-btn fl-setup" data-plane="${p.id}">⚙ 設定を変える</button>
-            </div>
-          </div>`;}).join('')}</div>`;
-    }
-    function fleetBoardHtml(){
-      /* 2026-10-17：ここは「買う・席を決める・装備を積む」だけにした。
-         以前は行先ブロックを機体へドラッグして搭載する運航ボードだったが、
-         路線を作るときにも機体を選ぶので、同じことを2か所でやる形になっていた。
-         配属は路線のカード（航路タブ）に一本化した。 */
-      const unassigned=state.routes.filter(r=>!r.aircraftId);
-      return fleetListHtml()
-      +(unassigned.length?`<div class="fb-note">🧳 <b>${unassigned.length}本</b>の路線が機材待ちです。「航路」タブの路線カードで<b>「機材をえらぶ」</b>を押してください。</div>`:'')
-      +(state.planes.length?'':`<div class="ub-empty" style="margin:10px 0;padding:16px;text-align:center">✈ まだ飛行機がありません。<br>下の<b>「お買い物」</b>で1機買いましょう。</div>`);
     }
     /* ── 2026-10-26：設定を別ウインドウにした ──
        2026-10-17に「左で機体を選ぶ→右に中身」の板にしたが、
@@ -10663,7 +10709,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         /* 2026-10-26：航路タブから移してきた週の合計。
            路線ごとの明細はすぐ下の「就航路線一覧」が受け持つので、ここは合計だけ */
         {k:'rtotal',ic:'📊',label:'路線の合計',sub:'週の売上・運航費・便数',body:()=>routeTotalsHtml()},
-        {k:'rlist',ic:'🛫',label:'就航路線一覧',sub:`${state.routes.length}路線`,body:()=>routeListHtml(true)},
+        {k:'rlist',ic:'🛫',label:'就航路線一覧',sub:`${state.routes.length}路線`,body:()=>routeListHtml()},
         {k:'bs',   ic:'🧾',label:'貸借対照表',  sub:'会社の値打ち',body:()=>balanceSheetHtml()},
         {k:'plane_pl',ic:'💰',label:'機材別 週次収支',sub:`${state.planes.length}機ぶん`,body:()=>fleetPLHtml()},
         {k:'pnl',  ic:'📈',label:'資金推移グラフ',sub:`第${state.week}週まで`,body:()=>pnlChartHtml()},
@@ -10700,8 +10746,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       {k:'name',ic:'🔤',label:'路線名',note:'五十音', get:null}
     ];
     /* 時刻表ビュー：区間ごとに1行。出発空港・出発時刻・着陸空港・着陸時刻・機材・座席・搭乗率・利益 */
-    function timetableHtml(){
-      if(!state.routes.length)return '<p style="color:var(--muted);font-size:14px">まだ路線がありません。</p>';
+    const TT_HEAD='<thead><tr><th>出発空港</th><th>出発</th><th>着陸空港</th><th>着陸</th><th>飛行時間</th><th>機材</th><th>座席</th><th>搭乗率</th><th>週の利益</th></tr></thead>';
+    function timetableRows(){
       const rows=[];
       state.routes.forEach(r=>{
         const pl=state.planes.find(p=>p.id===r.aircraftId);
@@ -10722,8 +10768,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         });
       });
       const cell=(v,cls)=>`<td class="${cls||''}">${v}</td>`;
-      const body=rows.map(x=>{
-        const sd=seasonDefOf(x.r);
+      return rows.map(x=>{
         return `<tr class="${x.rest?'rest':''}${x.pl?'':' noplane'}">
           ${cell(`${x.t.from}${x.n===0?`<i class="tt-tag">${daysLabel(x.r)}</i>`:''}`,'tt-ap')}
           ${cell(`${hhmm(x.t.dep)}${x.t.lateDep?'<i class="tt-warn" title="閉港後">⚠</i>':''}`,'tt-time')}
@@ -10734,10 +10779,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           ${cell(x.seats?x.seats+'席':'—','tt-num')}
           ${cell(x.load!=null?`<span style="color:${loadColor(x.load)}">${x.load}%</span>`:'—','tt-num')}
           ${cell(x.net!=null?`<span class="${x.net>=0?'pos':'neg'}">${x.net>=0?'+':''}${yen(Math.round(x.net))}</span>`:'—','tt-num')}
-        </tr>`;}).join('');
+        </tr>`;});
+    }
+    function timetableHtml(){
+      if(!state.routes.length)return '<p style="color:var(--muted);font-size:14px">まだ路線がありません。</p>';
       return `<div class="tt-wrap"><table class="tt">
-        <thead><tr><th>出発空港</th><th>出発</th><th>着陸空港</th><th>着陸</th><th>飛行時間</th><th>機材</th><th>座席</th><th>搭乗率</th><th>週の利益</th></tr></thead>
-        <tbody>${body}</tbody></table></div>
+        ${TT_HEAD}
+        <tbody>${timetableRows().join('')}</tbody></table></div>
         <p class="tt-note"><b>飛行時間</b>＝地上走行＋上昇降下＋（飛行距離÷巡航速度）。同じ区間でも<b style="color:#1b6b8c">速い機体ほど短く</b>なり、混む空港ほど地上で時間を食います。<br>時刻は時間帯（朝 07:30／昼 12:00／夕 18:30）を起点に順に積み上げた目安で、折返しは40分。<b>空港が開くのを待つ場合は、開港時刻が出発になります</b>。⚠は運用時間外。<br>1日2往復の路線は2回ぶん並びます。週の利益は区間ごと（夜間格納費は初便にまとめて計上）。搭乗率・利益はいずれも予想です。</p>`;
     }
     /* 就航路線の一覧。ro=true なら読むだけ（会社タブ用に操作ボタンを出さない） */
@@ -10754,13 +10802,14 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        それまでは「機材」タブの運航ボードで行先ブロックを機体へドラッグする形だったが、
        路線を作るときにも機体を選ぶので、同じことを2か所でやる形になっていた。
        機材タブは「買う・席を決める・装備を積む」だけにして、配属はここへ寄せる。 */
-    function routePlanePickHtml(r){
-      if(!state.planes.length)return `<div class="rp-pick"><p class="rp-empty">まだ飛行機がありません。「機材」タブの<b>お買い物</b>で1機買いましょう。</p></div>`;
-      const cur=state.planes.find(p=>p.id===r.aircraftId);
-      const pw=previewWeek(r);
-      const rows=state.planes.map(p=>{
-        const suit=planeSuitsRoute(p,r);
-        const held=planeRoutes(p).filter(x=>x.id!==r.id),clash=held.filter(x=>routesClash(x,r,p.type));
+    /* 2026-12-22：窓の中でページ送りにする。見込みの計算は、見えているページの機体だけ。
+       並びは いま積んでいる → 空いている → 掛け持ち → 積めない */
+    function routePlaneRows(r){
+      const cur=state.planes.find(p=>p.id===r.aircraftId),pw=previewWeek(r);
+      const rank=x=>cur&&cur.id===x.p.id?0:!x.suit.ok?3:x.held.length?2:1;
+      return state.planes.map(p=>({p,suit:planeSuitsRoute(p,r),held:planeRoutes(p).filter(x=>x.id!==r.id)}))
+        .sort((a,b)=>rank(a)-rank(b)).map(({p,suit,held})=>()=>{
+        const clash=held.filter(x=>routesClash(x,r,p.type));
         const wk=suit.ok?atWeek(pw,()=>weeklyEstimate(r,p)):null;
         const cfg=cabinConfig(p),on=cur&&cur.id===p.id;
         /* 2026-11-03：曜日しか出していなかったので、時間帯をずらせば載ると分からなかった */
@@ -10769,11 +10818,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           :held.length?`${held.map(x=>routeWhen(x)).join('/')}と掛け持ち`:'空いています';
         return `<button type="button" class="pick-plane${suit.ok?'':' bad'}${on?' on':''}" data-rp="${r.id}" data-plane="${p.id}" ${suit.ok||on?'':'disabled'}>
           <span class="pp-ic">${on?'✅':'✈'}</span>
-          <span class="pp-main"><b>${p.id}　${aircraftCatalog[p.type].name}</b><span>${cfg.effSeats}席・品質${cfg.quality}・${note}</span></span>
-          <span class="pp-net ${wk?(wk.net>=0?'ok':'loss'):'ng'}">${wk?`${wk.net>=0?'+':''}${yen(Math.round(wk.net))}/週`:suit.reason}</span></button>`;}).join('');
-      return `<div class="rp-pick"><div class="rp-lab">この路線に積む機材をえらぶ<small>右の金額は、その機体で飛ばしたときの週の見込み</small></div>
-        ${rows}
-        ${cur?`<button type="button" class="mini-btn rp-off" data-r="${r.id}">この路線から ${cur.id} を外す</button>`:''}</div>`;
+          <span class="pp-main"><b>${p.id}　${aircraftCatalog[p.type].name}</b><span>${cfg.effSeats}席・${note}</span></span>
+          <span class="pp-net ${wk?(wk.net>=0?'ok':'loss'):'ng'}">${wk?`${wk.net>=0?'+':''}${yen(Math.round(wk.net))}`:suit.reason}</span></button>`;});
     }
     /* すでにある路線に、その機体を積めるか（航続・滑走路）。下書き用の planeSuitsDraft と同じ判定 */
     function planeSuitsRoute(p,r){
@@ -10784,39 +10830,6 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const need=reqRunway(p.type),short=[...new Set(routePath(r))].find(ap=>parseRunway(ap)<need);
       if(short)return {ok:false,reason:`${short}の滑走路が短い`};
       return {ok:true};
-    }
-    /* ── 2026-10-21：「航路」を押したら、まず自分の便が見えるようにする ──
-       それまで航路タブの右の欄に出ていたのは
-       「運用を組む」「季節」「天気」「季節予報」「＋新しい路線をつくる」「決算」だけで、
-       就航中の便は地図の下（実測 y=750／画面の高さ768）＝最初の画面には無かった。
-       横に広い所で読む詳しいカードはそのまま残し、
-       ここには1行1便の要約を置いて、押すと下の詳しいカードが開くようにする。 */
-    function routeMiniListHtml(){
-      const rs=state.routes;
-      if(!rs.length)return `<p class="rm-empty">まだ路線がありません。上の<b>「＋ 新たに航路をつくる」</b>から1本ひきましょう。</p>`;
-      const rows=rs.map(r=>{
-        const pl=state.planes.find(p=>p.id===r.aircraftId);
-        const rest=!routeActive(r);
-        let wk=null;try{wk=pl?weeklyEstimate(r,pl):null;}catch(e){}
-        const dest=routeStops(r).join('・');
-        return `<button type="button" class="rm-row${pl?'':' idle'}${rest?' rest':''}" data-rmgo="${r.id}">
-          <span class="rm-main"><b>${dest}</b>
-            <small>${pl?`${aircraftCatalog[pl.type].name}・${daysLabel(r)} 週${r.frequency}便`:'機体を載せていません'}</small></span>
-          <span class="rm-num">${rest?'<small>運休中</small>'
-            :wk?`<b class="${wk.net>=0?'pos':'neg'}">${wk.net>=0?'+':'−'}${yen(Math.abs(Math.round(wk.net)))}</b><small>搭乗 ${wk.perDay.load}%</small>`
-            :'<small>—</small>'}</span></button>`;}).join('');
-      const flying=rs.filter(r=>r.aircraftId&&routeActive(r)).length;
-      return `<h3 class="step-title">🛫 就航中の便（${flying}／${rs.length}路線）</h3>`
-        +`<div class="rm-list">${rows}</div>`
-        +`<p class="tap-hint">押すと、下の一覧でその路線の明細が開きます。</p>`;
-    }
-    /* ── 2026-10-21：航路をつくる入口は、地図の下の一覧の先頭に置く ──
-       右の「運用を組む」の頭にも置いたが、プレイヤーは地図の下の一覧を見ていて
-       右の欄に気づいていなかった。航路タブで実際に目が行く場所はここ。
-       押したら作成を開いて、右の「運用を組む」まで画面を送る。
-       ro（会社タブの読み取り専用の一覧）では出さない。 */
-    function routeMakeBtnHtml(ro){
-      return ro?'':`<button type="button" class="btn rl-make" id="makeRouteTop">＋ 航路をつくる<small>右の「運用を組む」で行き先と機体を決めます</small></button>`;
     }
     /* ── 2026-10-26：週の合計は会社タブへ移した ──
        「航路タブは、航路を作るの他、現在就航している便と並べ替え、時間だけでいいですね」
@@ -10853,33 +10866,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         </div>
         <p class="rl-note">数字は<b>すべて予想</b>です。実際の運航はその週の出足で上下します（<b>便数が多く、就航が長い路線ほど振れ幅は小さく</b>なります）。<br>路線利益＝売上 −（燃料・空港使用料・<b>人件費</b>・整備・機内サービス）− 夜間格納。<b>人件費には乗員の給与が入っています</b>（飛ばした時間ぶんだけかかります）。借入利息・リース料・本社経費は会社全体の費用なので、ここには含みません。</p>`;
     }
-    function routeListHtml(ro){
-      if(!state.routes.length)return '<h3 class="step-title">就航路線一覧</h3>'+routeMakeBtnHtml(ro)
-        +'<p style="color:var(--muted);font-size:14px">まだ路線がありません。行き先を選んで機体を載せると、ここに並びます。</p>';
-      const rows=routeRows();
-      const sk=state.routeSort||'net',sd0=routeSorts.find(s=>s.k===sk)||routeSorts[0];
-      if(sd0.get)rows.sort((a,b)=>sd0.get(b)-sd0.get(a));
-      else rows.sort((a,b)=>routeName(a.r).localeCompare(routeName(b.r),'ja'));
-      const live=rows.filter(x=>x.wk&&!x.rest);
-      const sortUI=`<div class="sort-bar rl-sort"><span class="sort-lab">並べ替え</span><div class="seg">`
-        +routeSorts.map(s=>`<button type="button" class="seg-btn${s.k===sk?' on':''}" data-rsort="${s.k}">${s.ic}${s.label}<small>${s.note}</small></button>`).join('')
-        +`</div></div>`;
-      /* 2026-10-26：週の合計（売上・運航費・便数…）と、その読み方の注記は
-         会社タブ「📊 路線の合計」へ移した。ここは航路を作る・便の一覧・
-         並べ替え・時刻表の4つだけにする。 */
-      const head=`<h3 class="step-title">🛫 就航路線一覧（${state.routes.length}路線／運航中 ${live.length}）</h3>
-        ${routeMakeBtnHtml(ro)}
-        <div class="view-sw"><button type="button" class="vw-btn${state.routeView==='table'?'':' on'}" data-view="card">🗂 カード</button><button type="button" class="vw-btn${state.routeView==='table'?' on':''}" data-view="table">🕐 時刻表</button></div>
-        ${state.routeView==='table'?'':sortUI}`;
-      if(state.routeView==='table')return head+timetableHtml();
-      return head+'<div class="rl-list">'+rows.map(({r,plane,wk,pw,rest,weeks,year})=>{
-        const park=r.park||state.base,loss=wk&&wk.net<0,sd=seasonDefOf(r);
-        const load=wk?wk.perDay.load:0,mat=Math.round((maturityFactor(r)-0.6)/0.6*100);
-        const money=v=>`${v>=0?'+':''}${yen(Math.round(v))}`;
-        const detailOpen=!!(state.openRoute&&state.openRoute[r.id]);
-        return `<div class="rl-row${detailOpen?' open':''}${plane?'':' unassigned'}${loss&&!rest?' lossline':''}${rest?' resting':''}">
-          <div class="rl-head"><b>${rest?'💤':wk?loadFace(load):'💤'} ${routeName(r)}</b>${r.season&&r.season!=='all'?`<span class="rs-tag">${sd.ic}${sd.label}</span>`:''}<span class="rl-net ${wk?(wk.net>=0?'ok':'bad'):'na'}">${wk?money(wk.net)+'/週':'未配属'}</span></div>
-          <div class="rl-sub">${plane?`✈ ${plane.id}　${aircraftCatalog[plane.type].name}（${cabinConfig(plane).effSeats}席）`:'機材を配属すると運航できます'}　/　${daysLabel(r)}・週${r.frequency}便・${r.fare}・${hhmm(slotDef(r.timeBand).dep)}${bandName(r)}　/　競合${pressureMark(r)}　/　泊:${park}(×${nightRate(park)})</div>
+    /* 路線1本の収支と、くわしい中身。会社タブの一覧と、航路タブの明細の窓で共用（2026-12-22） */
+    function routeStatsHtml({r,plane,wk,pw,rest,weeks,year}){
+      const load=wk?wk.perDay.load:0,mat=Math.round((maturityFactor(r)-0.6)/0.6*100);
+      const money=v=>`${v>=0?'+':''}${yen(Math.round(v))}`;
+      return `
           ${warLineHtml(r,wk)}
           ${wk?`<div class="rl-bar"><i style="width:${Math.min(100,load)}%;background:${loadColor(load)}"></i><span>搭乗率 ${load}%</span></div>
           <div class="rl-grid"><div><span>売上</span><b>${yen(Math.round(wk.revenue))}</b></div><div><span>運航費</span><b class="loss">−${yen(Math.round(wk.opcost))}</b></div><div><span>夜間格納</span><b class="loss">−${yen(Math.round(wk.night))}</b></div><div><span>旅客</span><b>${Math.round(wk.passengers).toLocaleString()}人</b></div><div class="${year>=0?'pos':'loss'}"><span>年間（${weeks}週運航）</span><b>${money(year)}</b></div><div><span>需要育成</span><b style="color:#1373a6">${mat}%${maturityFactor(r)<1.2?' ↑':''}</b></div></div>
@@ -10904,14 +10895,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
               ${u.owned?'待機中の同じ機体があります。':`機体の値段 ${yen(u.cost)}・${payLabel(u.pay)}`}</small>`:''}
             </div></div>`;})()}`:''}
           ${rest?`<div class="rl-rest">💤 いまは運休中。<b>${calendarOf(pw).month}（${pw-state.week}週後）</b>に運航再開します${wk?`：再開時 <b>${money(wk.net)}/週</b>`:''}</div>`:''}
-          ${/* 2026-10-18：くわしく／機材をえらぶ／ダイヤ変更 は、別々に開く3つの折りたたみだった。
-                押すたびにカードが伸び、下の路線がその分だけ流れていく。
-                3つを同じ1段のボタン列にまとめ、開く場所もこの直下の1か所だけにした。
-                どれか1つしか開かない＝ボタンの段は動かないので、押した先を見失わない。
-                2026-10-17：操作列は「機材あり」の分岐の中にあったため、
-                未配属の路線には操作が1つも出ていなかった。 */''}
-          <div class="route-ops"><button class="mini-btn rl-more${detailOpen?' on':''}" data-more="${r.id}">${detailOpen?'閉じる▲':'くわしく▼'}</button>${ro?'':`<button class="mini-btn rt-plane${state.pickFor===r.id?' on':''}" data-r="${r.id}">${plane?'機材を変える▼':'✈ 機材をえらぶ▼'}</button><button class="mini-btn rt-tune${state.editRoute===r.id?' on':''}" data-r="${r.id}">${state.editRoute===r.id?'閉じる▲':'🕐 ダイヤ変更▼'}</button>${plane?`<button class="mini-btn rt-freq" data-r="${r.id}" data-d="1">増便▲</button><button class="mini-btn rt-freq" data-r="${r.id}" data-d="-1">減便▼</button><button class="mini-btn rt-season" data-r="${r.id}">${sd.ic}${sd.label}</button>`:''}<button class="mini-btn rt-del" data-r="${r.id}">撤退✕</button>`}</div>
-        ${detailOpen?`
+      `;}
+    function routeDeepHtml({r,plane,wk}){
+      return `
           ${(()=>{if(!wk)return '';const lr=wk.perDay.legRows[0];if(!lr||!lr.mix)return '';
             const seg=['biz','leis','price'].map(k=>({k,d:PAX_SEGMENTS[k],mkt:lr.mix[k],got:lr.segShare[k]}));
             return `<div class="seg-box"><div class="sg-head">👥 この区間の客層<small>市場の構成 ／ 自社が運んだ内訳</small></div>
@@ -10931,9 +10917,231 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           ${(()=>{const ts=routeLegTimes(r,plane?plane.type:'ATR42');if(!ts.length)return '';
             const day=ts[ts.length-1].arr-ts[0].dep,air=ts.reduce((s,t)=>s+t.block,0);
             return `<div class="rl-time">🕐 ${ts.filter(t=>t.trip===1).map(t=>`<span>${t.from} ${hhmm(t.dep)} → ${t.to} ${hhmm(t.arr)}<i>${durLabel(t.block)}</i></span>`).join('')}<small>${plane?aircraftCatalog[plane.type].name:'ATR42-600'}（巡航 ${cruiseOf(plane?plane.type:'ATR42')}km/h）で 飛行 ${durLabel(air/tripsPerDay(r))}／1日の拘束 ${durLabel(day)}</small></div>`;})()}
-        `:``}
-          ${(!ro&&state.pickFor===r.id)?routePlanePickHtml(r):''}
-          ${(!ro&&state.editRoute===r.id)?routeEditHtml(r):''}
+      `;}
+    /* ══════════ 1画面に収める一覧（2026-12-22） ══════════
+       「画面を縦に長くしたくない。スクロールバーも使いたくない」という指示。
+       機材・航路の一覧は1件1行にして、入りきらないぶんはページでめくる。
+       1件の明細・時刻表・運賃の一括設定は、大きさの決まった窓で見せる。
+       めくるときに描き直すのは一覧の箱だけなので、ほかの場所は動かない。 */
+    const lbUi={page:{},src:{},ids:{},rf:'all',ff:'all',fs:'net',win:null};
+    const signYen=v=>`${v>=0?'+':'−'}${yen(Math.abs(Math.round(v)))}`;
+    /* rows＝行のHTML、または「見えるときだけ呼ぶ」関数の配列。h＝1行の高さ（すき間こみ） */
+    function pageHtml(key,rows,h,opt){
+      lbUi.src[key]=Object.assign({rows,h},opt);
+      return `<div class="pg" data-pg="${key}"><div class="pg-box"></div><div class="pg-bar"></div></div>`;
+    }
+    function fillPage(key){
+      const el=document.querySelector(`.pg[data-pg="${key}"]`),src=lbUi.src[key];if(!el||!src)return;
+      const box=el.querySelector('.pg-box'),bar=el.querySelector('.pg-bar'),N=src.rows.length;
+      const per=Math.max(1,Math.floor((box.clientHeight-(src.head||0)+5)/src.h));
+      const n=Math.max(1,Math.ceil(N/per)),pg=lbUi.page[key]=Math.max(0,Math.min(n-1,lbUi.page[key]||0));
+      const inner=src.rows.slice(pg*per,pg*per+per).map(x=>typeof x==='function'?x():x).join('');
+      box.innerHTML=!N?`<div class="pg-empty">${src.empty||'ありません。'}</div>`:src.wrap?src.wrap(inner):inner;
+      bar.innerHTML=n<2?'':`<button type="button" data-pgd="-1" aria-label="前のページ" ${pg?'':'disabled'}>◀</button>`
+        +`<select aria-label="ページ">${Array.from({length:n},(_,i)=>`<option value="${i}"${i===pg?' selected':''}>${i+1} / ${n} ページ</option>`).join('')}</select>`
+        +`<button type="button" data-pgd="1" aria-label="次のページ" ${pg<n-1?'':'disabled'}>▶</button>`;
+      const go=p=>{if(p<0||p>=n||p===pg)return;lbUi.page[key]=p;sfx.tap();fillPage(key);};
+      bar.querySelectorAll('[data-pgd]').forEach(b=>b.addEventListener('click',()=>go(pg+Number(b.dataset.pgd))));
+      {const sl=bar.querySelector('select');if(sl)sl.addEventListener('change',()=>go(Number(sl.value)));}
+      /* 横スワイプとホイールでもめくれる */
+      let x0=null,y0=0;
+      box.ontouchstart=e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;};
+      box.ontouchend=e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;
+        if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)go(pg+(dx<0?1:-1));};
+      box.onwheel=e=>{if(n<2||e.ctrlKey)return;e.preventDefault();const t=Date.now();
+        if(t-(lbUi.wheelAt||0)<220||Math.abs(e.deltaY)<8)return;lbUi.wheelAt=t;go(pg+(e.deltaY>0?1:-1));};
+      if(src.bind)src.bind(box);
+    }
+    const lbSelect=(id,label,opts,cur)=>`<select id="${id}" aria-label="${label}">${opts.map(o=>`<option value="${o.k}"${o.k===cur?' selected':''}>${o.label}</option>`).join('')}</select>`;
+    const ROUTE_FILTERS=[
+      {k:'all',label:'すべて',f:()=>true},
+      {k:'loss',label:'赤字',f:x=>x.wk&&!x.rest&&x.wk.net<0},
+      {k:'full',label:'満席に近い',f:x=>x.wk&&!x.rest&&x.wk.perDay.load>=90},
+      {k:'low',label:'空席が多い',f:x=>x.wk&&!x.rest&&x.wk.perDay.load<60},
+      {k:'none',label:'機材待ち',f:x=>!x.plane},
+      {k:'rest',label:'運休中',f:x=>x.rest}];
+    function routeBoardHtml(){
+      const rows=routeRows(),live=rows.filter(x=>x.wk&&!x.rest);
+      const flt=ROUTE_FILTERS.find(f=>f.k===lbUi.rf)||ROUTE_FILTERS[0];
+      const sd=routeSorts.find(s=>s.k===(state.routeSort||'net'))||routeSorts[0];
+      const list=rows.filter(flt.f);
+      if(sd.get)list.sort((a,b)=>sd.get(b)-sd.get(a));
+      else list.sort((a,b)=>routeName(a.r).localeCompare(routeName(b.r),'ja'));
+      lbUi.ids.route=list.map(x=>x.r.id);
+      const items=list.map(x=>()=>{
+        const {r,plane,wk,rest}=x,park=r.park||state.base;
+        const risk=wk&&!rest&&invasionRisk(r);
+        return `<button type="button" class="lb-row${plane?'':' idle'}" data-lbroute="${r.id}">
+          <span class="lb-ic">${rest?'💤':!wk?'🧳':risk?'⚠️':loadFace(wk.perDay.load)}</span>
+          <span class="lb-main"><b>${park}${isOneWay(r)?'→':'—'}${routeStops(r).join('・')}</b>
+            <small>${plane?`${aircraftCatalog[plane.type].name}・${routeDays(r).length===r.frequency?daysLabel(r):`週${r.frequency}便`}`:'機材を載せていません'}</small></span>
+          <span class="lb-num">${rest?'<small>運休中</small>':wk?`<b class="${wk.net>=0?'pos':'neg'}">${signYen(wk.net)}</b><small>搭乗 ${wk.perDay.load}%</small>`:'<small>—</small>'}</span></button>`;});
+      const sg=state.suggestions||[];
+      return `<div class="lb-head"><h2>🛫 就航路線</h2><small>${rows.length}路線・運航中${live.length}</small></div>
+        <div class="lb-act"><button type="button" class="btn" id="makeRouteTop">＋ 航路をつくる</button>${rows.length?`
+          <button type="button" class="mini-btn" data-lw="time">🕐 時刻表</button><button type="button" class="mini-btn" data-lw="fare">💴 運賃</button>`:''}</div>
+        ${sg.length?`<button type="button" class="lb-sug" data-lw="sug">🗼<span>提案${sg.length}件：${sg[0].title.replace(/<[^>]*>/g,'')}</span>▶</button>`:''}
+        ${rows.length?`<div class="lb-pick">${lbSelect('lbRouteFilter','しぼり込み',ROUTE_FILTERS.map(f=>({k:f.k,label:`${f.label}（${rows.filter(f.f).length}）`})),flt.k)}
+          ${lbSelect('lbRouteSort','並べ替え',routeSorts.map(s=>({k:s.k,label:`${s.label}：${s.note}`})),sd.k)}</div>`:''}
+        ${pageHtml('routes',items,53,{bind:bindRowOpen,empty:rows.length?'この条件に当てはまる路線はありません。':'まだ路線がありません。<br>〔＋ 航路をつくる〕から1本ひきましょう。'})}`;
+    }
+    const FLEET_FILTERS=[
+      {k:'all',label:'すべて',f:()=>true},
+      {k:'idle',label:'待機中',f:x=>planeFree(x.p)},
+      {k:'loss',label:'赤字',f:x=>x.ol.net<0},
+      {k:'heavy',label:'整備中',f:x=>planeDown(x.p)},
+      {k:'lease',label:'リース',f:x=>x.p.leased},
+      {k:'old',label:'機齢25年〜',f:x=>airframeAge(x.p)>=25}];
+    const FLEET_SORTS=[
+      {k:'net',label:'利益：多い順',f:(a,b)=>b.ol.net-a.ol.net},
+      {k:'loss',label:'利益：少ない順',f:(a,b)=>a.ol.net-b.ol.net},
+      {k:'age',label:'機齢：古い順',f:(a,b)=>airframeAge(b.p)-airframeAge(a.p)},
+      {k:'type',label:'機種ごと',f:(a,b)=>aircraftCatalog[a.p.type].name.localeCompare(aircraftCatalog[b.p.type].name,'ja')},
+      {k:'id',label:'届いた順',f:null}];
+    function fleetBoardHtml(){
+      const rows=state.planes.map(p=>({p,ol:planeWeeklyOutlook(p)}));
+      const idle=rows.filter(x=>planeFree(x.p)).length,tot=rows.reduce((s,x)=>s+x.ol.net,0);
+      const flt=FLEET_FILTERS.find(f=>f.k===lbUi.ff)||FLEET_FILTERS[0],sd=FLEET_SORTS.find(s=>s.k===lbUi.fs)||FLEET_SORTS[0];
+      const list=rows.filter(flt.f);if(sd.f)list.sort(sd.f);
+      lbUi.ids.plane=list.map(x=>x.p.id);
+      const items=list.map(({p,ol})=>()=>{
+        const held=planeRoutes(p),ir=ol.intl;
+        const job=ir?`国際線 ${ir.from}—${ir.city}`:held.length?held.map(r=>routeStops(r).join('・')).join('／'):'待機中';
+        return `<button type="button" class="lb-row lb-plane${planeFree(p)?' idle':''}" data-lbplane="${p.id}">
+          <span class="lb-ic">${planeDown(p)?'🛠':ir?'🌏':held.length?'✈':'💤'}</span>
+          <span class="lb-main"><b>${aircraftCatalog[p.type].name} ${cabinConfig(p).effSeats}席</b><small>${p.id}・${job}</small></span>
+          <span class="lb-num"><b class="${ol.net>=0?'pos':'neg'}">${signYen(ol.net)}</b><small>${p.leased?'リース・':''}${airframeAge(p).toFixed(0)}年</small></span></button>`;});
+      return `<div class="lb-head"><h2>✈ 保有機材</h2><small>${rows.length}機・待機${idle}</small>${rows.length?`<b class="${tot>=0?'pos':'neg'}">${signYen(tot)}/週</b>`:''}</div>
+        <div class="lb-act"><button type="button" class="btn shop-open" id="openShop">🛒 お買い物（飛行機・機材・施設）</button></div>
+        ${rows.length?`<div class="lb-pick">${lbSelect('lbFleetFilter','しぼり込み',FLEET_FILTERS.map(f=>({k:f.k,label:`${f.label}（${rows.filter(f.f).length}）`})),flt.k)}
+          ${lbSelect('lbFleetSort','並べ替え',FLEET_SORTS,sd.k)}</div>`:''}
+        ${pageHtml('fleet',items,53,{bind:bindRowOpen,empty:rows.length?'この条件に当てはまる機体はありません。':'✈ まだ飛行機がありません。<br>上の<b>〔お買い物〕</b>で1機買いましょう。'})}`;
+    }
+    function bindRowOpen(box){
+      box.querySelectorAll('[data-lbroute]').forEach(b=>b.addEventListener('click',()=>openListWin({k:'route',id:b.dataset.lbroute,tab:'pl'})));
+      box.querySelectorAll('[data-lbplane]').forEach(b=>b.addEventListener('click',()=>openListWin({k:'plane',id:b.dataset.lbplane})));
+    }
+    function bindBoard(){
+      document.querySelectorAll('#panel [data-lw]').forEach(b=>b.addEventListener('click',()=>openListWin({k:b.dataset.lw,tab:'set'})));
+      const on=(id,fn)=>{const e=byId(id);if(e)e.addEventListener('change',()=>{fn(e.value);sfx.tap();render();});};
+      on('lbRouteFilter',v=>{lbUi.rf=v;lbUi.page.routes=0;});on('lbRouteSort',v=>{state.routeSort=v;lbUi.page.routes=0;});
+      on('lbFleetFilter',v=>{lbUi.ff=v;lbUi.page.fleet=0;});on('lbFleetSort',v=>{lbUi.fs=v;lbUi.page.fleet=0;});
+    }
+    /* 右の欄の高さを、画面の残りにぴったり合わせる。狭い画面では地図をしまう。
+       案内（チュートリアル）の最中は地図を指すので、しまわない */
+    const isNarrow=()=>window.innerWidth<=900;
+    function fitLayout(){
+      const ly=document.querySelector('.layout'),pn=byId('panel');if(!ly||!pn)return;
+      const drafting=!!state.draftOpen||!!(state.draft&&state.draft.stops.length);
+      const fit=!!state.base&&(state.panelView==='fleet'||(state.panelView==='routes'&&!drafting));
+      const fold=fit&&isNarrow()&&!!(state.tutorial&&state.tutorial.done);
+      ly.classList.toggle('fit',fit);ly.classList.toggle('fold',fold);
+      if(!fit){pn.style.height='';pinNav();return;}
+      const top=ly.getBoundingClientRect().top+window.scrollY+parseFloat(getComputedStyle(ly).paddingTop);
+      const nav=document.querySelector('.map-actions');
+      const H=isNarrow()&&!fold?540:window.innerHeight-top-(fold?((nav&&nav.offsetHeight)||60)+8:22);
+      pn.style.height=Math.max(340,Math.floor(H))+'px';
+      pinNav();
+      fillPage(state.panelView==='fleet'?'fleet':'routes');
+    }
+    /* ── 1件の明細・時刻表・一括設定・提案の窓 ── */
+    function openListWin(w){lbUi.win=w;lbUi.page.pick=0;sfx.pop();render();}
+    function closeListWin(){lbUi.win=null;sfx.tap();render();}
+    const LW_ROUTE_TABS=[['pl','<i>📊 </i>収支'],['cost','<i>🧾 </i>内訳'],['deep','<i>👥 </i>客層'],['plane','<i>✈ </i>機材'],['time','<i>🕐 </i>時刻'],['fare','<i>💴 </i>運賃']];
+    function renderListWin(){
+      const old=byId('listWin'),w=lbUi.win;let v=null;
+      if(w&&state.base){
+        if(w.k==='route'){const x=routeRows().find(y=>y.r.id===w.id);
+          if(x){const r=x.r,sd=seasonDefOf(r),no='<p class="pg-empty">機材を載せると、ここに見込みが出ます。</p>';
+            v={ttl:routeName(r),sub:x.plane?`${x.plane.id} ${aircraftCatalog[x.plane.type].name}・${daysLabel(r)} 週${r.frequency}便・${hhmm(slotDef(r.timeBand).dep)}発・泊${r.park||state.base}`:'機材待ち',
+              step:'route',tabs:LW_ROUTE_TABS,
+              body:w.tab==='deep'?(x.wk?routeDeepHtml(x):no)
+                :w.tab==='plane'?(state.planes.length?pageHtml('pick',routePlaneRows(r),isNarrow()&&window.innerWidth<=700?79:61,{bind:bindPickPlane})
+                    :'<p class="pg-empty">まだ飛行機がありません。「機材」タブの<b>お買い物</b>で1機買いましょう。</p>')
+                :w.tab==='time'?routeEditHtml(r,'time'):w.tab==='fare'?routeEditHtml(r,'fare')
+                :w.tab==='cost'?(x.wk?routeStatsHtml(x):no)
+                :(x.wk?`<div class="rl-head"><b>${x.rest?'💤 運休中':'週の見込み'}</b><span class="rl-net ${x.wk.net>=0?'ok':'bad'}">${signYen(x.wk.net)}/週</span></div>`:no)+routeStatsHtml(x),
+              foot:(x.plane?`<button type="button" class="mini-btn rt-freq" data-r="${r.id}" data-d="1">増便▲</button><button type="button" class="mini-btn rt-freq" data-r="${r.id}" data-d="-1">減便▼</button>${w.tab==='plane'?'':`<button type="button" class="mini-btn rt-season" data-r="${r.id}">${sd.ic}${sd.label}</button>`}`:'')
+                +(w.tab==='plane'&&x.plane?`<button type="button" class="mini-btn rp-off" data-r="${r.id}">機材を外す</button>`:'')
+                +`<button type="button" class="mini-btn rt-del" data-r="${r.id}">撤退✕</button>`};}}
+        else if(w.k==='plane'){const p=state.planes.find(y=>y.id===w.id);
+          if(p){const m=aircraftCatalog[p.type],cfg=cabinConfig(p);
+            v={ttl:`${p.id}　${m.name}`,sub:`${cfg.effSeats}席・品質${cfg.quality}・${m.maker}${p.leased?'・リース':''}`,step:'plane',
+              body:`${agingLineHtml(p)}<div class="fl-duties">${fleetDutyRows(p)}</div>
+                <div class="fl-cfg"><span class="fl-cfgnow"><i>${densityPresets[p.density||'std'].label}</i>${svcLabelOf(p)}</span></div>`,
+              foot:`<button type="button" class="mini-btn fl-setup" data-plane="${p.id}">⚙ 座席・サービス・装備を変える</button>`};}}
+        else if(w.k==='time'&&state.routes.length)v={wide:true,ttl:'🕐 時刻表',sub:'時刻は目安・搭乗率と利益は予想です。⚠は運用時間外',
+          body:pageHtml('time',timetableRows(),window.innerWidth<=700?39:49,{head:42,wrap:h=>`<div class="tt-wrap"><table class="tt">${TT_HEAD}<tbody>${h}</tbody></table></div>`})};
+        else if(w.k==='fare'&&state.routes.length)v={ttl:'💴 運賃の一括設定',sub:'全路線をまとめて上げ下げ',tabs:[['set','設定'],['trade','どれが得か']],
+          body:w.tab==='trade'?fareTradeHtml():farePolicyHtml()};
+        else if(w.k==='sug'&&(state.suggestions||[]).length)v={ttl:'🗼 カンセの提案',sub:'押すと、そのまま実行します',body:suggestHtml()};
+      }
+      if(!v){lbUi.win=null;if(old)old.remove();return;}
+      const ids=v.step?lbUi.ids[v.step]||[]:[],at=ids.indexOf(w.id);
+      const html=`<div class="shop-modal lw" id="listWin"><div class="shop-win lw-win${v.wide?' wide':''}">
+        <div class="lw-head"><div class="lw-ttl"><b>${v.ttl}</b><small>${v.sub}</small></div>
+          ${ids.length>1&&at>=0?`<button type="button" data-lwstep="-1" aria-label="前へ">◀</button><button type="button" data-lwstep="1" aria-label="次へ">▶</button>`:''}
+          <button type="button" id="closeListWin">✕ とじる</button></div>
+        ${v.tabs?`<div class="lw-tabs">${v.tabs.map(([k,l])=>`<button type="button" data-lwtab="${k}" class="${k===w.tab?'on':''}">${l}</button>`).join('')}</div>`:''}
+        <div class="lw-body" data-t="${w.tab||''}">${v.body}</div>${v.foot?`<div class="lw-foot">${v.foot}</div>`:''}</div></div>`;
+      paintModal('listWin',html,()=>{
+        const el=byId('listWin'),all=(q,fn)=>el.querySelectorAll(q).forEach(b=>b.addEventListener('click',()=>fn(b)));
+        byId('closeListWin').addEventListener('click',closeListWin);
+        all('[data-lwstep]',b=>{w.id=ids[(at+Number(b.dataset.lwstep)+ids.length)%ids.length];lbUi.page.pick=0;sfx.tap();renderListWin();});
+        all('[data-lwtab]',b=>{w.tab=b.dataset.lwtab;sfx.tap();renderListWin();});
+        all('.fl-setup',b=>openFleetSetup(b.dataset.plane));
+        all('.rt-freq',b=>changeFreq(b.dataset.r,Number(b.dataset.d)));
+        all('.rt-season',b=>cycleRouteSeason(b.dataset.r));
+        all('.rp-off',b=>{const r=state.routes.find(x=>x.id===b.dataset.r);if(r&&r.aircraftId)unassignRoute(r.aircraftId,r.id);});
+        /* 2026-10-21：撤退は押した瞬間に消え、取り消せなかった。機体の売却と同じ2度押しにする */
+        all('.rt-del',b=>{
+          if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='本当に撤退？';b.classList.add('danger');sfx.tap();return;}
+          deleteRoute(b.dataset.r);});
+        all('[data-redit]',b=>editRouteField(b.dataset.r,b.dataset.redit,b.dataset.v));
+        all('[data-fp]',b=>{const p=farePolicy(),k=b.dataset.fp,val=b.dataset.v;p[k]=(k==='mode')?val:Number(val);sfx.tap();render();});
+        all('#fpApply',()=>{const n=applyFarePolicy();sfx.chime();
+          notice(n?`運賃の方針を当てました（${n}路線を変更）。`:'変更が必要な路線はありませんでした。');saveGame();render();});
+        all('.sg-card',b=>{sfx.pop();applySuggestion(Number(b.dataset.i));});
+        all('.sg-close',()=>{sfx.tap();state.suggestions=null;render();});
+        ['pick','time'].forEach(k=>{if(el.querySelector(`.pg[data-pg="${k}"]`))fillPage(k);});
+      },()=>{byId('listWin').addEventListener('click',e=>{if(e.target.id==='listWin')closeListWin();});});
+    }
+    function bindPickPlane(box){
+      box.querySelectorAll('.pick-plane').forEach(b=>b.addEventListener('click',()=>{
+        const r=state.routes.find(x=>x.id===b.dataset.rp);
+        if(r&&r.aircraftId===b.dataset.plane)return sfx.tap();
+        lbUi.page.pick=0;assignRoute(b.dataset.plane,b.dataset.rp);}));
+    }
+    /* 会社タブの「就航路線一覧」（読むだけ）。航路タブの一覧は routeBoardHtml */
+    function routeListHtml(){
+      if(!state.routes.length)return '<h3 class="step-title">就航路線一覧</h3>'
+        +'<p style="color:var(--muted);font-size:14px">まだ路線がありません。行き先を選んで機体を載せると、ここに並びます。</p>';
+      const rows=routeRows();
+      const sk=state.routeSort||'net',sd0=routeSorts.find(s=>s.k===sk)||routeSorts[0];
+      if(sd0.get)rows.sort((a,b)=>sd0.get(b)-sd0.get(a));
+      else rows.sort((a,b)=>routeName(a.r).localeCompare(routeName(b.r),'ja'));
+      const live=rows.filter(x=>x.wk&&!x.rest);
+      const sortUI=`<div class="sort-bar rl-sort"><span class="sort-lab">並べ替え</span><div class="seg">`
+        +routeSorts.map(s=>`<button type="button" class="seg-btn${s.k===sk?' on':''}" data-rsort="${s.k}">${s.ic}${s.label}<small>${s.note}</small></button>`).join('')
+        +`</div></div>`;
+      /* 2026-10-26：週の合計（売上・運航費・便数…）と、その読み方の注記は
+         会社タブ「📊 路線の合計」へ移した。ここは航路を作る・便の一覧・
+         並べ替え・時刻表の4つだけにする。 */
+      const head=`<h3 class="step-title">🛫 就航路線一覧（${state.routes.length}路線／運航中 ${live.length}）</h3>
+        <div class="view-sw"><button type="button" class="vw-btn${state.routeView==='table'?'':' on'}" data-view="card">🗂 カード</button><button type="button" class="vw-btn${state.routeView==='table'?' on':''}" data-view="table">🕐 時刻表</button></div>
+        ${state.routeView==='table'?'':sortUI}`;
+      if(state.routeView==='table')return head+timetableHtml();
+      return head+'<div class="rl-list">'+rows.map(x=>{
+        const {r,plane,wk,rest}=x,park=r.park||state.base,loss=wk&&wk.net<0,sd=seasonDefOf(r);
+        const load=wk?wk.perDay.load:0;
+        const money=v=>`${v>=0?'+':''}${yen(Math.round(v))}`;
+        const detailOpen=!!(state.openRoute&&state.openRoute[r.id]);
+        return `<div class="rl-row${detailOpen?' open':''}${plane?'':' unassigned'}${loss&&!rest?' lossline':''}${rest?' resting':''}">
+          <div class="rl-head"><b>${rest?'💤':wk?loadFace(load):'💤'} ${routeName(r)}</b>${r.season&&r.season!=='all'?`<span class="rs-tag">${sd.ic}${sd.label}</span>`:''}<span class="rl-net ${wk?(wk.net>=0?'ok':'bad'):'na'}">${wk?money(wk.net)+'/週':'未配属'}</span></div>
+          <div class="rl-sub">${plane?`✈ ${plane.id}　${aircraftCatalog[plane.type].name}（${cabinConfig(plane).effSeats}席）`:'機材を配属すると運航できます'}　/　${daysLabel(r)}・週${r.frequency}便・${r.fare}・${hhmm(slotDef(r.timeBand).dep)}${bandName(r)}　/　競合${pressureMark(r)}　/　泊:${park}(×${nightRate(park)})</div>
+          ${routeStatsHtml(x)}
+          <div class="route-ops"><button class="mini-btn rl-more${detailOpen?' on':''}" data-more="${r.id}">${detailOpen?'閉じる▲':'くわしく▼'}</button></div>
+        ${detailOpen?routeDeepHtml(x):''}
         </div>`;}).join('')+'</div>';
     }
     /* ── 2026-10-21：満席の路線に、大きい機体を勧める ──
@@ -11016,16 +11224,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     /* 路線カードの引き出しは1本だけ。くわしく／機材／ダイヤ のどれかを開くと他は閉じる。
        同じものをもう一度押せば閉じる。カードが二重三重に伸びないので、下の路線が流れにくい */
-    function openRouteDrawer(id,which){
+    function openRouteDrawer(id){
       if(!state.openRoute)state.openRoute={};
-      const was={detail:!!state.openRoute[id],plane:state.pickFor===id,tune:state.editRoute===id};
-      state.openRoute[id]=false;state.pickFor=null;state.editRoute=null;
-      if(!was[which]){
-        if(which==='detail')state.openRoute[id]=true;
-        else if(which==='plane')state.pickFor=id;
-        else state.editRoute=id;
-      }
-      sfx.tap();render();
+      state.openRoute[id]=!state.openRoute[id];sfx.tap();render();
     }
     /* ── 右の「運用を組む」まで画面を送る（2026-10-21）──
        使うのは2か所：下のタブを押したときと、一覧の「＋ 航路をつくる」を押したとき。
@@ -11057,24 +11258,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
        if(mb)mb.addEventListener('click',()=>{
          state.panelView='routes';state.draftOpen=true;sfx.tap();render();
          goToPanel();});}
-      /* 要約の行を押したら、下の詳しいカードを開いて、そこまで運ぶ */
-      document.querySelectorAll('[data-rmgo]').forEach(b=>b.addEventListener('click',()=>{
-        const id=b.dataset.rmgo;
-        if(!state.openRoute)state.openRoute={};
-        state.openRoute[id]=true;state.pickFor=null;state.editRoute=null;
-        sfx.tap();render();
-        const card=document.querySelector(`[data-more="${id}"]`);
-        if(card)card.closest('.route-card,.rl-card,div')?.scrollIntoView({behavior:'smooth',block:'center'});
-      }));
-      document.querySelectorAll('.rl-more').forEach(b=>b.addEventListener('click',()=>openRouteDrawer(b.dataset.more,'detail')));
-      document.querySelectorAll('.rt-plane').forEach(b=>b.addEventListener('click',()=>openRouteDrawer(b.dataset.r,'plane')));
-      document.querySelectorAll('.rt-tune').forEach(b=>b.addEventListener('click',()=>openRouteDrawer(b.dataset.r,'tune')));
+      document.querySelectorAll('.rl-more').forEach(b=>b.addEventListener('click',()=>openRouteDrawer(b.dataset.more)));
     }
     function bindFleetControls(){bindSections();bindMasterDetail();
       {const os=byId('openShop');if(os)os.addEventListener('click',openShop);}
-      /* 2026-10-26：設定そのものは窓（renderFleetModal）が受け持つ。
-         ここは一覧の「⚙ 設定を変える」を窓につなぐだけ。 */
-      document.querySelectorAll('.fl-setup').forEach(b=>b.addEventListener('click',()=>openFleetSetup(b.dataset.plane)));
       /* 2026-10-17：行先ブロックのドラッグ＆ドロップは廃止。
          路線に積む機材は、路線のカード（航路タブ）で選ぶ。 */}
     /* ── 2026-11-16：タブが転んだときに白紙にしない ──
@@ -11117,10 +11304,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       }
       const market=routeMarket(state.base,target),dests=Object.keys(airports).filter(n=>n!==state.base);
       if(state.panelView==='fleet'){
-        byId('panel').innerHTML=`<h2>機材</h2><p>購入した機材を、作成済みの航路へ配属します。</p>`
-          +`<button class="btn shop-open" id="openShop" style="margin-top:12px">🛒 お買い物（飛行機・機材・施設）</button>`;
-        byId('wide').innerHTML=fleetBoardHtml();
-        bindFleetControls();return}
+        byId('panel').innerHTML=fleetBoardHtml();
+        bindFleetControls();bindBoard();return}
       if(state.panelView==='company'){byId('panel').innerHTML=companyHtml();byId('wide').innerHTML=companyWideHtml();bindSections();bindMasterDetail();
         /* 2026-10-18：会社タブの路線一覧は、並べ替え・カード/時刻表・くわしく が
            どれも結ばれておらず、押しても何も起きなかった（航路タブ側にしか無かった） */
@@ -11328,7 +11513,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           ? `<div class="rt-mk"><h3 class="step-title">🆕 新たに航路をつくる</h3>`
             +`<button type="button" class="mini-btn" id="closeDraft">✕ やめる</button>`
             +`</div>`
-          : `<button class="btn secondary" id="openDraft">＋ 新たに航路をつくる</button>${routeMiniListHtml()}`}
+          : `<button class="btn secondary" id="openDraft">＋ 新たに航路をつくる</button>`}
         ${/* 2026-10-22：季節と天気の帯は、路線づくりの最中は出さない。
               5項目の流れのあいだに挟まると、どこまで決めたのかが分からなくなる */''}
         ${draftOpen?'':(()=>{const s=seasonOf(state.week),c=calendarOf(state.week);return `<div class="season-bar"><span class="s-ic">${s.ic}</span><div><b>${c.year}年目 ${c.month} 第${c.weekOfMonth}週${c.event?`（${c.event}）`:''}</b><small>${s.note}</small></div><span class="s-eff">観光 ×${s.leisure.toFixed(2)}<br>出張 ×${s.biz.toFixed(2)}</span></div>`;})()}
@@ -11460,15 +11645,9 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
               作成中だけ出す。決算ボタンと提案は地図の下（#wide）の先頭へ移した。 */''}
         ${/* 2026-10-23：決算ボタンはヘッダー（社名の横）へ移した。
               航路タブの中に置くと、路線を組んでいる最中の視界に常に入って邪魔になる。 */''}`;
-        if(!draftOpen)byId('panel').innerHTML='';
-        /* 一覧は横幅があるほど読みやすいので、地図の下へ回す */
-        /* 2026-10-25：決算レポートは会社タブ（経営の記録＞今週の決算）へ移した。
-           航路タブに出るのは航路のことだけにする。
-           決算を押した直後は advanceWeek() が会社タブへ連れていく。 */
-        /* 提案は、右の欄を空けたぶんここへ（2026-10-23）。
-           作成中は右に出しているので、二重にならないよう出し分ける */
-        byId('wide').innerHTML=`${draftOpen?'':suggestHtml()}`
-          +`<div id="currentRoutes">${routeListHtml()}</div>${masterDetail('fare',[{k:'fare',ic:'💴',label:'運賃の一括設定',sub:'全路線をまとめて上げ下げ',body:()=>farePolicyHtml()}],{narrow:true,lazy:true})}`;
+        /* 2026-12-22：つくっていないときは、右の欄が路線の一覧になる（1画面に収める） */
+        if(!draftOpen)byId('panel').innerHTML=routeBoardHtml();
+        bindBoard();
         bindRouteDrawers();
         bindSections();bindMasterDetail();
         /* 2026-10-23：空きマスを押すと「地図から選ぶ」待ちになる。もう一度押すと解除 */
@@ -11502,33 +11681,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
            createRouteWithPlane(id);});}
         /* 2026-10-23：決算ボタンはヘッダーに1つだけ置いてあり、起動時に1回だけ束ねる。
            ここで毎回束ねると、描き直すたびに同じ処理が重なっていく */
-        document.querySelectorAll('.sg-card').forEach(b=>b.addEventListener('click',()=>{sfx.pop();applySuggestion(Number(b.dataset.i));}));
-        {const sc=document.querySelector('.sg-close');if(sc)sc.addEventListener('click',()=>{sfx.tap();state.suggestions=null;render();});}
-        document.querySelectorAll('.rt-freq').forEach(b=>b.addEventListener('click',()=>changeFreq(b.dataset.r,Number(b.dataset.d))));
-        document.querySelectorAll('[data-rsort]').forEach(b=>b.addEventListener('click',()=>{state.routeSort=b.dataset.rsort;sfx.tap();render();}));document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{state.routeView=b.dataset.view;sfx.tap();render();}));
-        document.querySelectorAll('.rt-season').forEach(b=>b.addEventListener('click',()=>cycleRouteSeason(b.dataset.r)));
-        /* 2026-10-21：撤退は押した瞬間に消え、取り消せなかった。
-           機体の売却もゲームのリセットも2度押しなのに、ここだけ無防備だった。
-           しかも隣のボタンとのすきまは0pxで、27pxの高さで並んでいた。 */
-        document.querySelectorAll('.rt-del').forEach(b=>b.addEventListener('click',()=>{
-          if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='本当に撤退？';b.classList.add('danger');sfx.tap();return;}
-          deleteRoute(b.dataset.r);}));
-      document.querySelectorAll('.pick-plane[data-rp]').forEach(b=>b.addEventListener('click',()=>{
-        const r=state.routes.find(x=>x.id===b.dataset.rp);
-        if(r&&r.aircraftId===b.dataset.plane){state.pickFor=null;sfx.tap();return render();}  /* 同じ機体なら閉じるだけ */
-        state.pickFor=null;assignRoute(b.dataset.plane,b.dataset.rp);}));
-      document.querySelectorAll('.rp-off').forEach(b=>b.addEventListener('click',()=>{
-        const r=state.routes.find(x=>x.id===b.dataset.r);if(!r||!r.aircraftId)return;
-        state.pickFor=null;unassignRoute(r.aircraftId,r.id);}));
-        document.querySelectorAll('[data-redit]').forEach(b=>b.addEventListener('click',()=>editRouteField(b.dataset.r,b.dataset.redit,b.dataset.v)));
         document.querySelectorAll('[data-pread]').forEach(b=>b.addEventListener('click',()=>runPreAd(b.dataset.dest,b.dataset.pread)));
-        document.querySelectorAll('[data-fp]').forEach(b=>b.addEventListener('click',()=>{
-          const p=farePolicy(),k=b.dataset.fp,v=b.dataset.v;
-          p[k]=(k==='mode')?v:Number(v);sfx.tap();render();}));
-        {const fa=byId('fpApply');if(fa)fa.addEventListener('click',()=>{
-          const n=applyFarePolicy();sfx.chime();
-          notice(n?`運賃の方針を当てました（${n}路線を変更）。`:'変更が必要な路線はありませんでした。');
-          saveGame();render();});}
         return;
       }
       /* 右は「どこの空港で、いま何ができるか」だけ。読む情報は地図の下の板へ */
@@ -11660,7 +11813,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       render();
     }
     /* 路線カードの下に開く、ダイヤの直し欄 */
-    function routeEditHtml(r){
+    function routeEditHtml(r,part){
       const pl=state.planes.find(p=>p.id===r.aircraftId),type=pl?pl.type:'ATR42';
       const park=r.park||state.base,legs=routeLegs(r);
       const slots=DEP_SLOTS.map(t=>{
@@ -11674,11 +11827,11 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       }).join('');
       const dys=routeDays(r),bz=legs.length?bizRatio(legs[0][0],legs[0][1]):0.5;
       return `<div class="rt-edit-box">
-        <div class="ref-lab">出発時刻</div><div class="seg slot-seg">${slots}</div>
+        ${part==='time'?`<div class="ref-lab">出発時刻</div><div class="seg slot-seg">${slots}</div>
         <div class="ref-lab">運航する曜日<span>${daysLabel(r)}・週${r.frequency}便</span></div>
         <div class="dow-row">${DOW.map((nm,i)=>{const on=dys.includes(i),we=(i===0||i===6),m=DOW_BIZ[i]*bz+DOW_LEI[i]*(1-bz);
-          return `<button type="button" class="dow-btn${on?' on':''}${we?' we':''}" data-redit="dow" data-r="${r.id}" data-v="${i}">${nm}<i>×${m.toFixed(2)}</i></button>`;}).join('')}</div>
-        ${(()=>{const km=routeMainKm(r),std=standardFare(km),f=fareOf(r),pct=Math.round(f/std*100);
+          return `<button type="button" class="dow-btn${on?' on':''}${we?' we':''}" data-redit="dow" data-r="${r.id}" data-v="${i}">${nm}<i>×${m.toFixed(2)}</i></button>`;}).join('')}</div>`:''}
+        ${part!=='fare'?'':(()=>{const km=routeMainKm(r),std=standardFare(km),f=fareOf(r),pct=Math.round(f/std*100);
           const sc=seatCostOf(r);
           return `<div class="ref-lab">運賃<span>${km.toLocaleString()}km の標準は ${std.toLocaleString()}円</span></div>
           <div class="fare-row">
@@ -11807,6 +11960,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       });
       return n;
     }
+    function fareTradeHtml(){return `
+        <p class="fp-note"><b>土日の割増</b>：観光路線は土日に需要が跳ねるので割増が通りますが、<b>出張路線の土日はもともと弱い</b>ので値上げすると空きます。</p>
+        <div class="fp-trade"><b>どれが得かは一通りではありません</b>
+          <span>💴 <b>予報連動</b>は単価を取りにいけますが、値段が毎週動くので<b>常連がつかず</b>（需要育成が最大14%落ち）、ブランドも伸びません。当たり外れも大きくなります。</span>
+          <span>🧮 <b>原価基準</b>は想定搭乗率${Math.round(COST_BASE_LOAD*100)}%で原価を割るので<b>原価割れしません</b>。値段が動かないぶん路線が育ち、ブランドも上がります。ばらつきが小さいのが強みです。</span>
+          <span>✋ <b>手動・距離基準</b>は読みやすさでは最良。ただし季節の山谷を自分で取りにいく必要があります。</span></div>
+      `;}
     function farePolicyHtml(){
       const p=farePolicy(),n=state.routes.length;
       const seg=(key,opts,cur)=>`<div class="seg fp-seg">${opts.map(o=>`<button type="button" class="seg-btn${String(o.v)===String(cur)?' on':''}" data-fp="${key}" data-v="${o.v}">${o.label}${o.sub?`<small>${o.sub}</small>`:''}</button>`).join('')}</div>`;
@@ -11825,11 +11985,6 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         ${detail}
         <div class="fp-lab">土日の割増<b>+${Math.round((p.weekendUp||0)*100)}%</b></div>
         ${seg('weekendUp',[0,0.1,0.2,0.3].map(v=>({v,label:v?'+'+Math.round(v*100)+'%':'なし'})),p.weekendUp||0)}
-        <p class="fp-note">観光路線は土日に需要が跳ねるので割増が通りますが、<b>出張路線の土日はもともと弱い</b>ので値上げすると空きます。</p>
-        <div class="fp-trade"><b>どれが得かは一通りではありません</b>
-          <span>💴 <b>予報連動</b>は単価を取りにいけますが、値段が毎週動くので<b>常連がつかず</b>（需要育成が最大14%落ち）、ブランドも伸びません。当たり外れも大きくなります。</span>
-          <span>🧮 <b>原価基準</b>は想定搭乗率${Math.round(COST_BASE_LOAD*100)}%で原価を割るので<b>原価割れしません</b>。値段が動かないぶん路線が育ち、ブランドも上がります。ばらつきが小さいのが強みです。</span>
-          <span>✋ <b>手動・距離基準</b>は読みやすさでは最良。ただし季節の山谷を自分で取りにいく必要があります。</span></div>
         ${p.mode==='manual'?'<p class="fp-note">「手動」のあいだ、一括設定は何もしません。路線ごとに運賃を決めてください。</p>'
           :`<button class="btn" id="fpApply" style="margin-top:8px">この方針を全${n}路線に当てる</button>`}
       </div>`;
