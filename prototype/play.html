@@ -5040,9 +5040,16 @@
       for(let it=0;it<120;it++){const sum={};rr.forEach(r=>{const x=w(r);sum[r.from]=(sum[r.from]||0)+x;sum[r.to]=(sum[r.to]||0)+x;});
         const T=real.reduce((t,a)=>t+(sum[a]||0),0);real.forEach(a=>{if(sum[a])g[a]*=Math.sqrt(REAL_PAX_2024[a]/realT*T/sum[a]);});}
       const k=f0/rr.reduce((t,r)=>t+w(r),0);
-      return _paxW={g,k,sBar,seat};}
+      /* もとの路線（社と区間）と、その社の1便あたりの平均。あとから増えた便の上限に使う */
+      const base=new Set(),avg={},fs={};
+      rr.forEach(r=>{base.add(r.carrier+'|'+[r.from,r.to].sort().join('-'));avg[r.carrier]=(avg[r.carrier]||0)+PAX_PER_FREQ*k*w(r);fs[r.carrier]=(fs[r.carrier]||0)+r.frequency;});
+      Object.keys(avg).forEach(c=>avg[c]/=fs[c]);
+      return _paxW={g,k,sBar,seat,base,avg};}
     /* 他社の1便（1日1往復）あたりの週の旅客 */
-    function paxPerFreq(c,from,to){const P=paxFit();return PAX_PER_FREQ*P.k*P.seat(c)/P.sBar*(P.g[from]||1)*(P.g[to]||1);}
+    /* 係数はもとの路線に合わせたものなので、あとから開いた路線や参入の便に掛けると膨らむ
+       （丘珠発の ANA が1便で週3,700人＝機体の席数を超え、ANA が20年で25%太っていた）。その社の平均で頭打ちにする */
+    function paxPerFreq(c,from,to){const P=paxFit(),v=PAX_PER_FREQ*P.k*P.seat(c)/P.sBar*(P.g[from]||1)*(P.g[to]||1);
+      return P.base.has(c+'|'+[from,to].sort().join('-'))?v:Math.min(v,P.avg[c]||PAX_PER_FREQ);}
     /* その社がその区間を1日freq往復したときの、1週間の損益（概算） */
     /* 区間の1日あたりの市場（片道）。他社の採算と同じ土台。幹線は上限つき */
     function rawLegBase(from,to,type){

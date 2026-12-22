@@ -1082,11 +1082,11 @@ const SCAN = () => {
       const T = Object.keys(REAL_PAX_2024).reduce((t, a) => t + (s[a] || 0), 0), R = Object.values(REAL_PAX_2024).reduce((a, b) => a + b, 0);
       const ratio = Object.keys(REAL_PAX_2024).map(a => [a, (s[a] || 0) / T / (REAL_PAX_2024[a] / R)]);
       const all = rivalRoutesBase.reduce((t, r) => t + r.frequency, 0) * 470, now = rivalRoutesBase.reduce((t, r) => t + r.frequency * paxPerFreq(r.carrier, r.from, r.to), 0);
-      return { worst: ratio.reduce((w, x) => Math.abs(x[1] - 1) > Math.abs(w[1] - 1) ? x : w, ['', 1]), sameTotal: Math.abs(now / all - 1) < 0.01, haneda: paxPerFreq('ANA', '羽田', '新千歳'), saga: paxPerFreq('ANA', '羽田', '佐賀') };
+      return { worst: ratio.reduce((w, x) => Math.abs(x[1] - 1) > Math.abs(w[1] - 1) ? x : w, ['', 1]), sameTotal: Math.abs(now / all - 1) < 0.01, okadama: paxPerFreq('ANA', '羽田', '丘珠'), avgAna: paxFit().avg['ANA'], haneda: paxPerFreq('ANA', '羽田', '新千歳'), saga: paxPerFreq('ANA', '羽田', '佐賀') };
     });
     check('他社の規模　空港ごとの旅客が2024年度の実数の比に合い、全体の合計は変わらない',
-      Math.abs(cal.worst[1] - 1) < 0.03 && cal.sameTotal && cal.haneda > cal.saga,
-      `いちばんずれた空港 ${cal.worst[0]} ${cal.worst[1].toFixed(3)}倍・1便あたり 羽田—新千歳 ${Math.round(cal.haneda)}人／羽田—佐賀 ${Math.round(cal.saga)}人`);
+      Math.abs(cal.worst[1] - 1) < 0.03 && cal.sameTotal && cal.haneda > cal.saga && cal.okadama <= cal.avgAna + 1e-6,
+      `いちばんずれた空港 ${cal.worst[0]} ${cal.worst[1].toFixed(3)}倍・1便あたり 羽田—新千歳 ${Math.round(cal.haneda)}人／羽田—佐賀 ${Math.round(cal.saga)}人・新しく開いた便は ${Math.round(cal.okadama)}人まで（ANAの平均）`);
 
     /* 2026-12-10：参入した他社は、自社の搭乗率が80%を切るか採算が合わなくなれば8週ごとに1便ずつ引く（居座らない） */
     const wd = await page.evaluate(() => {
