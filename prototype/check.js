@@ -299,7 +299,7 @@ const SCAN = () => {
       const picks = [...document.querySelectorAll('#wide .md-pick .md-item')];
       const out = { n: picks.length, inSide: document.querySelectorAll('#panel .md-pick').length, bodies: [] };
       /* 7つとも押して、右の欄が切り替わり、はみ出さないか（ホテル・業務提携は 2026-11-30 に足した） */
-      ['ad', 'route', 'bank', 'stock', 'own', 'intl', 'hotel', 'deal'].forEach(k => {
+      ['ad', 'route', 'bank', 'stock', 'own', 'intl', 'hotel', 'deal', 'consult'].forEach(k => {
         const b = document.querySelector(`#wide .md-pick [data-k="${k}"]`);
         if (!b) { out.bodies.push(k + ':札がない'); return; }
         b.click();
@@ -311,7 +311,7 @@ const SCAN = () => {
       });
       return out;
     });
-    check('企画タブ　選択肢は地図の下にある', promo.n === 8 && promo.inSide === 0,
+    check('企画タブ　選択肢は地図の下にある', promo.n === 9 && promo.inSide === 0,
       '下に' + promo.n + '個・右に' + promo.inSide + '個');
     check('企画タブ　押すと右の欄に中身が出る', promo.bodies.every(x => x.includes('✓')),
       promo.bodies.join(' / '));
@@ -792,6 +792,56 @@ const SCAN = () => {
     check('提携　就航支援の路線を止めると補助金を返す', biz.got > 0 && biz.repaid, `受け取り ${Math.round(biz.got / 1e6)}M → 返還 ${biz.repaid ? 'あり' : 'なし'}`);
     check('提携・ホテル　選ぶ札にメリットとデメリットが出る', biz.dealPC.pro >= 4 && biz.dealPC.con === biz.dealPC.pro && biz.hotelPC.pro >= 1 && biz.hotelPC.con === biz.hotelPC.pro,
       `提携 ${biz.dealPC.pro}枚・ホテル ${biz.hotelPC.pro}枚`);
+
+    /* 企画の充実（2026-12-22）：ホテルの手・社債と預金・株の手続き・コンサル */
+    const plan = await page.evaluate(() => {
+      const o = {};
+      resetGame(); state.selectedBase = '福岡'; startGame(); state.difficulty = 'normal'; state.cash = 3e11; state.weather = null; state.chapter = 2;
+      const keep = seatCap; seatCap = () => 1e9; const all = [0, 1, 2, 3, 4, 5, 6];
+      ['宮古', '石垣', '仙台', '小松', '松山', '高知'].forEach((to, i) => { leasePlaneById(i < 2 ? 'A320' : 'E175'); const pl = state.planes[state.planes.length - 1];
+        state.routes.push({ id: 'p' + i, from: '福岡', stops: [to], park: '福岡', frequency: 7, fare: '普通', timeBand: DEP_SLOTS[i * 2].k, days: all, trips: 1, season: 'all', matWeeks: 16, aircraftId: pl.id }); });
+      state.fleetSetup = null; invalidateInf();
+      /* 使わなければ何も動かない */
+      o.idle = consultSave() === 0 && staffSat() === 0 && ownProcMood() === 0 && financeWeek(1e9).net === 0 && consultWeek(1e9).fee === 0;
+      /* ホテル：満室なら高く・増築が得、空いていれば安くが得 */
+      buildHotel('宮古'); const ha = hotelArrivals, ra = rivalArrivalsLeisure; rivalArrivalsLeisure = () => 0;
+      const best = g => { hotelArrivals = () => g; return ['low', 'std', 'high'].map(f => [f, hotelWeek('宮古', { fee: f }).net]).sort((a, b) => b[1] - a[1])[0][0]; };
+      o.feeFull = best(6000); o.roomFull = hotelWeek('宮古', { rooms: 250 }).net > hotelWeek('宮古').net; o.feeEmpty = best(800); o.roomEmpty = hotelWeek('宮古', { rooms: 250 }).net < hotelWeek('宮古').net;
+      hotelArrivals = ha; rivalArrivalsLeisure = ra;
+      const w0 = netWorth(); upgradeHotel('宮古', 'room'); upgradeHotel('宮古', 'lv'); o.hotel = state.hotels['宮古'].rooms === 250 && !!state.hotels['宮古'].lv && Math.abs(netWorth() - w0) < 10;
+      /* 社債：借りても純資産は同じ。利息は銀行より安い。満期に全額を返す。預金も同じ */
+      o.noBond = creditRating().v === 0; for (let i = 0; i < 12; i++) state.history.push({ week: i, net: 1, cash: 1 });
+      const w1 = netWorth(); issueBond(5e9, 3); makeDeposit(2e9, 1); o.worth = netWorth() === w1 && bondTotal() === 5e9 && depositTotal() === 2e9;
+      o.rate = state.bonds[0].rate < loanRate() * 52 && DEPOSIT[3] < RATINGS[4].rate;
+      const sh = state.week; state.week = state.bonds[0].end; const c1 = state.cash, f = financeWeek(0); o.back = state.cash - c1 === -5e9 + 2e9 && f.net === Math.round(2e9 * .012) && !state.bonds.length && !state.deposits.length; state.week = sh;
+      issueBond(1e15, 3); o.cap = bondTotal() === 0;
+      makeDeposit(1e9, 3); { const c = state.cash; state.cash = -5e8; coverByDeposit([]); o.cover = state.cash === 5e8 && !state.deposits.length; state.cash = c; }
+      /* 株の手続き */
+      state.listed = true; state.shareUnits = 10000; state.floatUnits = 4000; state.ipoWeek = 1; state.week = 54;
+      state.yearbook = [{ fy: 1, net: 1e9, routes: 6 }]; state.trust = 0;
+      moveMarketTier(); o.tier = state.mktTier === 1 && ownProcMood() > 0;
+      state.floatUnits = 2000; for (let i = 0; i < 26; i++) financeWeek(0); o.drop = state.mktTier === 0; state.floatUnits = 4000;
+      makePledge('profit'); state.yearbook.push({ fy: 2, net: 2e9 }); judgePledge(); const t1 = state.trust; makePledge('profit'); state.yearbook.push({ fy: 3, net: 1 }); judgePledge(); o.pledge = t1 > 0 && state.trust < 0 && !state.pledge;
+      setEsop(true); o.esop = staffSat() === ESOP.sat; setEsop(false); state.listed = false; state.shareUnits = 0; state.floatUnits = 0;
+      /* コンサル：効き目は徐々に出て、1社だけ、終わると薄れ、しばらく頼めない */
+      const oh0 = overheadWeekly(1e9); hireConsult('cost'); hireConsult('fin'); o.one = state.consult.k === 'cost'; const oh1 = overheadWeekly(1e9);
+      state.week += 13; const oh2 = overheadWeekly(1e9); state.week += 12; consultWeek(1e9); state.week++; const oh3 = overheadWeekly(1e9); hireConsult('cost'); o.rest = !state.consult; state.week += 52; const oh4 = overheadWeekly(1e9);
+      o.cost = oh1 === oh0 && oh2 < oh0 * .9 && oh3 < oh0 * .9 && oh4 === oh0;
+      hireConsult('route'); o.diag = !!state.consultRep && state.consultRep.spill.length + state.consultRep.empty.length > 0; endConsult();
+      /* 1年まわして落ちない・画面がはみ出さない */
+      state.listed = true; state.shareUnits = 10000; state.floatUnits = 4000; state.ipoWeek = 1; hireConsult('service'); setEsop(true); makeDeposit(1e9, 1);
+      for (let i = 0; i < 30; i++) { invalidateInf(); settleWeek(); } o.run = isFinite(state.cash) && state.lastWeekReport.finx < 0 && !state.consult;
+      o.over = [];
+      [['bank', 'loan'], ['bank', 'bond'], ['bank', 'dep'], ['own', 'main'], ['own', 'proc'], ['hotel'], ['consult']].forEach(([k, t]) => { state.panelView = 'promo'; state.mdSel = Object.assign({}, state.mdSel, { promo: k }); if (t) state[k === 'bank' ? 'bankTab' : 'ownTab'] = t; render();
+        const R = document.getElementById('panel').getBoundingClientRect().right, n = [...document.querySelectorAll('#panel *')].filter(e => e.getBoundingClientRect().right > R + 1).length; if (n || document.querySelectorAll('#panel *').length < 5) o.over.push(k + (t || '') + n); });
+      seatCap = keep; return o;
+    });
+    check('企画の充実　使わなければ数字は動かない', plan.idle, '');
+    check('ホテルの手　満室なら高く・増築、空いていれば安くが得', plan.feeFull === 'high' && plan.feeEmpty === 'low' && plan.roomFull && plan.roomEmpty && plan.hotel, JSON.stringify([plan.feeFull, plan.feeEmpty, plan.roomFull, plan.roomEmpty, plan.hotel]));
+    check('社債と預金　純資産は変わらず、満期に戻り、枠を超えられない', plan.noBond && plan.worth && plan.rate && plan.back && plan.cap && plan.cover, JSON.stringify([plan.noBond, plan.worth, plan.rate, plan.back, plan.cap, plan.cover]));
+    check('株の手続き　市場の変更と降格・公約・持株会', plan.tier && plan.drop && plan.pledge && plan.esop, JSON.stringify([plan.tier, plan.drop, plan.pledge, plan.esop]));
+    check('コンサル　徐々に効き、1社だけ、終わると薄れる', plan.one && plan.cost && plan.rest && plan.diag, JSON.stringify([plan.one, plan.cost, plan.rest, plan.diag]));
+    check('企画の充実　半年まわしても落ちず、欄からはみ出さない', plan.run && plan.over.length === 0, JSON.stringify([plan.run, plan.over]));
 
     /* 後半の重さ（2026-11-30）。機体50機・路線100本で、決算5.6秒・会社タブ0.9秒だった */
     const perf = await page.evaluate(() => {
