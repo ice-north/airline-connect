@@ -299,42 +299,22 @@ const SCAN = () => {
                       trips: 1, planeId: null, pick: null };
       createRoute(); assignRoute(state.planes[0].id, state.routes[0].id);
       state.panelView = 'promo'; render();
-      const picks = [...document.querySelectorAll('#wide .md-pick .md-item')];
-      const out = { n: picks.length, inSide: document.querySelectorAll('#panel .md-pick').length, bodies: [] };
-      /* 7つとも押して、右の欄が切り替わり、はみ出さないか（ホテル・業務提携は 2026-11-30 に足した） */
+      const picks = [...document.querySelectorAll('#panel [data-biz]')];
+      const out = { n: picks.length, bodies: [] };
+      /* 9つとも押して、窓に中身が出るか（ホテル・業務提携は 2026-11-30 に足した） */
       ['ad', 'route', 'bank', 'stock', 'own', 'intl', 'hotel', 'deal', 'consult'].forEach(k => {
-        const b = document.querySelector(`#wide .md-pick [data-k="${k}"]`);
+        const b = document.querySelector(`#panel [data-biz="${k}"]`);
         if (!b) { out.bodies.push(k + ':札がない'); return; }
         b.click();
-        const h = (document.querySelector('#panel h2') || {}).textContent || '';
-        const side = document.getElementById('panel').getBoundingClientRect().right;
-        const over = [...document.querySelectorAll('#panel *')].filter(e => e.getBoundingClientRect().right > side + 1).length;
-        const empty = document.querySelectorAll('#panel *').length < 2;
-        out.bodies.push(k + (empty ? ':中身が空' : over ? ':はみ出し' + over : '✓') + '／' + h.trim());
+        const w = document.querySelector('#listWin .fw-in');
+        out.bodies.push(k + (!w || w.querySelectorAll('*').length < 2 ? ':中身が空' : /出せませんでした/.test(w.textContent) ? ':転んだ' : '✓'));
+        closeListWin();
       });
       return out;
     });
-    check('企画タブ　選択肢は地図の下にある', promo.n === 9 && promo.inSide === 0,
-      '下に' + promo.n + '個・右に' + promo.inSide + '個');
-    check('企画タブ　押すと右の欄に中身が出る', promo.bodies.every(x => x.includes('✓')),
+    check('企画タブ　9つの項目が、右の欄の一覧に全部見えている', promo.n === 9, promo.n + '個');
+    check('企画タブ　押すと窓に中身が出る', promo.bodies.every(x => x.includes('✓')),
       promo.bodies.join(' / '));
-
-    /* 1列になる狭い画面では、選択肢が中身より先に来ていないと選べない */
-    for (const w of [900, 793, 375]) {
-      const page2 = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: w, height: 900 } });
-      await page2.goto(url, { waitUntil: 'domcontentloaded' });
-      await page2.waitForTimeout(900);
-      const ord = await page2.evaluate(() => {
-        document.querySelectorAll('.title-screen,#tutorial,.tut-restore').forEach(e => e.style.display = 'none');
-        state.selectedBase = Object.keys(airports)[0]; startGame();
-        state.panelView = 'promo'; render();
-        const y = id => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY);
-        return { wide: y('wide'), panel: y('panel') };
-      });
-      check(`企画タブ　${w}px で選択肢が中身より上にある`, ord.wide < ord.panel,
-        '選択肢 ' + ord.wide + 'px / 中身 ' + ord.panel + 'px');
-      await page2.close();
-    }
 
     /* 2026-11-22：高い機体（生産中）に、値段に見合う中身があるか */
     const fleet = await page.evaluate(() => {
@@ -773,11 +753,11 @@ const SCAN = () => {
       thin.aircraftId = null; const cash0 = state.cash; invalidateInf(); settleWeek();
       const repaid = d.end <= state.week && (state.lastWeekReport.deals || 0) < 0;
       /* 選ぶ札にメリットとデメリット */
-      state.panelView = 'promo'; state.mdSel = Object.assign({}, state.mdSel, { promo: 'deal' }); render();
-      const dealPC = { pro: document.querySelectorAll('#panel .pc-pro').length, con: document.querySelectorAll('#panel .pc-con').length };
-      state.mdSel.promo = 'hotel'; thin.aircraftId = state.planes[2].id; render();
-      const hotelPC = { pro: document.querySelectorAll('#panel .pc-pro').length, con: document.querySelectorAll('#panel .pc-con').length };
-      seatCap = keepCap;
+      state.panelView = 'promo'; openListWin({ k: 'biz', id: 'deal' });
+      const dealPC = { pro: document.querySelectorAll('#listWin .pc-pro').length, con: document.querySelectorAll('#listWin .pc-con').length };
+      thin.aircraftId = state.planes[2].id; openListWin({ k: 'biz', id: 'hotel' });
+      const hotelPC = { pro: document.querySelectorAll('#listWin .pc-pro').length, con: document.querySelectorAll('#listWin .pc-con').length };
+      closeListWin(); seatCap = keepCap;
       return { resort, city, paid, v, back, tFull, tThin, got, repaid, dealPC, hotelPC };
     });
     const lock = await page.evaluate(() => {
@@ -835,8 +815,8 @@ const SCAN = () => {
       state.listed = true; state.shareUnits = 10000; state.floatUnits = 4000; state.ipoWeek = 1; hireConsult('service'); setEsop(true); makeDeposit(1e9, 1);
       for (let i = 0; i < 30; i++) { invalidateInf(); settleWeek(); } o.run = isFinite(state.cash) && state.lastWeekReport.finx < 0 && !state.consult;
       o.over = [];
-      [['bank', 'loan'], ['bank', 'bond'], ['bank', 'dep'], ['own', 'main'], ['own', 'proc'], ['hotel'], ['consult']].forEach(([k, t]) => { state.panelView = 'promo'; state.mdSel = Object.assign({}, state.mdSel, { promo: k }); if (t) state[k === 'bank' ? 'bankTab' : 'ownTab'] = t; render();
-        const R = document.getElementById('panel').getBoundingClientRect().right, n = [...document.querySelectorAll('#panel *')].filter(e => e.getBoundingClientRect().right > R + 1).length; if (n || document.querySelectorAll('#panel *').length < 5) o.over.push(k + (t || '') + n); });
+      [['bank', 'loan'], ['bank', 'bond'], ['bank', 'dep'], ['own', 'main'], ['own', 'proc'], ['hotel'], ['consult']].forEach(([k, t]) => { state.panelView = 'promo'; if (t) state[k === 'bank' ? 'bankTab' : 'ownTab'] = t; openListWin({ k: 'biz', id: k });
+        const B = document.querySelector('#listWin .pg-box').getBoundingClientRect(), n = [...document.querySelectorAll('#listWin .fw-in *')].filter(e => { const c = e.getBoundingClientRect(); return c.left >= B.left && c.left < B.right - 4 && c.right > B.right + 2; }).length; if (n || document.querySelectorAll('#listWin .fw-in *').length < 5) o.over.push(k + (t || '') + n); }); closeListWin();
       seatCap = keep; return o;
     });
     check('企画の充実　使わなければ数字は動かない', plan.idle, '');
@@ -1451,10 +1431,10 @@ const SCAN = () => {
       const r = await page.evaluate(() => {
         const out = { over: [], miss: [], nav: [] };
         const de = document.documentElement, big = e => e.scrollHeight - e.clientHeight > 1 || e.scrollWidth - e.clientWidth > 1;
-        ['airport', 'fleet', 'routes', 'company'].forEach(v => { state.panelView = v; render(); pinNav();
+        ['airport', 'fleet', 'routes', 'company', 'promo'].forEach(v => { state.panelView = v; render(); pinNav();
           if (innerWidth <= 900) out.nav.push(Math.round(document.querySelector('.map-actions').getBoundingClientRect().top));
-          if (v === 'airport' || v === 'company') return;
           if (de.scrollHeight > innerHeight || big(byId('panel'))) out.over.push(v);
+          if (v !== 'fleet' && v !== 'routes') return;
           /* 全ページをめくって、1件も欠けず重ならないか。行が箱からはみ出していないか */
           const key = v === 'fleet' ? 'fleet' : 'routes', at = v === 'fleet' ? 'lbplane' : 'lbroute', got = [];
           lbUi.page[key] = 0; fillPage(key);
@@ -1471,11 +1451,12 @@ const SCAN = () => {
         openListWin({ k: 'time' }); body('時刻表'); openListWin({ k: 'fare', tab: 'set' }); body('一括'); openListWin({ k: 'fare', tab: 'trade' }); body('どれが得か');
         openListWin({ k: 'plane', id: state.planes[0].id }); body('機体'); closeListWin();
         /* 会社：5枚の札と、記録の窓。どのページでも、文字が箱の下や右で切れないこと */
-        const flow = (root, k) => { const o = root.id === 'panel' ? root : root.querySelector('.lw-body');
+        const flow = (root, k) => { const o = root.id === 'panel' ? root : root.querySelector('.lw-body,.shop-body,.pd-list,.paged') || root;
           if (de.scrollHeight > innerHeight || big(o)) out.over.push('会社' + k);
           const bx = root.querySelector('.pg-box'), b = bx.getBoundingClientRect(); let last = 0;
           bx.querySelectorAll('*').forEach(e => { if (e.children.length) return;
             for (const c of e.getClientRects()) { if (!c.width) continue; last = Math.max(last, c.right);
+              if (e.closest('option,[hidden]')) continue;
               if (c.bottom > b.bottom + 2 || (c.left >= b.left && c.left < b.right - 4 && c.right > b.right + 2)) out.over.push('会社' + k + '「' + (e.textContent || e.tagName).slice(0, 8) + '」'); } });
           const sel = root.querySelector('.pg-bar select');   /* 最後のページまでめくれば、最後の文字が見える */
           if (sel) { sel.value = String(sel.options.length - 1); sel.dispatchEvent(new Event('change')); const bb = root.querySelector('.pg-box').getBoundingClientRect(); let mx = -1e9;
@@ -1485,6 +1466,14 @@ const SCAN = () => {
         ['week', 'info', 'road', 'rank', 'rec'].forEach(t => { document.querySelector('[data-cotab="' + t + '"]').click(); flow(byId('panel'), t); });
         const names = document.querySelectorAll('#panel [data-rec]').length; if (names !== recordItems().length) out.miss.push('記録' + names);
         [...recordItems().map(x => x.k), 'name', 'sys'].forEach(k => { openListWin({ k: 'rec', id: k }); flow(byId('listWin'), k); }); closeListWin();
+        /* 空港・企画と、買い物・図鑑・機体の設定・長いお知らせ */
+        state.panelView = 'airport'; state.selected = '福岡'; render(); flow(byId('panel'), '空港');
+        airportItems('福岡').forEach(x => { openListWin({ k: 'ap', id: x.k }); flow(byId('listWin'), '空港' + x.k); });
+        promoItems().forEach(x => { openListWin({ k: 'biz', id: x.k }); flow(byId('listWin'), '企画' + x.k); }); closeListWin();
+        ['air', 'equip', 'facility'].forEach(t => { state.shopTab = t; openShop(); flow(byId('shopModal'), '買い物' + t); closeShop(); }); state.shopTab = 'air';
+        openFleetSetup(state.planes[0].id); flow(byId('fleetModal'), '設定'); closeFleetSetup(true);
+        openPedia(); ['plane', 'airport', 'carrier'].forEach(t => { document.querySelector(`[data-pdtab="${t}"]`).click(); flow(byId('pedia'), '図鑑' + t); document.querySelectorAll('.pd-head')[3].click(); flow(byId('pedia'), '図鑑を開く' + t); }); byId('pedia').remove();
+        state.panelView = 'company'; render();
         /* つくる欄：3枚の札と、機体えらびの窓 */
         state.panelView = 'routes'; render(); byId('makeRouteTop').click();
         const mk = k => { if (de.scrollHeight > innerHeight || big(byId('panel')) || big(document.querySelector('.dm-main'))) out.over.push('つくる' + k); };
@@ -1500,7 +1489,7 @@ const SCAN = () => {
       });
       r.over.forEach(x => over.push(w + ':' + x)); r.miss.forEach(x => miss.push(w + ':' + x)); if (r.nav.length) nav[w] = r.nav;
     }
-    check('1画面　機材・航路・会社・つくる欄・明細の窓が、PCでもスマホでも縦にも横にもはみ出さない', !over.length, [...new Set(over)].slice(0, 6).join(' / '));
+    check('1画面　5つのタブ・買い物・図鑑・設定・明細の窓が、PCでもスマホでも縦にも横にもはみ出さない', !over.length, [...new Set(over)].slice(0, 6).join(' / '));
     check('1画面　ページをめくると、全部の路線と機体が1回ずつ出る・つくる欄から就航できる', !miss.length, miss.join(' / '));
     check('1画面　スマホでタブを替えても、タブの帯の場所が動かない', Object.values(nav).every(a => new Set(a).size === 1), JSON.stringify(nav));
     const op = await page.evaluate(() => {
@@ -1528,6 +1517,19 @@ const SCAN = () => {
       const id = lbUi.win.id; q('[data-lwstep="1"]').click(); o.step = lbUi.win.id !== id; closeListWin(); return o;
     });
     check('1画面　会社の窓の操作（社名・調査・表示・返却・売却の2度押し・次の記録へ）が効く', Object.values(co).every(Boolean), JSON.stringify(co));
+    /* タイトルと、本社をえらぶ前の画面。長いお知らせは真ん中だけをめくる形になる */
+    const ts = [];
+    for (const [w, h] of [[1280, 800], [1366, 650], [390, 844], [375, 667]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
+      ts.push(...await page.evaluate(async () => { const o = [], t = byId('titleScreen'), n = innerWidth + ':';
+        t.classList.remove('hidden'); if (t.scrollHeight > innerHeight) o.push(n + 'タイトル' + t.scrollHeight);
+        document.querySelector('[data-t="config"]').click(); const c = byId('tsConfig').getBoundingClientRect(); if (c.top < 0 || c.bottom > innerHeight) o.push(n + '設定' + c.top); hideTitle();
+        resetGame(); state.base = state.selectedBase = null; state.selected = '松山'; state.panelView = 'airport'; render();
+        const b = byId('setBase'), r = b && b.getBoundingClientRect(); if (document.documentElement.scrollHeight > innerHeight || !r || r.bottom > innerHeight) o.push(n + '本社えらび');
+        showTutorialBrief(); await null; const k = document.querySelector('#tutBrief .event-card').getBoundingClientRect(), g = byId('tutStart').getBoundingClientRect(); if (k.top < 0 || k.bottom > innerHeight || g.bottom > innerHeight) o.push(n + '案内の札');
+        g.width && byId('tutStart').click(); if (byId('tutBrief')) o.push(n + 'はじめるが効かない'); return o; }));
+    }
+    check('1画面　タイトル・設定・本社えらび・案内の札が画面に収まる', !ts.length, ts.join(' / '));
     check('1画面　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }
