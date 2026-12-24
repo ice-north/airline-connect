@@ -142,7 +142,7 @@
     .flight-bubble{position:absolute;z-index:9;transform:translate(-50%,-125%);background:#fff;border:2px solid #ffce6b;border-radius:12px;padding:7px 10px;font-size:14px;color:#2a4657;box-shadow:0 8px 20px #0003;white-space:nowrap;pointer-events:none;font-weight:500}
     .flight-bubble:after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:7px solid transparent;border-top-color:#ffce6b}
     .flight-bubble small{display:block;font-weight:400;color:#405964;margin-top:2px}
-    #radio{position:absolute;left:14px;bottom:70px;z-index:8;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:min(72%,330px)}
+    #radio{position:absolute;left:14px;bottom:112px;z-index:8;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:min(72%,330px)}
     .radio-bubble{display:flex;align-items:flex-start;gap:7px;background:#ffffffee;border:2px solid #cfe6f2;border-radius:14px;padding:6px 11px 6px 7px;box-shadow:0 6px 16px #0002;transition:opacity .4s,transform .4s}
     .radio-bubble.out{opacity:0;transform:translateX(-16px)}
     .radio-ic{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:#eef7fb}
@@ -720,6 +720,9 @@
     .co-main .rank-board{margin:0}.co-main .rank-row{height:36px;box-sizing:border-box;padding:0 8px}
     .dm-tabs.ap{margin:6px 0 0}.dm-tabs.ap i{display:block;font-style:normal;line-height:1.1}
     .lb-main.wrap{font-size:14px}
+    .fs-ttl{font-weight:700;color:#2a4657;margin:0 0 8px;text-align:left}.pg-empty:has(.fs-ttl){padding:14px 0 0}
+    .fs-row:disabled{cursor:default;background:#fafcfd;border-style:dashed;color:inherit;opacity:1}.fs-row.ok{background:#f3fbf6}.fs-row.now{border:2px solid #ffce6b;background:#fffdf6}
+    .fs-note{text-align:left;margin:8px 2px 0;line-height:1.45}.fs-gap{width:100%;min-height:44px;margin-top:6px}
     .fw-in>.lb-row{break-inside:avoid}.lb-num i{font-style:normal}.lb-num .up{color:#1f7a3d}.lb-num .down{color:#c0392b}
     .one-bar{display:flex;gap:8px;margin:0 0 8px}.one-bar button{flex:1 1 0;min-width:0;min-height:44px;padding:4px 8px;border:2px solid #cfe6f2;border-radius:12px;background:#eef8fd;color:#1f6a8e;font:inherit;font-size:14px;line-height:1.25;cursor:pointer}
     .one-bar{break-after:avoid}.fw-in>.one-bar+*{break-inside:auto!important}.one-bar+* .buy-row,.one-bar+* button{break-inside:avoid}
@@ -1783,23 +1786,6 @@
     .sc-advice b{color:#17384a}
     .sc-advice .bad{color:#c0392b}
     .sc-advice.none{color:#9a3326;background:#fff4f1;border-color:#f3cfc6}
-    /* 空白の行き先。押すとその空港へ移る */
-    .apg-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:5px}
-    .apg{display:grid;grid-template-columns:96px minmax(0,1fr) auto;grid-template-rows:auto auto;
-      gap:2px 8px;align-items:center;width:100%;text-align:left;font-family:inherit;cursor:pointer;
-      border:1.5px solid #dcecf5;border-radius:11px;background:#fff;padding:7px 10px;transition:.1s}
-    .apg:hover{border-color:#9fcbe2;background:#f7fcff}
-    .apg.mine{border-color:#cbe9d8;background:#f6fcf8}
-    .apg-n{grid-column:1;grid-row:1;font-size:14px;font-weight:500;color:#2a4657;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .apg-bar{grid-column:2;grid-row:1;height:9px;border-radius:5px;background:#eef4f7;overflow:hidden}
-    .apg-bar u{display:block;height:100%;background:#3da767;text-decoration:none}
-    .apg.loss .apg-bar u{background:#e08a7a}
-    .apg-net{grid-column:3;grid-row:1;font-size:14px;font-weight:700;color:#1f7a3d;
-      font-variant-numeric:tabular-nums;white-space:nowrap}
-    .apg.loss .apg-net{color:#c0392b}
-    .apg-net em{font-style:normal;font-weight:500;color:#496572;margin-left:1px}
-    .apg-sub{grid-column:1/-1;grid-row:2;font-size:14px;color:#496572}
     /* 行先の行もボタンになったので、見た目を素の行に戻しておく */
     button.apb{width:100%;text-align:left;font-family:inherit;border:0;background:transparent;
       cursor:pointer;border-radius:8px}
@@ -2438,14 +2424,14 @@
     @media(max-width:760px){
       .mini-btn,.seg-btn,.dow-btn,.shop-tab,.pi-more,
       .sg-close,.shop-close,.pa-btn,.dev-btn,.fin-btn,.al-btn,.sort-sel,
-      .apb,.apg,.md-item,.map-actions button,.sc-col,.top-week{min-height:44px}
+      .apb,.md-item,.map-actions button,.sc-col,.top-week{min-height:44px}
       .chip-x{min-width:40px;min-height:40px;padding:0 10px}
       .route-ops{gap:8px}
     }
     /* キーボードで辿ったとき、いまどこにいるかが見えるように。
        スタイルシート全体で :focus の指定は文字入力欄の2つしか無かった */
     :focus-visible{outline:3px solid #1273a2;outline-offset:2px;border-radius:8px}
-    .md-item:focus-visible,.apb:focus-visible,.apg:focus-visible,
+    .md-item:focus-visible,.apb:focus-visible,
     .sc-col:focus-visible{outline-offset:1px}
     /* タブの帯は地図の下端に貼ってあるので、下へ送ると消えてしまう。
        消えそうになったら画面の下へ貼り直す（位置と幅は地図の列に合わせる） */
@@ -2481,7 +2467,7 @@
     .rl-grid>div b,.rl-total>div b,.pl-cell b,.co-summary b,.airport-fact b,
     .report-total b,.fin-grid b,.rl-net,.rl-year b,.fd-gain,.mi-right,.mi-net,
     .tt-time,.tt-num,.tt-dur,.cash-chip b,.date-chip em,#date em,
-    .apb>b,.apg-net,.sc-val,.fee-mix b,.kpi-rank b,.rw-num b,
+    .apb>b,.sc-val,.fee-mix b,.kpi-rank b,.rw-num b,
     .mr-row b,.mr-row.sum span,.mr-vs b,.mr-rt em,.bs-row b,.bs-row.total span,
     .bs-row.worth span,.ra-row b,.pl-val i,.pl-cell.net b,.tp-row b,
     .sg-row>em,.sat-row>em,.rank-val,.fc-val,.df-axes i b,
@@ -3148,7 +3134,7 @@
       if(!(state.worth0>0))state.worth0=Math.max(1,netWorth());
       ensureStockPx();
       syncAssign();ensureOutlook();if(d.view){mainView.lat=d.view.lat;mainView.lng=d.view.lng;mainView.z=clampZ(d.view.z);zoomTarget=mainView.z;}return true;}catch(e){return false;}}
-    function resetGame(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}const fmt=state.moneyFmt;applyState(null);state.moneyFmt=fmt||'sen';   /* 表示の好みは進行ではないのでやり直しても残す */mainView.lat=35.8;mainView.lng=138.7;mainView.z=MAP_Z0;zoomTarget=mainView.z;invalidateInf();render();}
+    function resetGame(){radioClear();try{localStorage.removeItem(SAVE_KEY);}catch(e){}const fmt=state.moneyFmt;applyState(null);state.moneyFmt=fmt||'sen';   /* 表示の好みは進行ではないのでやり直しても残す */mainView.lat=35.8;mainView.lng=138.7;mainView.z=MAP_Z0;zoomTarget=mainView.z;invalidateInf();render();}
     // 装備プリセット：座席配置とサービス水準
     const densityPresets={high:{label:'高密度',seatMult:1.30,comfort:-14},std:{label:'標準',seatMult:1.0,comfort:0},comfort:{label:'ゆったり',seatMult:0.82,comfort:16}};
     // ── 機内サービス（消耗品）──
@@ -5940,43 +5926,31 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           ${rest?'<div class="apm-rest">💤 いまは運休中</div>':''}
         </div>`;}).join('')}</div>`;
     }
-    /* ここから飛べる「空白」。大手が1便も飛ばしていない行き先を、見込みの良い順に。
-       このゲームは空白を見つけて繋ぐ話なので、空港を開いたときに
-       「で、ここからどこへ飛べるのか」が出ていないと、調べた意味が完結しない。
-       機体は手持ちの遊んでいる機（無ければ最小機）で試算する。 */
+    /* ここから飛べる「空白」。どの会社も飛んでいない行き先を、全部出す。
+       2026-12-24：利益の見込みの多い順に上から14件を出していたので、1行目を押せば正解だった
+       （2026-10-26 に「おすすめ」で外したのと同じこと）。いまは見て分かる事実だけ——
+       距離・町の大きさ・滑走路・その空港の便数——を出し、どこが良いかは自分で考えてもらう。
+       機体は手持ちの遊んでいる機（無ければ最小機）で、届くかどうかだけを見る。 */
+    const GAP_SORTS=[{k:'km',label:'近い順',f:(a,b)=>a.km-b.km},{k:'pop',label:'町の大きい順',f:(a,b)=>b.pop-a.pop},{k:'mv',label:'便の少ない順',f:(a,b)=>a.mv-b.mv||a.km-b.km}];
     function airportGapsHtml(name){
       if(!geo[name])return '<p class="asset-empty">この空港の位置データがありません。</p>';
-      const idle=state.planes.filter(function(p){return planeFree(p);});
-      const plane=idle[0]||state.planes[0]||{type:'BN2',density:'std',service:'std'};
-      const m=aircraftCatalog[plane.type],need=reqRunway(plane.type);
-      const mineTo={};state.routes.forEach(function(r){const p=routePath(r);
-        if(p.includes(name))p.forEach(function(x){if(x!==name)mineTo[x]=true;});});
+      const plane=state.planes.find(p=>planeFree(p))||state.planes[0]||{type:'BN2'};
+      const m=aircraftCatalog[plane.type],need=reqRunway(plane.type),mine=new Set();
+      state.routes.forEach(r=>routeLegs(r).forEach(([f,t])=>{if(f===name)mine.add(t);if(t===name)mine.add(f);}));
       const out=[];
-      Object.keys(airports).forEach(function(d){
+      Object.keys(airports).forEach(d=>{
         if(d===name||!geo[d])return;
-        const km=distanceKm(name,d);
-        if(km>m.range||km<80||parseRunway(d)<need)return;
-        const rivalFreq=routeCompetitors(name,d).reduce(function(s,c){return s+(c.frequency||0);},0);
-        if(rivalFreq>0)return;                       /* 大手が入っている所は空白ではない */
-        const wk=weeklyEstimate({from:name,stops:[d],park:name,frequency:7,fare:'普通',
-          timeBand:'morning',season:'all',matWeeks:0},plane);
-        out.push({d,km,net:wk.net,load:wk.perDay.load,mine:!!mineTo[d]});
-      });
-      out.sort(function(a,b){return b.net-a.net;});
-      const top=out.slice(0,14);
-      if(!top.length)return `<p class="asset-empty">${aircraftCatalog[plane.type].name}の航続（${m.range.toLocaleString()}km）と滑走路の条件では、ここから飛べる空白が見つかりませんでした。<br>もっと航続の長い機体を持つと広がります。</p>`;
-      const max=Math.max.apply(null,top.map(function(x){return Math.abs(x.net);}))||1;
-      return `<div class="apr">
-        <h4>🌱 ここから飛べる空白<small>大手が1便も飛ばしていない行き先・${aircraftCatalog[plane.type].name}（航続${m.range.toLocaleString()}km）で試算・${out.length}か所</small></h4>
-        <div class="apg-list">${top.map(function(x){
-          return `<button type="button" class="apg${x.net>=0?'':' loss'}${x.mine?' mine':''}" data-apgo="${x.d}" title="${name} → ${x.d} を見る">
-            <span class="apg-n">${x.d}${x.mine?'<em class="apb-me">就航中</em>':''}</span>
-            <span class="apg-bar"><u style="width:${Math.round(Math.abs(x.net)/max*100)}%"></u></span>
-            <span class="apg-net">${x.net>=0?'+':'−'}${yen(Math.abs(Math.round(x.net)))}<em>/週</em></span>
-            <span class="apg-sub">${Math.round(x.km)}km・搭乗${x.load}%</span></button>`;}).join('')}</div>
-        <p class="apr-note">数字は<b>この機体で毎日1往復したときの見込み</b>です（就航初期の低い状態からの試算）。
-        押すとその空港を開きます。実際に引くときは「航路」タブで経路を組んでください。</p>
-      </div>`;
+        const km=distanceKm(name,d),rw=parseRunway(d);
+        if(km>m.range||km<80||rw<need||routeCompetitors(name,d).some(c=>c.frequency>0))return;
+        out.push({d,km,rw,pop:effectivePopulation(d),mv:Math.round(rivalMovements(d)),mine:mine.has(d)});});
+      if(!out.length)return `<p class="asset-empty">${m.name}の航続（${m.range.toLocaleString()}km）と滑走路の条件では、ここから飛べる空白が見つかりませんでした。<br>もっと航続の長い機体を持つと広がります。</p>`;
+      const sd=GAP_SORTS.find(x=>x.k===lbUi.gs)||GAP_SORTS[0];out.sort(sd.f);
+      return `<p class="apr-note">どの会社も飛んでいない行き先のうち、<b>${m.name}</b>（航続${m.range.toLocaleString()}km）で行ける <b>${out.length}か所</b>。もうかるかどうかは、飛ばしてみるまで分かりません。</p>
+        <div class="lb-pick">${lbSelect('gapSort','並べ替え',GAP_SORTS,sd.k)}</div>
+        ${out.map(x=>`<button type="button" class="lb-row" data-apgo="${x.d}"><span class="lb-ic">${islandAir.has(x.d)?'🏝':'🌱'}</span>
+          <span class="lb-main"><b>${x.d}${x.mine?'<em class="apb-me">就航中</em>':''}</b><small>${Math.round(x.km).toLocaleString()}km・滑走路${x.rw.toLocaleString()}m</small></span>
+          <span class="lb-num"><b>町 ${Math.max(1,Math.round(x.pop*100)).toLocaleString()}万人</b><small>${x.mv?`他社 1日${x.mv.toLocaleString()}発着`:'他社の便なし'}</small></span></button>`).join('')}
+        <p class="apr-note">🏝 は島。船のほかに足がない分、飛行機が選ばれやすくなります。町の大きさは、その空港を使う人の目安です。押すとその空港を開きます。</p>`;
     }
     /* 一覧の行から、その空港へ移る。地図も一緒に動かさないと
        「いま画面のどこを見ているのか」が分からなくなる */
@@ -5989,6 +5963,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       if(typeof refreshMainMap==='function'){refreshMainMap();if(typeof panRebase==='function'&&panRebase)panRebase();renderOverlay();}
     }
     function bindAirportGo(){
+      {const g=byId('gapSort');if(g)g.addEventListener('change',()=>{lbUi.gs=g.value;lbUi.page.rec=0;sfx.tap();render();});}
       document.querySelectorAll('[data-apgo]').forEach(function(b){
         b.addEventListener('click',function(){focusAirport(b.dataset.apgo);});});
     }
@@ -6661,7 +6636,24 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       /* 案内つきチュートリアルの最中は無線を止める。
          無線が『「航路」タブへどうぞ』のように、案内より先の手順を言ってしまい、
          どちらに従えばいいのか分からなくなるため。 */
-      if(isTutorial()&&state.tutorial&&!state.tutorial.done)return;const arr=radioLines[kind];if(!arr)return;const [ic,who,tpl]=arr[Math.floor(Math.random()*arr.length)];const tx=tpl.replace(/\{(\w+)\}/g,(m,k)=>(subst&&subst[k]!=null)?subst[k]:'');const el=document.createElement('div');el.className='radio-bubble';el.innerHTML=`<div class="radio-ic">${ic}</div><div class="radio-tx"><small>${who}</small>${tx}</div>`;feed.appendChild(el);sfx.beep();const cap=byId('mainMap').classList.contains('tut-on')?2:4;while(feed.children.length>cap)feed.removeChild(feed.firstChild);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),450);},4200);}
+      if(isTutorial()&&state.tutorial&&!state.tutorial.done)return;const arr=radioLines[kind];if(!arr)return;const [ic,who,tpl]=arr[Math.floor(Math.random()*arr.length)];const tx=tpl.replace(/\{(\w+)\}/g,(m,k)=>(subst&&subst[k]!=null)?subst[k]:'');radioQ.push({ic,who,tx});
+      /* 決算の直後は最大5つ続けて来る。古いものから捨て、待つのは2つまで */
+      while(radioQ.length>2)radioQ.shift();
+      radioPump();}
+    /* 2026-12-24：吹き出しは1つずつ。4つまで積んで地図を隠していた。
+       次が待っていれば早め（2.4秒）に、いなければゆっくり（4.2秒）で消える */
+    let radioQ=[],radioAt=0,radioTimer=0;
+    function radioClear(){radioQ=[];radioAt=0;clearTimeout(radioTimer);radioTimer=0;radioTimers.forEach(clearTimeout);radioTimers=[];const f=byId('radio');if(f)f.innerHTML='';}
+    function radioPump(){
+      const feed=byId('radio');clearTimeout(radioTimer);radioTimer=0;if(!feed)return;
+      const cur=feed.querySelector('.radio-bubble:not(.out)'),age=Date.now()-radioAt;
+      if(cur){const life=radioQ.length?2400:4200;
+        if(age<life){radioTimer=setTimeout(radioPump,life-age+10);return;}
+        cur.classList.add('out');setTimeout(()=>{cur.remove();radioPump();},radioQ.length?200:450);return;}
+      if(feed.firstElementChild||!radioQ.length)return;   /* 消える途中 */
+      const {ic,who,tx}=radioQ.shift(),el=document.createElement('div');el.className='radio-bubble';
+      el.innerHTML=`<div class="radio-ic">${ic}</div><div class="radio-tx"><small>${who}</small>${tx}</div>`;
+      feed.appendChild(el);radioAt=Date.now();sfx.beep();radioTimer=setTimeout(radioPump,4210);}
     // ── ② レーダー上をトコトコ動く機体 ──
     let flightRAF=null,flightVT=0,flightLast=performance.now(),flightBoostUntil=0;
     function flightPathPoints(r){const home=r.park||state.base,seq=[home,...(r.stops||[]),home],pts=[];seq.forEach(n=>{if(!pts.length||pts[pts.length-1]!==n)if(geo[n])pts.push(n);});return pts;}
@@ -11083,8 +11075,28 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         ${sg.length?`<button type="button" class="lb-sug" data-lw="sug">🗼<span>提案${sg.length}件：${sg[0].title.replace(/<[^>]*>/g,'')}</span>▶</button>`:''}
         ${rows.length?`<div class="lb-pick">${lbSelect('lbRouteFilter','しぼり込み',ROUTE_FILTERS.map(f=>({k:f.k,label:`${f.label}（${rows.filter(f.f).length}）`})),flt.k)}
           ${lbSelect('lbRouteSort','並べ替え',routeSorts.map(s=>({k:s.k,label:`${s.label}：${s.note}`})),sd.k)}</div>`:''}
-        ${pageHtml('routes',items,53,{bind:bindRowOpen,empty:rows.length?'この条件に当てはまる路線はありません。':'まだ路線がありません。<br>〔＋ 航路をつくる〕から1本ひきましょう。'})}`;
+        ${pageHtml('routes',items,53,{bind:bindRowOpen,empty:rows.length?'この条件に当てはまる路線はありません。':!isTutorial()?firstStepsHtml('routes'):'まだ路線がありません。<br>〔＋ 航路をつくる〕から1本ひきましょう。'})}`;
     }
+    /* 0機・0路線のとき：空の画面のかわりに、飛ばすまでの3歩と、いまの場所で分かること（2026-12-24）。
+       案内つきの最中はカンセが次を言うので、短い一言だけにする */
+    function firstStepsHtml(tab){
+      const pl=state.planes.length>0,rt=state.routes.some(r=>r.aircraftId),b=state.base;
+      const st=[[pl,'✈','飛行機を1機','買う・借りるのどちらでも','shop'],
+        [rt,'🗺️','航路を1本',pl?'行き先・時刻・機体をえらびます':'飛行機が来たら、行き先を決めます','draft'],
+        [false,'▶','1週間を運航','上の緑の釦で、結果が出ます','']],now=st.findIndex(x=>!x[0]);
+      const list=Object.values(aircraftCatalog),rw=parseRunway(b),fit=Object.entries(aircraftCatalog).filter(([,m])=>m.runwayReq<=rw);
+      const blanks=tab==='routes'?Object.keys(airports).filter(d=>d!==b&&geo[d]&&distanceKm(b,d)<=900&&!routeCompetitors(b,d).length).length:0;
+      return `<div class="fs-ttl">${pl||rt?'つぎの一歩':'最初の1便まで、あと3歩'}</div>
+        ${st.map(([ok,ic,t,d,go],i)=>`<button type="button" class="lb-row fs-row${ok?' ok':i===now?' now':''}"${go&&!ok&&i===now?` data-fs="${go}"`:' disabled'}><span class="lb-ic">${ok?'✅':ic}</span>
+          <span class="lb-main"><b>${i+1}. ${t}</b><small>${ok?'できました':d}</small></span><span class="lb-num">${go&&!ok&&i===now?'▶':''}</span></button>`).join('')}
+        ${tab==='fleet'?`<p class="fs-note">🛬 ${b}の滑走路は<b>${rw.toLocaleString()}m</b>。${list.length}機種のうち<b>${fit.length}機種</b>が降りられ、<b>${fit.filter(([id])=>state.cash>=leaseDepositOf(id)).length}機種</b>はいまの資金で借りられます。</p>`
+          :`<button type="button" class="mini-btn fs-gap" data-fs="gaps">🌱 ${b}から900km以内で、どの会社も<br>結んでいない行き先 <b>${blanks}か所</b>を見る</button>`}`;
+    }
+    document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fs]');if(!b)return;const k=b.dataset.fs;
+      if(k==='shop')return openShop();
+      sfx.tap();
+      if(k==='gaps'){state.selected=state.base;openListWin({k:'ap',id:'gaps'});return;}
+      state.panelView='routes';state.draftOpen=true;render();});
     const FLEET_FILTERS=[
       {k:'all',label:'すべて',f:()=>true},
       {k:'idle',label:'待機中',f:x=>planeFree(x.p)},
@@ -11115,7 +11127,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         <div class="lb-act"><button type="button" class="btn shop-open" id="openShop">🛒 お買い物（飛行機・機材・施設）</button></div>
         ${rows.length?`<div class="lb-pick">${lbSelect('lbFleetFilter','しぼり込み',FLEET_FILTERS.map(f=>({k:f.k,label:`${f.label}（${rows.filter(f.f).length}）`})),flt.k)}
           ${lbSelect('lbFleetSort','並べ替え',FLEET_SORTS,sd.k)}</div>`:''}
-        ${pageHtml('fleet',items,53,{bind:bindRowOpen,empty:rows.length?'この条件に当てはまる機体はありません。':'✈ まだ飛行機がありません。<br>上の<b>〔お買い物〕</b>で1機買いましょう。'})}`;
+        ${pageHtml('fleet',items,53,{bind:bindRowOpen,empty:rows.length?'この条件に当てはまる機体はありません。':!isTutorial()?firstStepsHtml('fleet'):'✈ まだ飛行機がありません。<br>上の<b>〔お買い物〕</b>で1機買いましょう。'})}`;
     }
     function bindRowOpen(box){
       box.querySelectorAll('[data-lbroute]').forEach(b=>b.addEventListener('click',()=>openListWin({k:'route',id:b.dataset.lbroute,tab:'pl'})));

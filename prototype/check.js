@@ -1560,6 +1560,22 @@ const SCAN = () => {
         return o; }));
     }
     check('操作　一覧→1件→一覧・株価ボードの戻り・Esc・お知らせの位置', !hand.length, hand.join(' / '));
+    /* 2026-12-24：空白の一覧は答えを出さない・0機0路線の画面・無線は1つずつ */
+    const st0 = [];
+    for (const [w, h] of [[1366, 650], [390, 844], [375, 667]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(80);
+      st0.push(...await page.evaluate(() => { const o = [], N = innerWidth + ':', q = x => document.querySelector(x);
+        hideTitle(); resetGame(); document.querySelectorAll('.event-modal').forEach(e => e.remove()); state.base = state.selectedBase = state.selected = '福岡'; state.tutorial.done = true; state.scenario = null;
+        for (const v of ['fleet', 'routes']) { state.panelView = v; render(); const b = q('#panel .pg-box').getBoundingClientRect(), l = q('#panel .pg-empty').lastElementChild.getBoundingClientRect();
+          if (!q('#panel .fs-row.now') || l.bottom > b.bottom + 1) o.push(N + v + 'の最初の3歩' + Math.round(l.bottom - b.bottom)); }
+        q('[data-fs="gaps"]').click(); const g = [...document.querySelectorAll('#listWin [data-apgo]')], km = g.map(e => distanceKm('福岡', e.dataset.apgo));
+        if (g.length < 20 || km.some((x, i) => i && x < km[i - 1])) o.push(N + '空白が近い順に全部出ていない');
+        if (/¥|搭乗|\/週/.test(q('#listWin .lw-body').textContent)) o.push(N + '空白に見込みの額が出ている'); closeListWin();
+        q('[data-fs]') && (state.panelView = 'fleet', render(), q('[data-fs="shop"]').click()); if (!byId('shopModal')) o.push(N + '1歩目から買い物が開かない'); closeShop();
+        radioClear(); ['full', 'rival', 'season', 'weather', 'world'].forEach(k => radio(k, {})); if (document.querySelectorAll('.radio-bubble').length !== 1) o.push(N + '無線が重なる'); radioClear();
+        return o; }));
+    }
+    check('遊び始め　最初の3歩・空白は事実だけを近い順に・無線は1つずつ', !st0.length, st0.join(' / '));
     check('1画面　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }
