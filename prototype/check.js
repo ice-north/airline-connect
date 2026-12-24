@@ -1534,6 +1534,32 @@ const SCAN = () => {
         g.width && byId('tutStart').click(); if (byId('tutBrief')) o.push(n + 'はじめるが効かない'); return o; }));
     }
     check('1画面　タイトル・設定・本社えらび・案内の札が画面に収まる', !ts.length, ts.join(' / '));
+    /* 2026-12-24：一覧→1件、株価ボードの戻り、Esc、お知らせの位置 */
+    const hand = [];
+    for (const [w, h] of [[1280, 800], [390, 844], [375, 667]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(80);
+      hand.push(...await page.evaluate(() => { const o = [], N = innerWidth + ':', q = x => document.querySelector(x), nar = isNarrow();
+        hideTitle(); document.querySelectorAll('.event-modal').forEach(e => e.remove()); state.base = state.selectedBase = '福岡'; state.tutorial.done = true; state.cash = 5e10; state.panelView = 'promo'; render();
+        const see = (e, b) => { if (!e || !b) return false; const r = e.getBoundingClientRect(), c = b.getBoundingClientRect(); return r.width > 0 && r.left >= c.left - 2 && r.right <= c.right + 2 && r.top >= c.top - 2 && r.bottom <= c.bottom + 2; };
+        if (nar) {
+          const one = (k, box, act) => { const b = q(`${box} [data-one="${k}"]`); if (!b) return o.push(N + k + 'の一覧がない'); b.click();
+            if (!see(q(`${box} .one-bar`), q(box + ' .pg-box')) || !q(`${box} ${act}`)) o.push(N + k + 'の1件が開かない');
+            const f = q(`${box} .one-bar+*`).getClientRects()[0]; if (Math.abs(f.left - q(box + ' .one-bar').getBoundingClientRect().left) > 8) o.push(N + k + 'の1件が次のページへ落ちる');
+            q(`${box} .one-bar button`).click(); if (q(`${box} .one-bar`)) o.push(N + k + 'の一覧へ戻れない'); };
+          openShop(); one('shop', '#shopModal', '.buy-lease'); closeShop();
+          openListWin({ k: 'biz', id: 'intl' }); one('intl', '#listWin', '.intl-branch');
+          state.finTab = 'shares'; openListWin({ k: 'biz', id: 'stock' }); one('stk', '#listWin', '.stk-btn'); one('car', '#listWin', '.cst-btn');
+        }
+        state.finTab = 'board'; openListWin({ k: 'biz', id: 'stock' });
+        const rs = [...document.querySelectorAll('.brd-row[data-pick]')], id = rs[rs.length - 1].dataset.pick; lbUi.page.rec = 99; fillPage('rec'); rs[rs.length - 1].click();
+        const bk = q('.brd-back'); if (bk) { bk.click(); if (!see(q(`.brd-row[data-pick="${id}"]`), q('#listWin .pg-box'))) o.push(N + '株価ボードの一覧へ戻れない'); } else if (nar) o.push(N + '戻る釦がない');
+        const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        esc(); if (byId('listWin')) o.push(N + 'Escで窓が閉じない'); openShop(); esc(); if (byId('shopModal')) o.push(N + 'Escで買い物が閉じない'); openPedia(); esc(); if (byId('pedia')) o.push(N + 'Escで図鑑が閉じない');
+        const m = document.createElement('div'); m.className = 'event-modal'; document.body.append(m); openListWin({ k: 'biz', id: 'ad' }); esc(); if (!byId('listWin')) o.push(N + '答える札の下の窓まで閉じる'); m.remove(); closeListWin();
+        notice('お知らせの場所を確かめる'); const t = byId('toast').getBoundingClientRect(), wk = byId('advanceWeekBtn').getBoundingClientRect(); if (wk.width && t.top < wk.bottom && t.bottom > wk.top && t.left < wk.right && t.right > wk.left) o.push(N + 'お知らせが決算の釦を隠す');
+        return o; }));
+    }
+    check('操作　一覧→1件→一覧・株価ボードの戻り・Esc・お知らせの位置', !hand.length, hand.join(' / '));
     check('1画面　コンソールのエラー', errs.length === 0, errs.slice(0, 3).join(' / '));
     await page.close();
   }

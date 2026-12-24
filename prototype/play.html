@@ -720,6 +720,10 @@
     .co-main .rank-board{margin:0}.co-main .rank-row{height:36px;box-sizing:border-box;padding:0 8px}
     .dm-tabs.ap{margin:6px 0 0}.dm-tabs.ap i{display:block;font-style:normal;line-height:1.1}
     .lb-main.wrap{font-size:14px}
+    .fw-in>.lb-row{break-inside:avoid}.lb-num i{font-style:normal}.lb-num .up{color:#1f7a3d}.lb-num .down{color:#c0392b}
+    .one-bar{display:flex;gap:8px;margin:0 0 8px}.one-bar button{flex:1 1 0;min-width:0;min-height:44px;padding:4px 8px;border:2px solid #cfe6f2;border-radius:12px;background:#eef8fd;color:#1f6a8e;font:inherit;font-size:14px;line-height:1.25;cursor:pointer}
+    .one-bar{break-after:avoid}.fw-in>.one-bar+*{break-inside:auto!important}.one-bar+* .buy-row,.one-bar+* button{break-inside:avoid}
+    .brd-back{display:block;width:100%;min-height:44px;margin:0 0 8px}
     .shop-win:has(>.shop-body>.pg){height:calc(100vh - 36px);height:calc(100dvh - 36px);max-height:760px}
     .shop-win .shop-body:has(>.pg){flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:10px 14px}
     .pd-card.event-card{width:min(940px,96vw);max-width:none;height:calc(100vh - 28px);height:calc(100dvh - 28px);max-height:760px;padding:14px 16px;box-sizing:border-box}
@@ -2418,7 +2422,9 @@
     /* お知らせは押すところに重ねない（右下は〔つぎへ〕〔就航する〕、狭い画面の下はタブの帯）。
        広い画面は左下＝地図の上、狭い画面は上端＝社名の段。下のボタンもそのまま押せる */
     .toast{pointer-events:none;right:auto !important;left:4vw}
-    @media(max-width:900px){.toast{left:12px;right:12px !important;top:8px;bottom:auto !important}}
+    /* 狭い画面では、上の帯（日付・資金・決算の釦）のすぐ下。窓が開いているあいだは、いちばん上 */
+    @media(max-width:900px){.toast{left:12px;right:12px !important;top:var(--hd,8px);bottom:auto !important}.ev-toast{top:var(--hd,64px)}
+      body:has(.shop-modal,.event-modal,.title-screen:not(.hidden)) .toast{top:8px}}
     @media(max-height:620px){.ts-logo{margin-bottom:14px}.ts-logo p{margin-top:6px}.ts-foot{display:none}}
     /* ── 2026-10-21：指で押せる大きさに ──
        路線カードの操作列は7つとも高さ27px・すきま0pxで並んでいた（指の目安は44px）。
@@ -7127,15 +7133,17 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           :!open?`<button class="mini-btn intl-branch" data-city="${city}" ${state.cash>=c.branch?'':'disabled'}>${state.cash>=c.branch?`海外支店を開く（${yen(c.branch)}）`:'資金不足'}</button>`
           :(fits.length?`<button class="mini-btn intl-start" data-city="${city}" data-from="${from}">持っている機体で就航</button>`:'')+leaseBtn;
         const sgn=v=>(v>=0?'+':'−')+yen(Math.abs(v));
-        return `<div class="deal-card"><div class="dc-head"><b>${city}（${c.code}）</b><span>${from?`${from}から ${km.toLocaleString()}km`:''}</span></div>
+        const card=`<div class="deal-card"><div class="dc-head"><b>${city}（${c.code}）</b><span>${from?`${from}から ${km.toLocaleString()}km`:''}</span></div>
           ${oSel}${pSel}
           ${w?prosCons([`見込み（${(aircraftCatalog[probeType]||{}).name}・${seatsOfType(probeType)}席をリース・${intlFreqLabel(pf)}）：はじめ ${sgn(now)}/週 → 半年ほどで ${sgn(later)}/週`,`運賃 ${yen(w.fare)}（片道）と高い`,`国内の座席の枠を使わない（国際線の枠を使う）`],
             [`他社が1日${w.rf}便。少ない便では客が取れない（取り分${w.share}%）`,`現地の知名度は${Math.round(intlAware(city))}から（飛ぶほど育つ）`,`${INTL_MIN_SEATS}席以上・航続${Math.round(km*1.05).toLocaleString()}km以上の機体と、支店の開設費 ${yen(c.branch)}`,`国内線の全国ランキングには数えない`]):''}
-          ${btn}</div>`;}).join('');
+          ${btn}</div>`;
+        return {id:city,name:city,card,row:oneRow('intl',city,open?'🏢':'🌏',city,from?`${from}から ${km.toLocaleString()}km`:'Sランクの空港が要ります',w?`他社 1日${w.rf}便`:'',open?'支店あり':`支店 ${yen(c.branch)}`)};});
+      const one=oneHtml('intl',cities);if(one)return one;
       return `<p class="dev-note">🌏 主要な海外都市と、<b>Sランクの空港</b>（いま ${origins.join('・')||'なし'}）を結べます。<b>${INTL_MIN_SEATS}席以上</b>で航続距離の足りる機体と、都市ごとの<b>海外支店</b>、<b>国際線の枠</b>が要ります。国際線の旅客は全国ランキングには数えませんが、<b>国際線を飛ばす空港の国内線に乗り継ぎ客が増えます</b>（1日1往復につき+${Math.round(INTL_FEED*100)}%、空港ごとに最大+${Math.round(INTL_FEED_CAP*100)}%）。${origins.filter(o=>intlFeedOf(o)>0).map(o=>`いま ${o} +${Math.round(intlFeedOf(o)*100)}%`).join('・')}</p>`
         +frame
         +(rs.length?`<h3 class="step-title">就航中の国際線</h3>${runHtml}`:'')
-        +`<h3 class="step-title">海外の都市</h3>${cities}`;
+        +`<h3 class="step-title">海外の都市</h3>${listOrCards(cities)}`;
     }
     /* ── 2026-12-01：会社の年鑑と、節目の祝い ──
        > 面白くなりそうな点の 4（節目の演出）・5（会社の年鑑）
@@ -8852,7 +8860,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         </div>`;
     }
     // 買い物はメイン画面いっぱいのウィンドウで。右の細い列に長く並べない。
-    function openShop(){state.shopOpen=true;lbUi.page.shop=0;sfx.pop();render();if(!state.planes.length)setTimeout(()=>radio('shopOpen'),500);}
+    function openShop(){state.shopOpen=true;lbUi.one={};lbUi.page.shop=0;sfx.pop();render();if(!state.planes.length)setTimeout(()=>radio('shopOpen'),500);}
     function closeShop(){state.shopOpen=false;sfx.tap();render();}
     function renderShop(){
       const old=byId('shopModal');
@@ -8860,7 +8868,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const html=`<div class="shop-modal" id="shopModal"><div class="shop-win">
         <div class="shop-head"><b>🛒 お買い物</b><span class="shop-cash">所持金 <span class="nw">${yen(Math.round(state.cash))}</span>${isTutorial()?'':`<i class="shop-seat">座席 ${fleetSeats()}／${seatCap()}席</i>`}</span><button class="shop-close" id="closeShop">✕ とじる</button></div>
         <div class="shop-tabs">${[['air','✈ 飛行機'],['equip','🛠 機材'],['facility','🏢 施設']].map(([k,l])=>`<button class="shop-tab ${state.shopTab===k?'active':''}" data-shop="${k}">${l}</button>`).join('')}${state.shopTab==='air'?shopSortBar():''}</div>
-        <div class="shop-body${tutPlaneTarget()?' tut-focus':''}">${flowHtml('shop',shopHtml(),{full:1,at:'.shop-item.tut-target',lab:'.pi-id>b,.shop-info>b,.pay-howto>b',bind:bindShopBody})}</div></div></div>`;
+        <div class="shop-body${tutPlaneTarget()?' tut-focus':''}">${flowHtml('shop',shopHtml(),{full:1,at:'.shop-item.tut-target',lab:'.lb-main>b,.pi-id>b,.shop-info>b,.pay-howto>b',bind:bindShopBody})}</div></div></div>`;
       if(tutPlaneTarget())delete lbUi.page.shop;
       const painted=paintModal('shopModal',html,()=>{bindShop();fillPage('shop');},()=>{
         byId('shopModal').addEventListener('click',e=>{if(e.target.id==='shopModal')closeShop();});
@@ -8872,7 +8880,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     function bindShop(){
       byId('closeShop').addEventListener('click',closeShop);
-      document.querySelectorAll('#shopModal .shop-tab').forEach(b=>b.addEventListener('click',()=>{state.shopTab=b.dataset.shop;lbUi.page.shop=0;sfx.tap();render();}));
+      document.querySelectorAll('#shopModal .shop-tab').forEach(b=>b.addEventListener('click',()=>{state.shopTab=b.dataset.shop;lbUi.one={};lbUi.page.shop=0;sfx.tap();render();}));
     }
     function bindShopBody(){
       /* 案内の最中は、指していない買い方を押せても断る（理由を出す）。
@@ -9009,7 +9017,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     function setShopSort(v){
       const p=String(v).split(':');
       state.shopSort=p[0];state.shopRev=p[1]==='rev';
-      lbUi.page.shop=0;sfx.tap();render();
+      lbUi.page.shop=0;lbUi.one={};sfx.tap();render();
     }
     function sortedAircraft(){
       const s=shopSortDef();
@@ -9158,6 +9166,13 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           <span><b>💰 現金</b>いちばん安く済みます。以後の支払いはゼロ。</span>
           <span><b>🏦 ローン</b>頭金${Math.round(DOWN_RATE*100)}%だけ払い、残りは機体を担保に借ります。利息は年${(loanRate()*52*100).toFixed(1)}%、<b>元金は好きなときに返せます</b>。現金を使い切らずに機数を増やしたいとき。</span>
           <span><b>📄 リース</b>初期費用がいちばん軽いかわり、数年で購入より高くつき、<b>機体は残りません</b>。保証金は返却で戻ります。</span></div>`;
+        /* 狭い画面は名前の一覧から。案内の最中は、指している機体の札をそのまま見せる */
+        if(isNarrow()&&!tutPlaneTarget()){
+          const list=cur.k==='class'?['commuter','prop','regional','narrow','wide'].flatMap(c=>Object.entries(aircraftCatalog).filter(([,m])=>m.sizeClass===c).sort((a,b)=>a[1].seats-b[1].seats)):sortedAircraft();
+          const items=list.map(([id,m])=>({id,name:m.name,card:planeCardHtml(id,m,mx,baseRw,icon),
+            row:oneRow('shop',id,icon[m.sizeClass],m.name,`${m.seats}席・${({speed:`時速${cruiseOf(id)}km`,rw:`滑走路${m.runwayReq.toLocaleString()}m`,fuel:`燃費${m.fuelPerKm}円/km`})[cur.k]||`航続${m.range.toLocaleString()}km`}`,yen(m.cost),baseRw&&m.runwayReq>baseRw?'滑走路が不足':state.cash<leaseDepositOf(id)?'資金不足':'')}));
+          items.push({id:'pay',name:'支払い方法',card:payNote,row:oneRow('shop','pay','💡','支払いは3つから選べます','現金・ローン・リースのちがい','▶')});
+          return oneHtml('shop',items)||items.map(x=>x.row).join('');}
         /* 説明はいちばん後ろのページへ。開いてすぐ機体が見えるように */
         if(cur.k==='class')
           return ['commuter','prop','regional','narrow','wide'].map(cls=>{
@@ -9697,7 +9712,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         <button type="button" class="fin-tab${t==='shares'?' on':''}" data-fintab="shares">🏢 株式（優待）</button>
         <button type="button" class="fin-tab${t==='carrier'?' on':''}" data-fintab="carrier">✈ 航空会社</button>
         <button type="button" class="fin-tab${t==='board'?' on':''}" data-fintab="board">📊 株価ボード</button></div>`
-        +econBoxHtml()+(t==='shares'?sharesHtml():t==='board'?boardHtml():carrierHtml());
+        +(isNarrow()&&lbUi.one&&(lbUi.one.stk||lbUi.one.car)?'':econBoxHtml())+(t==='shares'?sharesHtml():t==='board'?boardHtml():carrierHtml());
     }
     /* ── 2026-10-28：値動きの線 ──
        数字だけだと「上がっているのか下がっているのか」が読めない。
@@ -9785,7 +9800,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const hk=holdKeys(),hv=hk.reduce((t,k)=>t+holdValue(k),0),hu=hk.reduce((t,k)=>t+unrealized(k),0),hb=hk.reduce((t,k)=>t+basisOf(k),0),rz=state.realized||0;
       const sum=`<div class="money-line"><span class="ml-ic">💹</span><div><b>${hk.length?`持ち株 ${hk.length}銘柄 ${yen(Math.round(hv))}・含み損益 <span class="${hu>=0?'pos':'loss'}">${hu>=0?'+':'−'}${yen(Math.abs(Math.round(hu)))}${hb?`（${hu>=0?'+':'−'}${Math.abs(hu/hb*100).toFixed(1)}%）`:''}</span>`:'まだ株を持っていません'}</b>
         <small>売って確定した損益 <b class="${rz>=0?'pos':'loss'}">${rz>=0?'+':'−'}${yen(Math.abs(rz))}</b>・指値 ${(state.orders||[]).length}件／${ORDER_MAX}件</small></div></div>`;
-      return sum+boardChartHtml(pick)+boardTradeHtml(pick)+`<div class="brd-list"><div class="brd-row brd-hd"><span>銘柄</span><span>株価(円)</span><span>前週比</span><span>記録から</span><span>チャート</span><span>PBR</span></div>${rows}</div>
+      return sum+boardChartHtml(pick)+(lbUi.brdBack!=null?'<button type="button" class="mini-btn brd-back">☰ 一覧の続きへもどる</button>':'')+boardTradeHtml(pick)+`<div class="brd-list"><div class="brd-row brd-hd"><span>銘柄</span><span>株価(円)</span><span>前週比</span><span>記録から</span><span>チャート</span><span>PBR</span></div>${rows}</div>
         <p class="stk-note">行を押すと、上のチャートがその銘柄に切りかわります。「記録から」は記録の初め（最長3年前）からの騰落、PBR は航空会社の人気（0.85未満は割安・1.15超は割高）。</p>`;}
     /* 選んだ銘柄の保有・取得単価・指値。自社株はここでは売買しない（自社株のタブ） */
     function boardTradeHtml(x){
@@ -9828,16 +9843,19 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         else if(t<0)yu=`<i class="stk-next">${STOCK_TIERS[0]}単元で <b>${s.tiers[0].t}</b></i>`;
         else yu=`<i class="stk-on">いま <b>${s.tiers[t].t}</b></i>`
           +(t+1<s.tiers.length?`<i class="stk-next">あと${STOCK_TIERS[t+1]-u}単元で <b>${s.tiers[t+1].t}</b></i>`:'<i class="stk-next">これが最上段です</i>');
-        return `<div class="al-row stk-row"><div class="al-ic stk-ic">${s.ic}</div>
+        return {id,name:s.n,row:oneRow('stk',id,s.ic,s.n,s.sec+(u?`・保有 ${u}単元`:''),px.toLocaleString()+'円',`<i class="${chg>=0?'up':'down'}">${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%</i>`),card:`<div class="al-row stk-row"><div class="al-ic stk-ic">${s.ic}</div>
           <div class="al-info"><b>${s.n}<span class="al-b cd stk-sec">${s.sec}</span></b>
           <span><b class="stk-px">${px.toLocaleString()}円</b> <i class="${chg>=0?'up':'down'}">前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%</i>${u?`<span class="stk-hold">　保有 <b>${u}単元</b></span><span class="stk-hold">（${yen(u*STOCK_UNIT*px)}）</span>`:''}</span>
           ${sparkHtml((state.stockHist||{})[id],s.px)}
           <span class="stk-yu">${yu}</span><span class="stk-tx">${s.tx}</span></div>
           <div class="al-btns"><button class="mini-btn stk-btn" data-stk="${id}" data-kind="buy" ${state.cash>=cost?'':'disabled'} title="${lot}単元＝${(STOCK_UNIT*lot).toLocaleString()}株">買う ${yen(cost)}</button>
-          <button class="mini-btn stk-btn" data-stk="${id}" data-kind="sell" ${u?'':'disabled'}>売る ${sellN?yen(stockTradeCost(id,-sellN)):''}</button></div></div>`;}).join('');
+          <button class="mini-btn stk-btn" data-stk="${id}" data-kind="sell" ${u?'':'disabled'}>売る ${sellN?yen(stockTradeCost(id,-sellN)):''}</button></div></div>`};});
+      const lots=`<div class="stk-lot"><span>いちどに売買する量</span>${[1,5,20].map(n=>`<button type="button" class="seg-btn stk-lotb${lot===n?' on':''}" data-lot="${n}">${n}単元</button>`).join('')}</div>`;
+      if(isNarrow()&&(lbUi.one||{}).car)return carrierSharesHtml();
+      const one=oneHtml('stk',rows);if(one)return one+lots;
       return `<div class="money-line"><span class="ml-ic">🏢</span><div><b>${held?`持っている株の値打ち ${yen(val)}（前週比 ${d>=0?'+':'−'}${yen(Math.abs(d))}）`:'取引先の株を持つと、その会社が自社を安くしてくれます'}</b><small><b>1,000株＝1単元</b>。<b>1単元</b>から優待が付き、<b>5単元・20単元</b>で効きが上がります</small></div></div>
-      <div class="stk-lot"><span>いちどに売買する量</span>${[1,5,20].map(n=>`<button type="button" class="seg-btn stk-lotb${lot===n?' on':''}" data-lot="${n}">${n}単元</button>`).join('')}</div>
-      ${rows}
+      ${lots}
+      ${listOrCards(rows)}
       <p class="stk-note">優待は<b>飛ばした量に比例して</b>効きます（燃料費−6%は、燃料を多く使う会社ほど大きな額になります）。<br>
       だから<b>路線を増やしてから買う</b>方が得です。株価は毎週ゆるく上下し、放っておくと元の値段のほうへ戻っていきます。</p>
       ${carrierSharesHtml()}`;
@@ -9865,18 +9883,20 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           : `<i class="${u?'stk-on':'stk-none'}">${u?`配当 毎週 +${yen(carrierDividend(c))}`
               :`1%持つと 配当 毎週 +${yen(Math.round(carrierWeeklyProfit(c)*CARRIER_PAYOUT*0.01))}`}</i>`
             +`<i class="stk-next">仲間にする値段 ${yen(memberCost(c))}${u?`（持株ぶん −${pct(u).toFixed(1)}%）`:''}</i>`;
-        return `<div class="al-row stk-row"><div class="al-ic stk-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div>
+        return {id:c,name:c,row:oneRow('car',c,`<span style="color:${rivals[c].color}">✈</span>`,c,own?'仲間':`${f}往復/日${u?`・持株 ${pct(u).toFixed(1)}%`:''}`,px.toLocaleString()+'円',`<i class="${chg>=0?'up':'down'}">${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%</i>`),card:`<div class="al-row stk-row"><div class="al-ic stk-ic" style="background:${rivals[c].color}22;color:${rivals[c].color}">✈</div>
           <div class="al-info"><b>${c}${badge}<span class="al-b freq">${f}往復/日</span></b>
           <span><b class="stk-px">${px.toLocaleString()}円</b> <i class="${chg>=0?'up':'down'}">前週比 ${chg>=0?'+':'−'}${Math.abs(chg).toFixed(1)}%</i>${own?'':` <i class="stk-pbr${carrierMood(c)<0.85?' cheap':carrierMood(c)>1.15?' dear':''}" title="株価÷1株あたりの純資産（機材の帳簿価格）。1倍を割ると、機材より安く株が買える">PBR ${carrierMood(c).toFixed(2)}倍${carrierMood(c)<0.85?'・割安':carrierMood(c)>1.15?'・割高':''}</i>`}${u?`<span class="stk-hold">　持株 <b>${pct(u).toFixed(1)}%</b></span><span class="stk-hold">（${yen(u*STOCK_UNIT*px)}）</span>`:''}</span>
           ${own?'':sparkHtml((state.carrierHist||{})[c],0)}
           <span class="stk-yu">${info}</span></div>
           <div class="al-btns">${own?'<span class="al-done">仲間です</span>'
             :`<button class="mini-btn cst-btn" data-car="${c}" data-kind="buy" ${state.cash>=cost&&u<carrierMaxUnits()?'':'disabled'}>買う ${yen(cost)}</button>
-              <button class="mini-btn cst-btn" data-car="${c}" data-kind="sell" ${u?'':'disabled'}>売る ${sellN?yen(carrierTradeCost(c,-sellN)):''}</button>`}</div></div>`;}).join('');
+              <button class="mini-btn cst-btn" data-car="${c}" data-kind="sell" ${u?'':'disabled'}>売る ${sellN?yen(carrierTradeCost(c,-sellN)):''}</button>`}</div></div>`};});
+      const lots=`<div class="stk-lot"><span>いちどに売買する量</span>${CARRIER_LOTS.map(n=>`<button type="button" class="seg-btn c-lotb${lot===n?' on':''}" data-clot="${n}">${(n/carrierMaxUnits()*100).toFixed(0)}%</button>`).join('')}</div>`;
+      const one=oneHtml('car',rows);if(one)return one+lots;
       return `<h4 class="stk-head">✈ 航空会社の株</h4>
       <div class="money-line"><span class="ml-ic">✈</span><div><b>${held?`${held}社ぶん ${yen(val)}・配当 毎週 +${yen(div)}`:'同業の株は、配当と「買収の前払い」になります'}</b><small>値段は<b>その会社の便数</b>で決まります。伸びる会社を早く買うほど得。<b>1社＝1,000単元</b></small></div></div>
-      <div class="stk-lot"><span>いちどに売買する量</span>${CARRIER_LOTS.map(n=>`<button type="button" class="seg-btn c-lotb${lot===n?' on':''}" data-clot="${n}">${(n/carrierMaxUnits()*100).toFixed(0)}%</button>`).join('')}</div>
-      ${rows}
+      ${lots}
+      ${listOrCards(rows)}
       <p class="stk-note">持っている株は<b>買収の前払い</b>です。〔✈ 航空会社〕のタブで仲間にするとき、<b>持株のぶんだけ値段が引かれます</b>（仲間にすると株は自社のものになります）。<br>
       ほかの会社に買われてしまったときは、<b>2割増しで買い取られます</b>。</p>`;
     }
@@ -10644,12 +10664,19 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         return repayLoan(Math.min(state.loan,loanStep()));}));
       document.querySelectorAll('#listWin .al-btn').forEach(b=>b.addEventListener('click',()=>allianceAction(b.dataset.ally,b.dataset.kind)));
       document.querySelectorAll('#listWin .fin-tab').forEach(b=>b.addEventListener('click',()=>{
-        if(finTab()===b.dataset.fintab)return;state.finTab=b.dataset.fintab;lbUi.page.rec=0;sfx.tap();render();}));
+        if(finTab()===b.dataset.fintab)return;state.finTab=b.dataset.fintab;lbUi.one={};lbUi.brdBack=null;lbUi.page.rec=0;sfx.tap();render();}));
       document.querySelectorAll('#listWin .ord-btn').forEach(b=>b.addEventListener('click',()=>addOrder(b.dataset.ok,b.dataset.side,+b.dataset.f)));
       document.querySelectorAll('#listWin .ord-x').forEach(b=>b.addEventListener('click',()=>cancelOrder(+b.dataset.oi)));
       document.querySelectorAll('#listWin .brd-spb').forEach(b=>b.addEventListener('click',()=>{state.boardSpan=b.dataset.span;sfx.tap();render();}));
-      document.querySelectorAll('#listWin .brd-row[data-pick]').forEach(b=>b.addEventListener('click',()=>{delete lbUi.page.rec;   /* チャートのあるページへ */
-        state.boardPick=b.dataset.pick;sfx.tap();render();}));
+      document.querySelectorAll('#listWin .brd-row[data-pick]').forEach(b=>b.addEventListener('click',()=>{const at=lbUi.page.rec||0;delete lbUi.page.rec;   /* チャートのあるページへ。見ていた一覧のページは覚えておく */
+        state.boardPick=b.dataset.pick;lbUi.brdBack=at;sfx.tap();render();if(lbUi.page.rec===at){lbUi.brdBack=null;render();}}));
+      {const k=document.querySelector('#listWin .brd-back');if(k)k.addEventListener('click',()=>{lbUi.page.rec=lbUi.brdBack;lbUi.brdBack=null;sfx.tap();render();
+        /* 銘柄で図の高さが変わり、一覧の位置がずれることがある。選んだ銘柄のあるページへ合わせる */
+        const box=document.querySelector('#listWin .pg-box'),on=document.querySelector('#listWin .brd-row.on');if(!box||!on)return;
+        const in_=box.firstElementChild.getBoundingClientRect(),K=box.getBoundingClientRect().width/box.offsetWidth||1;
+        /* 1ページの送り幅＝中身の幅＋列のすき間16（fillPage と同じ）。めくる動きの途中でも狂わないよう、中身の左端から数える */
+        const at=Math.floor((on.getBoundingClientRect().left-in_.left)/(in_.width+16*K)+.01);
+        if(at!==lbUi.page.rec){lbUi.page.rec=at;fillPage('rec');}});}
       document.querySelectorAll('#listWin .stk-lotb').forEach(b=>b.addEventListener('click',()=>{
         const n=+b.dataset.lot;if(state.stockLot===n)return;state.stockLot=n;sfx.tap();render();}));
       /* 上場は戻せないので、2度押しで確かめる（機体の売却と同じ作り） */
@@ -11007,6 +11034,23 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         if(t-(lbUi.wheelAt||0)<220||Math.abs(e.deltaY)<8)return;lbUi.wheelAt=t;go(pg+(e.deltaY>0?1:-1));};
       if(src.bind&&!(src.flow&&box._bound)){box._bound=1;src.bind(box);}
     }
+    /* ── 数の多い札（機体・都市・銘柄）：狭い画面では、名前の一覧 → 押すと1件（2026-12-24） ──
+       1ページに1〜2枚しか入らず、20ページ以上めくることになっていた。広い画面は今までどおり並べる。
+       items＝[{id,name,row,card}]。選んでいるときは「もどる・次へ」の帯と、その1件だけを返す */
+    function oneHtml(key,items){
+      if(!isNarrow())return null;
+      const i=items.findIndex(x=>x.id===(lbUi.one||{})[key]);if(i<0)return null;
+      const nx=items[(i+1)%items.length];
+      return `<div class="one-bar"><button type="button" data-one="${key}" data-id="">☰ 一覧へ</button><button type="button" data-one="${key}" data-id="${nx.id}">次：${nx.name} ▶</button></div>${items[i].card}`;
+    }
+    const oneRow=(key,id,ic,b,sm,n1,n2)=>`<button type="button" class="lb-row" data-one="${key}" data-id="${id}"><span class="lb-ic">${ic}</span>
+      <span class="lb-main"><b>${b}</b><small>${sm}</small></span><span class="lb-num"><b>${n1}</b><small>${n2||''}</small></span></button>`;
+    const listOrCards=items=>items.map(x=>isNarrow()?x.row:x.card).join('');
+    document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-one]');if(!b)return;
+      const k=b.dataset.one,pk=k==='shop'?'shop':'rec',one=lbUi.one||(lbUi.one={});
+      if(b.dataset.id){if(!one[k])lbUi.oneAt=lbUi.page[pk]||0;one[k]=b.dataset.id;lbUi.page[pk]=0;}
+      else{delete one[k];lbUi.page[pk]=lbUi.oneAt||0;}   /* 一覧は、見ていたページへ戻す */
+      sfx.tap();render();});
     const fillFlows=root=>root.querySelectorAll('.pg.fw').forEach(e=>fillPage(e.dataset.pg));
     const lbSelect=(id,label,opts,cur)=>`<select id="${id}" aria-label="${label}">${opts.map(o=>`<option value="${o.k}"${o.k===cur?' selected':''}>${o.label}</option>`).join('')}</select>`;
     const ROUTE_FILTERS=[
@@ -11098,6 +11142,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       const tight=nar||window.innerHeight<760;
       ly.classList.add('fit');ly.classList.toggle('fold',fold);ly.classList.toggle('dmap',dmap);
       ly.classList.toggle('mk',mk);ly.classList.toggle('tight',tight);
+      {const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--hd',Math.round(Math.max(0,hd.getBoundingClientRect().bottom)+3)+'px');}
       const mp=byId('mainMap'),top=ly.getBoundingClientRect().top+window.scrollY+parseFloat(getComputedStyle(ly).paddingTop);
       const nav=document.querySelector('.map-actions'),navH=((nav&&nav.offsetHeight)||60)+8;
       const PH=!state.base?(window.innerHeight>=760?320:300):air?(window.innerHeight>=760?320:276):window.innerHeight>=760?330:296,mh=dmap?Math.max(140,Math.floor(window.innerHeight-top-(state.base?navH:18)-PH-12))+'px':'';
@@ -11112,8 +11157,19 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       document.querySelectorAll('#panel .pg').forEach(e=>fillPage(e.dataset.pg));
     }
     /* ── 1件の明細・時刻表・一括設定・提案の窓 ── */
-    function openListWin(w){lbUi.win=w;lbUi.page.pick=lbUi.page.rec=0;sfx.pop();render();}
+    function openListWin(w){lbUi.win=w;lbUi.one={};lbUi.brdBack=null;lbUi.page.pick=lbUi.page.rec=0;sfx.pop();render();}
     function closeListWin(){lbUi.win=null;sfx.tap();render();}
+    /* Esc で、いちばん上の窓を閉じる。答えを選ばせる札（できごと・決算など）は閉じない */
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='Escape'||e.isComposing||e.defaultPrevented||mgNow)return;
+      const pd=byId('pedia');if(pd){pd.querySelector('.pd-close').click();return;}
+      if(document.querySelector('.event-modal,.gameover'))return;
+      const cf=byId('tsConfig');if(cf&&!cf.hidden&&!byId('titleScreen').classList.contains('hidden')){cf.hidden=true;sfx.tap();return;}
+      if(byId('planeModal'))return closePlanePicker();
+      if(byId('fleetModal'))return byId('closeFleetSetup').click();
+      if(byId('shopModal'))return closeShop();
+      if(byId('listWin'))return closeListWin();
+    });
     const LW_ROUTE_TABS=[['pl','<i>📊 </i>収支'],['cost','<i>🧾 </i>内訳'],['deep','<i>👥 </i>客層'],['plane','<i>✈ </i>機材'],['time','<i>🕐 </i>時刻'],['fare','<i>💴 </i>運賃']];
     function renderListWin(){
       const old=byId('listWin'),w=lbUi.win;let v=null;
@@ -11124,7 +11180,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           try{body=x.body();}catch(e){console.error('listWin',kind,x.k,e);
             body=`<p class="tap-hint">この項目を出せませんでした。ほかの項目は使えます。<br><b>${String((e&&e.message)||e).replace(/[<>&]/g,'')}</b></p>`;}
           lbUi.ids[kind]=it.map(y=>y.k);
-          v={wide:true,ttl:`${x.ic} ${x.label}`,sub:sub+x.sub,step:kind,body:flowHtml('rec',body,{cols:x.cols||(kind==='biz'?2:1),bind,at:'.brd-chart',lab:'.dc-head>b,.al-info>b,.brd-ttl>b,.brd-grp,.ap-card h3'})};};
+          v={wide:true,ttl:`${x.ic} ${x.label}`,sub:sub+x.sub,step:kind,body:flowHtml('rec',body,{cols:x.cols||(kind==='biz'?2:1),bind,at:'.brd-chart',lab:'.lb-main>b,.dc-head>b,.al-info>b,.brd-ttl>b,.brd-grp,.ap-card h3'})};};
         if(w.k==='biz')page(promoItems(),'biz','',bindPromo);
         else if(w.k==='ap')page(airportItems(state.selected),'ap',`${facilityFullName(state.selected)}　`,bindAirportWin);
         else if(w.k==='route'){const x=routeRows().find(y=>y.r.id===w.id);
@@ -11166,7 +11222,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       paintModal('listWin',html,()=>{
         const el=byId('listWin'),all=(q,fn)=>el.querySelectorAll(q).forEach(b=>b.addEventListener('click',()=>fn(b)));
         byId('closeListWin').addEventListener('click',closeListWin);
-        all('[data-lwstep]',b=>{w.id=ids[(at+Number(b.dataset.lwstep)+ids.length)%ids.length];lbUi.page.pick=lbUi.page.rec=0;sfx.tap();renderListWin();});
+        all('[data-lwstep]',b=>{w.id=ids[(at+Number(b.dataset.lwstep)+ids.length)%ids.length];lbUi.page.pick=lbUi.page.rec=0;lbUi.one={};lbUi.brdBack=null;sfx.tap();renderListWin();});
         all('[data-lwtab]',b=>{w.tab=b.dataset.lwtab;sfx.tap();renderListWin();});
         all('.fl-setup',b=>openFleetSetup(b.dataset.plane));
         all('.rt-freq',b=>changeFreq(b.dataset.r,Number(b.dataset.d)));
