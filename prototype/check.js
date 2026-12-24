@@ -1446,6 +1446,10 @@ const SCAN = () => {
           const want = v === 'fleet' ? state.planes.length : state.routes.length;
           if (got.length !== want || new Set(got).size !== want) out.miss.push(v + got.length + '/' + want);
         });
+        /* いまの目標が見えているか（スマホは上の帯、PCは地図の札）。本社に「独占候補」と出ないか */
+        const vis = e => { const c = e && e.getBoundingClientRect(); return !!c && c.width > 0 && c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight; };
+        ['airport', 'fleet', 'routes', 'company', 'promo'].forEach(v => { state.panelView = v; render(); if (!vis(innerWidth <= 900 ? byId('goalStrip') : document.querySelector('.chapter-bar'))) out.over.push('目標が見えない' + v); });
+        state.panelView = 'airport'; state.selected = state.base; render(); if (/独占候補/.test(byId('panel').textContent)) out.over.push('本社に独占候補');
         const body = k => { const e = document.querySelector('#listWin .lw-body'); if (!e || big(e)) out.over.push('窓' + k); };
         ['pl', 'cost', 'deep', 'plane', 'time', 'fare'].forEach(t => { openListWin({ k: 'route', id: lbUi.ids.route[1], tab: t }); body(t); });
         openListWin({ k: 'time' }); body('時刻表'); openListWin({ k: 'fare', tab: 'set' }); body('一括'); openListWin({ k: 'fare', tab: 'trade' }); body('どれが得か');

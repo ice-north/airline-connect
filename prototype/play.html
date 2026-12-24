@@ -454,7 +454,7 @@
     .tr-svg.off{opacity:.7}
     .cc-trophy{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,#fff6d0,#fff);text-align:left}
     .cc-trophy p{margin:0;font-size:14px}.cc-trophy small{font-size:14px;color:var(--muted)}
-    .fw-age{font-size:13px;color:var(--muted);margin:2px 0 4px}.fw-age b.calm{color:#2a8a4a}.fw-age b.mid{color:#c07a00}.fw-age b.wild{color:#c33}.fw-age b.down{color:#c33}
+    .fw-age{font-size:14px;color:var(--muted);margin:2px 0 4px}.fw-age b.calm{color:#1f7a3d}.fw-age b.mid{color:#c07a00}.fw-age b.wild{color:#c33}.fw-age b.down{color:#c33}
     .ev-toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:flex-start;max-width:min(92vw,440px);background:#fff;border:2px solid #9cc7ff;border-radius:14px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px;cursor:pointer;transition:opacity .5s}.ev-toast.good{border-color:#8fd19e}.ev-toast.bad{border-color:#f3a3a3}.ev-toast i{font-style:normal;font-size:24px}.ev-toast b{display:block}.ev-toast small{color:var(--muted);line-height:1.4}.ev-toast.out{opacity:0}
     .celebrate{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;pointer-events:none;animation:celIn .35s ease-out}
     .celebrate span{background:linear-gradient(90deg,#fff3c4,#fff);border:2px solid #ffd23d;border-radius:999px;padding:8px 16px;font-weight:700;color:#7a5a06;font-size:14px;box-shadow:0 6px 18px #0002;white-space:nowrap}
@@ -713,7 +713,8 @@
       .shop-item,.tut-goal,.tut-tip,.apd-card,.apd-head,.pay-howto,.svc-note,.seg-btn,.pd-item,.deal-card,.dev-item,.dev-plan,.promo-box,.stk-card,.ap-card,.al-row,.brd-chart,.brd-trade,.brd-row,.money-line,.pc-pro,.pc-con,.pd-spec>div){break-inside:avoid}
     .fw-in .pd-item:has(.open){break-inside:auto;overflow:visible}
     .fw-in>.plane-card{border:0;padding:0;margin:0;box-shadow:none}.fw-in>.fw-sub,.fw-in>.fw-age{padding:0;margin:0 0 6px;background:none;border:0}
-    .fw-in :is(h3,h4,.bs-head,.shop-group,.brd-grp,.pd-cat,.ec-head){break-after:avoid}
+    .fw-in .rt-edit-box>*{break-inside:avoid}
+    .fw-in :is(.field>label,h3,h4,.bs-head,.shop-group,.brd-grp,.pd-cat,.ec-head){break-after:avoid}
     .fw-in svg{max-height:46vh}
     .co-main .rank-gapinfo{flex:0 0 auto;margin:0 0 8px}
     .co-main .rank-board{margin:0}.co-main .rank-row{height:36px;box-sizing:border-box;padding:0 8px}
@@ -758,7 +759,7 @@
     .dm-tabs{flex:0 0 auto;display:flex;gap:4px;margin:0 0 8px}
     .dm-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:2px;border:2px solid #cfe6f2;border-radius:12px;background:#eef8fd;color:#1f6a8e;
       font-family:inherit;font-size:14px;cursor:pointer}
-    .dm-tabs button.on{background:#1f9ddb;border-color:#1f86bd;color:#fff}
+    .dm-tabs button.on{background:#1878ad;border-color:#14658f;color:#fff}
     .dm-tabs button:disabled{opacity:.45;cursor:default}
     .dm-tabs #closeDraft{flex:0 0 44px;background:#fff}
     .dm-main{flex:1 1 auto;min-height:0;overflow:auto}
@@ -817,10 +818,17 @@
     .lw-ttl b{font-size:16px;color:#17384a}.lw-ttl small{font-size:14px;color:#496572}
     .lw-head button{flex:0 0 auto;min-width:44px;min-height:44px;border:2px solid #cfe6f2;border-radius:12px;background:#fff;color:#1f6a8e;
       font-family:inherit;font-size:14px;cursor:pointer}
+    @media(max-width:700px){   /* 題名は折り返し、説明は下の段いっぱいに。「…」で切らない */
+      .lw-head{flex-wrap:wrap;gap:2px 8px;padding:7px 12px}.lw-head .lw-ttl{display:contents}
+      .lw-ttl b{flex:1 1 0;min-width:0;white-space:normal;line-height:1.25}.lw-ttl small{order:9;flex:1 1 100%;white-space:normal}}
+    #goalStrip{display:flex;align-items:center;gap:7px;width:calc(100% - 28px);margin:5px 14px -8px;padding:3px 10px;min-height:28px;box-sizing:border-box;position:relative;z-index:2;
+      border:1.5px solid #ffce6b;border-radius:10px;background:#fffdf6;color:#2a4657;font:inherit;font-size:14px;text-align:left;line-height:1.3;cursor:pointer}
+    @media(max-height:720px){#goalStrip{min-height:24px;margin:3px 14px -12px;padding:1px 10px}.layout.fold>#panel{padding-top:9px;padding-bottom:9px}.layout.fold .lb-pick{margin-bottom:4px}}
+    #goalStrip[hidden]{display:none}#goalStrip b{flex:0 0 auto;color:#8f650c}#goalStrip em{flex:1 1 0;min-width:0;font-style:normal}#goalStrip i{flex:0 0 auto;font-style:normal;color:#1f6a8e}
     .lw-tabs{flex:0 0 auto;display:flex;gap:4px;padding:8px 12px 0}
     .lw-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:2px;border:2px solid #cfe6f2;border-radius:12px;background:#eef8fd;color:#1f6a8e;
       font-family:inherit;font-size:14px;cursor:pointer}
-    .lw-tabs button.on{background:#1f9ddb;border-color:#1f86bd;color:#fff}
+    .lw-tabs button.on{background:#1878ad;border-color:#14658f;color:#fff}
     .lw-body{flex:1 1 auto;min-height:0;overflow:auto;padding:8px 12px;color:#17384a;display:flex;flex-direction:column}
     .lw-body>*{flex-shrink:0}.lw-body>.pg{flex:1 1 auto}
     .lw-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1.5px solid #d8e9f2;background:#f8fcfe}
@@ -1025,7 +1033,7 @@
     .rl-time small{flex:1 0 100%;font-size:14px;color:#496572;font-weight:500}
     .rl-bar{position:relative;height:16px;margin:7px 0 6px;border-radius:8px;background:#eef3f6;overflow:hidden}
     .rl-bar i{display:block;height:100%;border-radius:8px;transition:width .25s}
-    .rl-bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:#2a4657}
+    .rl-bar span{position:absolute;inset:1px auto 1px 50%;transform:translateX(-50%);padding:0 9px;border-radius:7px;background:#fffffff0;white-space:nowrap;display:flex;align-items:center;font-size:14px;font-weight:500;color:#2a4657}
     .rl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
     .rl-grid>div{padding:6px 7px;border-radius:9px;background:#f7fbfd;font-size:14px;color:#405964}
     .rl-grid>div span{display:block;font-weight:500}
@@ -1924,7 +1932,7 @@
     /* 設定の窓。買い物窓より中身が少ないので細くする */
     .fw-win{width:min(640px,95vw)}
     .fw-sub{padding:7px 14px;font-size:14px;color:#496572;background:#f6fbfe;border-bottom:1px solid #e3f0f7}
-    .cfg-now{font-style:normal;color:#1f7a3d;font-weight:800}
+    .cfg-now{font-style:normal;color:#1f7a3d;font-weight:800}.on .cfg-now{color:inherit}
     .cfg-fee{font-style:normal;color:#8f650c}
     .cfg-fee.ng{color:#b4472a;text-decoration:line-through}
     .pc-willbe{font-style:normal;color:#8f650c;margin-left:7px}
@@ -1938,14 +1946,14 @@
     .fw-cl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .fw-ci i{flex:0 0 auto;font-style:normal;font-weight:800;color:#8f650c}
     .fw-ci i.free{color:#1f7a3d}
-    .fw-none{color:#7a95a3}
+    .fw-none{color:#546b77}
     .fw-ci.ph{visibility:hidden}    /* 高さを確保するだけの空き行 */
     .fw-act{display:flex;align-items:center;justify-content:flex-end;gap:8px}
     /* 行の高さを数字で決めておく。「（あと ¥… 不足）」のような
        全角まじりの行は字によって2pxほど背が変わり、そのぶん帯が動く */
     .fw-sum{font-size:14px;line-height:19px;font-weight:800;color:#17384a;
       overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .fw-sum.none{color:#7a95a3;font-weight:500}
+    .fw-sum.none{color:#546b77;font-weight:500}
     .fw-sum.pay{color:#8f650c}.fw-sum.free{color:#1f7a3d}.fw-sum.ng{color:#b4472a}
     /* 既定の .btn は width:100%・margin-top:12px の縦積み用。帯では横に並べる */
     .fw-act .btn{flex:0 0 auto;width:auto;margin-top:0;padding:11px 15px;font-size:14px;min-height:44px}
@@ -2101,9 +2109,9 @@
     .ipo-conds{display:grid;gap:5px;margin:0 0 9px}
     .ipo-cond{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:10px;
       border:1.5px solid #e4eef5;background:#fff}
-    .ipo-cond>span{flex:0 0 auto;color:#b4c3cc;font-weight:500}
+    .ipo-cond>span{flex:0 0 auto;color:#546b77;font-weight:500}
     .ipo-cond.ok{border-color:#bfe3c9;background:#f4fbf5}
-    .ipo-cond.ok>span{color:#2fa35a}
+    .ipo-cond.ok>span{color:#1f7a3d}
     .ipo-cond b{display:block;font-size:14px;color:#2a4657}
     .ipo-cond small{display:block;font-size:14px;color:#5d7883;margin-top:1px}
     .ipo-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 4px}
@@ -2111,7 +2119,7 @@
     .ipo-ops .mini-btn b{display:block;font-size:14px;font-weight:500}
     .ipo-ops .mini-btn i{display:block;font-style:normal;font-size:14px;color:#1f7a3d}
     .ipo-ops.two{grid-template-columns:repeat(2,minmax(0,1fr))}.ipo-ops .mini-btn i.down{color:#c0392b}
-    .ipo-ops .mini-btn em{display:block;font-style:normal;font-size:14px;color:#7b8f99}
+    .ipo-ops .mini-btn em{display:block;font-style:normal;font-size:14px;color:#546b77}
     .ipo-ops .mini-btn[disabled] i,.ipo-ops .mini-btn[disabled] em{color:inherit;opacity:.8}
     .fin-card.stock:hover{background:#edf7ea}
     .fin-win{width:min(560px,95vw)}
@@ -2156,7 +2164,8 @@
     .brd-row{display:grid;grid-template-columns:1.7fr 1.1fr .9fr .9fr 60px .6fr;align-items:center;gap:4px;
       font:inherit;font-size:13px;text-align:right;background:#fff;border:1px solid #e3ebf0;border-radius:8px;padding:5px 6px;cursor:pointer;color:#22313a}
     .brd-row.on{border-color:#1f6fb2;box-shadow:0 0 0 2px #1f6fb233}
-    .brd-row.brd-hd{background:none;border:none;font-size:11px;color:#8697a0;cursor:default;padding:0 6px}
+    .brd-row.brd-hd{background:none;border:none;font-size:13px;color:#546b77;white-space:nowrap;letter-spacing:-.03em;cursor:default;padding:0 6px}
+    .brd-hd>span:first-child{text-align:left}.brd-hd>span:nth-child(5){text-align:center}
     .brd-row .brd-n{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     .brd-row .brd-n em{font-style:normal;margin-right:3px}
     .brd-hold{font-size:10px;color:#1f6fb2;margin-left:3px}
@@ -2173,7 +2182,7 @@
     .brd-trade{background:#f6fafc;border:1px solid #e3ebf0;border-radius:12px;padding:8px;margin:0 0 8px}
     .ord-ops{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
     .ord-btn{display:flex;flex-direction:column;align-items:center;padding:4px}
-    .ord-btn b{font-size:13px}.ord-btn i{font-style:normal;font-size:12px}
+    .ord-btn b,.ord-btn i{font-size:14px;font-style:normal}
     .ord-btn.buy b{color:#1f6fb2}.ord-btn.sell b{color:#b9770e}
     .ord-list{margin-top:6px;display:flex;flex-direction:column;gap:3px}
     .ord-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;background:#fff;border-radius:8px;padding:3px 6px;border-left:4px solid #1f6fb2}
@@ -2186,7 +2195,7 @@
     .stk-spark svg{display:block;width:100%;height:30px;overflow:visible}
     .stk-spark svg.up{color:#1f7a3d}
     .stk-spark svg.down{color:#c0392b}
-    .stk-spark i{display:block;font-style:normal;font-size:14px;color:#8697a0;margin-top:1px}
+    .stk-spark i{display:block;font-style:normal;font-size:14px;color:#546b77;margin-top:1px}
     .stk-spark.none{font-size:14px;color:#8697a0;margin:4px 0 2px}
     /* 他社の株の見出しと、便数の札 */
     .stk-head{font-size:14px;color:#2a4657;margin:16px 0 8px;padding-top:12px;border-top:2px solid #e3edf3}
@@ -2194,12 +2203,12 @@
     .money-line small b{display:inline}
     .stk-row{align-items:flex-start}
     .stk-ic{background:#eef5f9;color:#2a4657;margin-top:2px}
-    .stk-sec{background:#8aa5b2;margin-left:6px}
+    .al-info .stk-sec{background:#e1ecf2;color:#2a4657;margin-left:6px}
     .stk-px{color:#243f4c}
     .al-info .up{color:#1f7a3d;font-style:normal}.al-info .down{color:#c0392b;font-style:normal}
     .stk-yu i{display:block;font-style:normal;font-size:14px;margin-top:1px}
     .stk-on{color:#1f7a3d}.stk-next{color:#8f650c}.stk-none{color:#7b8f99}
-    .stk-tx{color:#8697a0!important}
+    .stk-tx{color:#546b77!important}
     .stk-note{font-size:14px;color:var(--muted);margin:9px 2px 0;line-height:1.55}
     /* 大空建設の優待で安くなっているとき、買い物の窓の値段のうしろに出す印 */
     .shop-yutai{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:7px;
@@ -2301,6 +2310,7 @@
     .dev-list{display:flex;flex-direction:column;gap:6px;}
     .dev-item{display:flex;align-items:center;gap:8px;border:1.5px solid #dcecf5;border-radius:12px;background:#f7fbfe;padding:8px 10px;}
     .dev-info{flex:1;min-width:0;}
+    .dev-info span b{display:inline!important}.ipo-cond b b{display:inline!important}
     .dev-info b{display:block;font-size:14px;color:#2a4a5a;}
     .dev-info span{display:block;font-size:14px;color:#405964;}
     .dev-btn{flex:0 0 auto;width:auto;padding:8px 10px;font-size:14px;white-space:nowrap;}
@@ -2478,6 +2488,7 @@
 </head>
 <body>
   <header class="top"><div><div class="logo">AIRLINE <b>CONNECT</b></div><div class="tag">飛ばない空を見つけ、そこに線を引け。</div></div><button type="button" class="btn top-week" id="advanceWeekBtn" hidden>▶ 1週間を運航して決算する</button><div class="stats"><div>日付<strong id="date">開始前</strong></div><div id="cashStat" title="タップで金額の表示（千円／万・億／円）を切り替え" style="cursor:pointer;user-select:none">資金<strong id="cash">¥400,000千</strong></div><div title="運航中の機体 / 保有している機体">機体<strong id="fleet">0 / 2</strong></div><div id="netStat" title="前の週の純益（現金の増減）">今週<strong id="netWeek">—</strong></div><div>ブランド<strong id="brand">35</strong></div></div></header>
+  <button type="button" id="goalStrip" hidden aria-label="いまの目標をひらく"></button>
   <main class="layout"><section class="card map" id="mainMap"><div class="sea"></div><div class="gsi-tiles" id="mainTiles"></div><div class="map-title"><h1>国内運航レーダー</h1><p>国土地理院 淡色地図 / ホイールで拡大縮小</p></div><div id="routes"></div><div id="airports"></div><div id="flights"></div><div id="dateChip"></div><div id="chapterBar"></div><div id="radio"></div><div id="tutorial"></div><button id="muteBtn" title="効果音のオン/オフ">🔊</button><div class="flight-status" id="flightStatus">待機中：<b>航路を作成して機材を配属</b></div><div class="route-legend"><span class="jal"><i></i>JAL</span><span class="ana"><i></i>ANA</span><span class="sky"><i></i>スカイマーク</span><span class="ado"><i></i>AIRDO</span></div><nav class="map-actions" aria-label="経営メニュー"><button data-panel="airport" class="active">空港</button><button data-panel="fleet">機材</button><button data-panel="routes">航路</button><button data-panel="company">会社</button><button data-panel="promo">企画</button></nav></section><aside class="card side" id="panel"></aside></main>
   <!-- スマホで下まで送ったとき、いちばん使う操作だけ画面に残す -->
   <button type="button" class="pin-week" id="pinWeek" hidden>▶ 決算</button>
@@ -7424,7 +7435,15 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     window.addEventListener('scroll',queueNavPin,{passive:true});
     window.addEventListener('resize',queueNavPin);
-    function renderChapterBar(){const host=byId('chapterBar');if(!host)return;host.innerHTML=state.base?chapterBarHtml():'';
+    byId('goalStrip').addEventListener('click',()=>{state.panelView='company';lbUi.co='road';delete lbUi.page.road;sfx.tap();render();});
+    /* スマホは地図の上に目標の札を置けないので、上の帯に1行で出す。押すと会社タブの「道のり」 */
+    function renderGoalStrip(){
+      const e=byId('goalStrip');if(!e)return;
+      e.hidden=!(state.base&&isNarrow()&&!isTutorial());if(e.hidden)return;
+      const w=state.won,g=w?EXTRA_GOALS[state.extra||0]:currentChapter();
+      e.innerHTML=g?`<span>${g.ic}</span><b>${w?`やりこみ ${(state.extra||0)+1}/${EXTRA_GOALS.length}`:`第${state.chapter+1}章`}</b><em>${g.g}</em><i>▶</i>`:'<span>👑</span><b>すべて達成</b><em></em><i>▶</i>';
+    }
+    function renderChapterBar(){renderGoalStrip();const host=byId('chapterBar');if(!host)return;host.innerHTML=state.base?chapterBarHtml():'';
       pinMap();queueNavPin();
       const dc=byId('dateChip');if(!dc)return;
       if(!state.base){dc.innerHTML='';dc._built=false;return;}
@@ -11112,10 +11131,10 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
           if(x){const r=x.r,sd=seasonDefOf(r),no='<p class="pg-empty">機材を載せると、ここに見込みが出ます。</p>';
             v={ttl:routeName(r),sub:x.plane?`${x.plane.id} ${aircraftCatalog[x.plane.type].name}・${daysLabel(r)} 週${r.frequency}便・${hhmm(slotDef(r.timeBand).dep)}発・泊${r.park||state.base}`:'機材待ち',
               step:'route',tabs:LW_ROUTE_TABS,
-              body:w.tab==='deep'?(x.wk?routeDeepHtml(x):no)
+              body:w.tab==='deep'?(x.wk?flowHtml('rec',routeDeepHtml(x),{full:1}):no)
                 :w.tab==='plane'?(state.planes.length?pageHtml('pick',routePlaneRows(r),isNarrow()&&window.innerWidth<=700?79:61,{bind:bindPickPlane})
                     :'<p class="pg-empty">まだ飛行機がありません。「機材」タブの<b>お買い物</b>で1機買いましょう。</p>')
-                :w.tab==='time'?routeEditHtml(r,'time'):w.tab==='fare'?routeEditHtml(r,'fare')
+                :w.tab==='time'?routeEditHtml(r,'time'):w.tab==='fare'?flowHtml('rec',routeEditHtml(r,'fare'),{full:1})
                 :w.tab==='cost'?(x.wk?routeStatsHtml(x):no)
                 :(x.wk?`<div class="rl-head"><b>${x.rest?'💤 運休中':'週の見込み'}</b><span class="rl-net ${x.wk.net>=0?'ok':'bad'}">${signYen(x.wk.net)}/週</span></div>`:no)+routeStatsHtml(x),
               foot:(x.plane?`<button type="button" class="mini-btn rt-freq" data-r="${r.id}" data-d="1">増便▲</button><button type="button" class="mini-btn rt-freq" data-r="${r.id}" data-d="-1">減便▼</button>${w.tab==='plane'?'':`<button type="button" class="mini-btn rt-season" data-r="${r.id}">${sd.ic}${sd.label}</button>`}`:'')
@@ -11316,7 +11335,8 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         {const sb=byId('setBase');if(sb)sb.addEventListener('click',()=>{state.selectedBase=target;startGame()});}
         return;
       }
-      const market=routeMarket(state.base,target),dests=Object.keys(airports).filter(n=>n!==state.base);
+      /* 本社自身を「本社→本社の区間」として調べると、必ず「独占候補」になる。本社は町の様子を出す */
+      const market=target===state.base?{label:'🏢 本社',note:`自社 週${myFlightsAt(target)}便・他社 1日${Math.round(rivalMovements(target)).toLocaleString()}発着。ここから行き先をえらびます。`}:routeMarket(state.base,target),dests=Object.keys(airports).filter(n=>n!==state.base);
       if(state.panelView==='fleet'){
         byId('panel').innerHTML=fleetBoardHtml();
         bindFleetControls();bindBoard();return}
