@@ -1572,6 +1572,9 @@ const SCAN = () => {
         if (g.length < 20 || km.some((x, i) => i && x < km[i - 1])) o.push(N + '空白が近い順に全部出ていない');
         if (/¥|搭乗|\/週/.test(q('#listWin .lw-body').textContent)) o.push(N + '空白に見込みの額が出ている'); closeListWin();
         q('[data-fs]') && (state.panelView = 'fleet', render(), q('[data-fs="shop"]').click()); if (!byId('shopModal')) o.push(N + '1歩目から買い物が開かない'); closeShop();
+        leasePlaneById('BN2'); closeFleetSetup(true); state.shopOpen = false; state.suggestions = buildSuggestions(); const sg = state.suggestions.find(x => x.t === 'newroute');
+        if (!sg || state.suggestions.some(x => /¥/.test(x.title + x.sub) && /線を開く|空白/.test(x.title + x.sub)) || Object.keys(airports).some(d => d.length > 1 && sg.title.includes(d))) o.push(N + '提案が行き先を名指しする');
+        state.panelView = 'routes'; render(); openListWin({ k: 'sug' }); const nr = [...document.querySelectorAll('#listWin button')].find(b => b.dataset.i === String(state.suggestions.indexOf(sg))); if (nr) nr.click(); if (!nr || !state.draftOpen || byId('listWin') || state.routes.length) o.push(N + '提案から航路づくりが開かない'); state.draftOpen = false;
         radioClear(); ['full', 'rival', 'season', 'weather', 'world'].forEach(k => radio(k, {})); if (document.querySelectorAll('.radio-bubble').length !== 1) o.push(N + '無線が重なる'); radioClear();
         return o; }));
     }

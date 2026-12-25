@@ -6745,20 +6745,6 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
                   {duration:680+i*70,easing:'cubic-bezier(.3,.7,.4,1)'}).onfinish=()=>c.remove();}}
     function shakeScreen(){const el=document.querySelector('.layout');if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),560);}
     // ── ② カンセの提案（次の一手をワンタップで） ──
-    /* その機体で今いちばん稼げる「まだ飛ばしていない行き先」を探す */
-    function bestNewDest(plane){
-      const base=state.base;if(!base||!plane||!geo[base])return null;
-      const m=aircraftCatalog[plane.type],need=reqRunway(plane.type);
-      const used=new Set();state.routes.forEach(r=>routeStops(r).forEach(s=>used.add(s)));
-      let best=null;
-      Object.keys(airports).forEach(d=>{
-        if(d===base||used.has(d)||!geo[d])return;
-        if(distanceKm(base,d)>m.range||parseRunway(d)<need)return;
-        const wk=weeklyEstimate({from:base,stops:[d],park:base,frequency:7,fare:'普通',timeBand:'morning',matWeeks:0},plane);
-        if(!best||wk.net>best.net)best={d,net:wk.net,load:wk.perDay.load};
-      });
-      return best&&best.net>0?best:null;
-    }
     /* ── 2026-10-21：提案が「できない操作」を出し続けていた ──
        Botに2年通させたら、満杯の枠へ機体を載せる提案が毎週出て、
        毎週同じ注意（「鹿児島の08:00〜10:00の枠が満杯です」）が出るだけで
@@ -6854,16 +6840,14 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       let pair=null;
       for(let i=0;i<idles.length&&!pair;i++)for(let j=0;j<frees.length&&!pair;j++){
         const b=feasibleBand(frees[j],idles[i].id);if(b!=null)pair={p:idles[i],f:frees[j],b};}
-      if(idle&&!frees.length){const b=bestNewDest(idle);
-        if(b){const probe={id:'__nr__',from:state.base,to:b.d,stops:[b.d],park:state.base,frequency:7,fare:'普通',timeBand:2,season:'all',aircraftId:null,matWeeks:0};
-          const bd=feasibleBand(probe,idle.id);
-          if(bd!=null)out.push({t:'newroute_to',p:idle.id,d:b.d,b:bd,ic:'🗺️',title:`${idle.id} で ${b.d} 線を開く`,
-            sub:`いま一番おいしい空白です（就航初期で週 ${b.net>=0?'+':''}${yen(Math.round(b.net))}・搭乗${b.load}%）`,score:1400000});}}
       if(pair)out.push({t:'assign',p:pair.p.id,r:pair.f.id,b:pair.b,ic:'🧳',title:`${pair.p.id} に ${routeName(pair.f)} を載せる`,
         sub:`遊休機は格納費だけ掛かっています${bandIndex(pair.f.timeBand)!==pair.b?`（${slotDef(pair.b).name}なら枠が空いています）`:''}`,score:950000});
       else if(idle&&frees.length)out.push({t:'newroute',ic:'🗺️',title:`${routeName(frees[0])} を引き直す`,
         sub:'どの時間帯でも発着枠が取れません。別の空港へ、または便数を減らして引き直しましょう',score:850000});
-      else if(idle)out.push({t:'newroute',ic:'🗺️',title:`${idle.id} の行き先を決める`,sub:'遊休機が1機。空白路線を1本ひきましょう',score:850000});
+      /* 2026-12-25：ここで全空港を試算して、いちばんもうかる行き先を名指ししていた（押すと就航まで済んだ）。
+         行き先を見つけるのは遊ぶ人の仕事なので、「決める」とだけ促す */
+      else if(idle)out.push({t:'newroute',ic:'🗺️',title:`${idle.id} の行き先を決める`,
+        sub:`${aircraftCatalog[idle.type].name}（${cabinConfig(idle).effSeats}席・航続${aircraftCatalog[idle.type].range.toLocaleString()}km）が遊んでいます。空港の「空白」で、まだ結ばれていない行き先を見られます`,score:1400000});
       if(!state.planes.some(p=>planeFree(p))){
         const cheap=Object.entries(aircraftCatalog).sort((a,b)=>a[1].cost-b[1].cost)[0],none=!state.planes.length;
         if(cheap&&state.cash>=cheap[1].cost*(none?1:1.4))out.push({t:'buy',id:cheap[0],ic:'✈️',title:none?`${cheap[1].name} を買う`:`${cheap[1].name} を買って路線を増やす`,sub:`${yen(cheap[1].cost)}／小さな空港にも降りられます`,score:none?2000000:700000});
@@ -6878,7 +6862,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
     }
     function suggestHtml(){const s=state.suggestions;if(!s||!s.length)return '';
       return `<div class="suggest"><div class="sg-head"><span class="sg-ic">🗼</span><b>カンセの提案</b><button type="button" class="sg-close">あとで</button></div>${
-        s.map((x,i)=>`<button type="button" class="sg-card" data-i="${i}"><span class="sg-cic">${x.ic}</span><span class="sg-tx"><b>${x.title}</b><small>${x.sub}</small></span><span class="sg-go">実行 ▶</span></button>`).join('')}</div>`;}
+        s.map((x,i)=>`<button type="button" class="sg-card" data-i="${i}"><span class="sg-cic">${x.ic}</span><span class="sg-tx"><b>${x.title}</b><small>${x.sub}</small></span><span class="sg-go">${x.t==='newroute'?'ひらく':'実行'} ▶</span></button>`).join('')}</div>`;}
     function applySuggestion(i){
       const x=(state.suggestions||[])[i];if(!x)return;
       state.suggestions=null;
@@ -6887,7 +6871,7 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
       else if(x.t==='assign'){const r=state.routes.find(y=>y.id===x.r);
         if(r&&x.b!=null)r.timeBand=x.b;                 /* 提案側が決めた、枠の空いている帯で載せる */
         assignRoute(x.p,x.r);}
-      else if(x.t==='newroute'){state.panelView='routes';notice('地図の空港をタップして、行き先を決めましょう。');render();}
+      else if(x.t==='newroute'||x.t==='newroute_to'){lbUi.win=null;state.panelView='routes';state.draftOpen=true;render();}   /* newroute_to は古い記録に残っている分 */
       else if(x.t==='buy')buyPlaneById(x.id);
       else if(x.t==='swap')assignRoute(x.p,x.r);
       else if(x.t==='upsize'){const r=state.routes.find(y=>y.id===x.r);if(!r)return render();
@@ -6896,7 +6880,6 @@ ${isAirfield(name)?`<p class="kind-note">⚖ <b>${facilityFullName(name)}</b> �
         if(!p){const n=state.planes.length;buyPlaneById(x.id);if(state.planes.length===n)return;p=state.planes[state.planes.length-1];}
         if(x.b!=null)r.timeBand=x.b;
         assignRoute(p.id,r.id);}
-      else if(x.t==='newroute_to'){const route={id:newRouteId(),from:state.base,to:x.d,stops:[x.d],park:state.base,frequency:7,fare:'普通',timeBand:x.b!=null?x.b:'morning',season:'all',aircraftId:null,matWeeks:0};state.routes.push(route);assignRoute(x.p,route.id);}
       else if(x.t==='season'){const r=state.routes.find(y=>y.id===x.r);if(r){r.season=x.s;const sd=seasonDefOf(r);syncAssign();sfx.chime();notice(`${routeName(r)} を「${sd.label}（${sd.sub}）」の季節便にしました。${sd.note}`);}render();}
       else if(x.t==='svc'){const p=state.planes.find(y=>y.id===x.p);if(p){p.service='full';notice(`${p.id} をフルサービスに変更。品質が上がりました。`);sfx.chime();}render();}
       else if(x.t==='promo')promoAction('ad');
